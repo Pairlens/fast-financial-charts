@@ -3,7 +3,7 @@
 **A WebGL2 financial charting library for the web.** Candlesticks, 90 built-in indicators, 42 drawing tools, multi-pane layouts, live tick streaming, and an AI control surface. Free and MIT licensed.
 
 <a href="https://pairlens.finance/charts#play"><img src="docs/assets/open-demo.svg" alt="Open the live demo" height="40" /></a>&nbsp;
-<a href="https://pairlens.finance/charts#style"><img src="docs/assets/open-style.svg" alt="Style it your way" height="40" /></a>
+<a href="https://pairlens.finance/charts#style"><img src="docs/assets/open-style.svg" alt="Make it yours" height="40" /></a>
 
 [API guide](docs/API.md) · [Indicators](INDICATORS.md) · [Changelog](CHANGELOG.md) · [Pairlens terminal](https://github.com/Pairlens/trading-terminal)
 
@@ -27,7 +27,7 @@ Reasons you might pick it over the alternatives:
 
 <a href="https://pairlens.finance/charts#style"><img src="docs/assets/look.webp" alt="Will it match my app? It has no look. The same market drawn three times: a black line on paper, candles on pink, and hollow green candles on a 1983 computer" width="100%" /></a>
 
-The library draws the chart and ships no CSS at all. The frame, the buttons and every color are yours. These three show the same market.
+The library draws the chart and ships no CSS at all. The frame, the buttons and every color are yours. These three show the same market, and you can [dress one up yourself](https://pairlens.finance/charts#style).
 
 ## Installation
 
@@ -73,6 +73,7 @@ export function PairChart() {
     <FastFinancialChart
       ref={chartRef}
       series={series}
+      style={{ height: 420 }} // the chart fills its box, so give it a height
       timeframe="1m"
       defaultViewport={{ type: 'last-bars', bars: 200 }}
       indicators={[
