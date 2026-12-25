@@ -3,6 +3,21 @@
 All notable changes to `@pairlens/fast-financial-charts` are documented here.
 This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+
+- **All 52 MCP tools run.** The twelve for panes, series primitives and custom
+  series (`addPane`, `updatePane`, `swapPanes`, `removePane`, `getPaneLayout`,
+  `addPrimitive`, `removePrimitive`, `listPrimitives`, `addCustomSeries`,
+  `updateCustomSeriesData`, `removeCustomSeries`, `listCustomSeries`) were in
+  the schema, and `execute()` threw "Unsupported MCP tool" for them.
+
+- **A logarithmic scale uses its height over a wide range of prices.** Its
+  padding and `scaleMargins` were a share of the prices, so from about 20 times
+  between the lowest and the highest price the scale ended near zero and
+  squeezed the series against the top.
+
 ## 2.2.0
 
 ### Changed

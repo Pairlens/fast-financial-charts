@@ -797,6 +797,7 @@ export const renderPricePass = (input: PricePassInput): PricePassResult => {
     computedPrimaryRange,
     input.scaleMargins,
     input.inverted,
+    mode,
   )
   const yRange = input.yRangeOverride ?? marginedRange
 
@@ -942,6 +943,7 @@ export const renderPricePass = (input: PricePassInput): PricePassResult => {
         transformedRange,
         input.scaleMargins,
         input.inverted,
+        mode,
       )
     const transformedUniforms = computeViewportUniforms(
       input.viewport,
