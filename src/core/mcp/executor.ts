@@ -1,14 +1,18 @@
 import { createMcpToolSchemas } from './schema'
 import type {
   BarAppendUpdate,
+  ChartCommand,
   ChartEvent,
   ChartMCP,
   ChartType,
   ChartViewport,
+  CustomSeriesBar,
+  CustomSeriesInput,
   DrawingObject,
   FastFinancialChartRef,
   IndicatorInstanceInput,
   MCPToolSchema,
+  SeriesPrimitiveInput,
   SeriesReplaceUpdate,
   TickUpdate,
 } from '../../types'
@@ -364,14 +368,11 @@ export class ChartMcpExecutor implements ChartMCP {
             payload: {
               id: asString(payload.id, 'id', toolName, { required: true })!,
               params: payload.params as
-                | Record<string, boolean | number | string>
-                | undefined,
+                Record<string, boolean | number | string> | undefined,
               color: asString(payload.color, 'color', toolName),
               visible: payload.visible as boolean | undefined,
               pane: asString(payload.pane, 'pane', toolName) as
-                | 'overlay'
-                | 'separate'
-                | undefined,
+                'overlay' | 'separate' | undefined,
             },
           })
         case 'setTheme':
@@ -505,6 +506,98 @@ export class ChartMcpExecutor implements ChartMCP {
               includeCrosshair: payload.includeCrosshair as boolean | undefined,
               includeOverlays: payload.includeOverlays as boolean | undefined,
             },
+          })
+        // Panes, primitives and custom series: the engine checks what is in
+        // them, so only what the schema calls required is checked here.
+        case 'addPane':
+          return this.controller?.executeCommand({
+            type: 'addPane',
+            payload: payload as Extract<
+              ChartCommand,
+              { type: 'addPane' }
+            >['payload'],
+          })
+        case 'removePane':
+          return this.controller?.executeCommand({
+            type: 'removePane',
+            payload: {
+              id: asString(payload.id, 'id', toolName, { required: true })!,
+            },
+          })
+        case 'swapPanes':
+          return this.controller?.executeCommand({
+            type: 'swapPanes',
+            payload: {
+              paneId1: asString(payload.paneId1, 'paneId1', toolName, {
+                required: true,
+              })!,
+              paneId2: asString(payload.paneId2, 'paneId2', toolName, {
+                required: true,
+              })!,
+            },
+          })
+        case 'updatePane':
+          return this.controller?.executeCommand({
+            type: 'updatePane',
+            payload: {
+              id: asString(payload.id, 'id', toolName, { required: true })!,
+              patch: assertObject(payload.patch, toolName),
+            },
+          })
+        case 'getPaneLayout':
+          return this.controller?.executeCommand({
+            type: 'getPaneLayout',
+            payload: {},
+          })
+        case 'addPrimitive':
+          asString(payload.seriesId, 'seriesId', toolName, { required: true })
+          return this.controller?.executeCommand({
+            type: 'addPrimitive',
+            payload: payload as unknown as SeriesPrimitiveInput,
+          })
+        case 'removePrimitive':
+          return this.controller?.executeCommand({
+            type: 'removePrimitive',
+            payload: {
+              id: asString(payload.id, 'id', toolName, { required: true })!,
+            },
+          })
+        case 'listPrimitives':
+          return this.controller?.executeCommand({
+            type: 'listPrimitives',
+            payload: {},
+          })
+        case 'addCustomSeries':
+          asString(payload.id, 'id', toolName, { required: true })
+          asString(payload.type, 'type', toolName, { required: true })
+          asArray(payload.bars, 'bars', toolName, (bar) =>
+            assertObject(bar, toolName),
+          )
+          return this.controller?.executeCommand({
+            type: 'addCustomSeries',
+            payload: payload as unknown as CustomSeriesInput,
+          })
+        case 'removeCustomSeries':
+          return this.controller?.executeCommand({
+            type: 'removeCustomSeries',
+            payload: {
+              id: asString(payload.id, 'id', toolName, { required: true })!,
+            },
+          })
+        case 'updateCustomSeriesData':
+          return this.controller?.executeCommand({
+            type: 'updateCustomSeriesData',
+            payload: {
+              id: asString(payload.id, 'id', toolName, { required: true })!,
+              bars: asArray(payload.bars, 'bars', toolName, (bar) =>
+                assertObject(bar, toolName),
+              ) as unknown as Array<CustomSeriesBar>,
+            },
+          })
+        case 'listCustomSeries':
+          return this.controller?.executeCommand({
+            type: 'listCustomSeries',
+            payload: {},
           })
         default:
           throw new Error(`Unsupported MCP tool: ${toolName}`)

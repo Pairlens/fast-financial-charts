@@ -54,6 +54,19 @@ export const computePriceRangeForMode = (
   mode: PriceScaleMode,
   paddingRatio = 0.05,
 ): NumericRange => {
+  if (mode === 'logarithmic') {
+    // The padding is a share of what is drawn, and that is the logarithm. A
+    // share of the prices ends below zero once they span enough.
+    const range = computePriceRange(bars, 0)
+    if (range.min > 0) {
+      const padding = Math.log(range.max / range.min) * paddingRatio
+      return {
+        min: range.min * Math.exp(-padding),
+        max: range.max * Math.exp(padding),
+      }
+    }
+  }
+
   if (mode === 'normal' || mode === 'logarithmic') {
     return computePriceRange(bars, paddingRatio)
   }
@@ -308,13 +321,15 @@ export const inverseScaleTransform = (
 /**
  * Expand a price range to account for scale margins, and optionally invert.
  * Margins are ratios (0–0.5) of chart height reserved at top/bottom.
- * This makes the data occupy only the middle portion of the chart.
+ * This makes the data occupy only the middle portion of the chart. On a
+ * logarithmic scale the height is a logarithm, and so are the margins.
  * When inverted, the range is flipped (min > max) so higher prices appear at the bottom.
  */
 export const expandRangeForMargins = (
   range: NumericRange,
   margins?: ScaleMargins,
   inverted?: boolean,
+  mode: PriceScaleMode = 'normal',
 ): NumericRange => {
   let result = range
 
@@ -323,12 +338,20 @@ export const expandRangeForMargins = (
     const bottomRatio = Math.max(0, Math.min(0.5, margins.bottom))
 
     if (topRatio !== 0 || bottomRatio !== 0) {
-      const spread = range.max - range.min
       const usable = Math.max(0.1, 1 - topRatio - bottomRatio)
 
-      result = {
-        min: range.min - spread * (bottomRatio / usable),
-        max: range.max + spread * (topRatio / usable),
+      if (mode === 'logarithmic' && range.min > 0) {
+        const spread = Math.log(range.max / range.min)
+        result = {
+          min: range.min * Math.exp(-spread * (bottomRatio / usable)),
+          max: range.max * Math.exp(spread * (topRatio / usable)),
+        }
+      } else {
+        const spread = range.max - range.min
+        result = {
+          min: range.min - spread * (bottomRatio / usable),
+          max: range.max + spread * (topRatio / usable),
+        }
       }
     }
   }
