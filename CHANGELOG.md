@@ -3,7 +3,7 @@
 All notable changes to `@pairlens/fast-financial-charts` are documented here.
 This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## 2.2.1
 
 ### Fixed
 
@@ -17,6 +17,9 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   padding and `scaleMargins` were a share of the prices, so from about 20 times
   between the lowest and the highest price the scale ended near zero and
   squeezed the series against the top.
+
+- **The indicator list has all 91.** The Chaikin Oscillator was built in and
+  missing from `INDICATORS.md` and the count.
 
 ## 2.2.0
 

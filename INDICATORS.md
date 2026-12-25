@@ -2,7 +2,7 @@
 
 The full list of built-in indicators in `@pairlens/fast-financial-charts`, with their type ids, pane placement, and key parameters (defaults in parentheses). Coverage is tracked against [TradingView Advanced Charts](https://www.tradingview.com/charting-library-docs/latest/ui_elements/indicators/Indicators-List/) and its 146 built-in indicators.
 
-## Supported (90 / 146)
+## Supported (91 / 146)
 
 ### Moving Averages (17)
 
@@ -91,7 +91,7 @@ The full list of built-in indicators in `@pairlens/fast-financial-charts`, with 
 | EMA Cross          | `EMACross`        | overlay | `fastPeriod` (9), `slowPeriod` (21)                                                                      |
 | MA with EMA Cross  | `MAWithEMACross`  | overlay | `smaPeriod` (10), `emaPeriod` (21)                                                                       |
 
-### Volume (9)
+### Volume (10)
 
 | Indicator          | Type                | Pane     | Key Params                              |
 | ------------------ | ------------------- | -------- | --------------------------------------- |
@@ -99,6 +99,7 @@ The full list of built-in indicators in `@pairlens/fast-financial-charts`, with 
 | OBV                | `OBV`               | separate | none                                    |
 | A/D                | `AD`                | separate | none                                    |
 | CMF                | `CMF`               | separate | `period` (20)                           |
+| Chaikin Oscillator | `ChaikinOscillator` | separate | `fast` (3), `slow` (10)                 |
 | Klinger Oscillator | `KlingerOscillator` | separate | `fast` (34), `slow` (55), `signal` (13) |
 | PVT                | `PVT`               | separate | none                                    |
 | Ease of Movement   | `EaseOfMovement`    | separate | `period` (14)                           |
@@ -131,7 +132,7 @@ The full list of built-in indicators in `@pairlens/fast-financial-charts`, with 
 
 ---
 
-## Not Yet Implemented (56)
+## Not Yet Implemented (55)
 
 ### Not Applicable / Deferred
 

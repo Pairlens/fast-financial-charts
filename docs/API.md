@@ -11,7 +11,7 @@ The complete configuration and extension reference for `@pairlens/fast-financial
 - [Series annotations](#series-annotations)
 - [Multi-series and compare modes](#multi-series-and-compare-modes)
 - [Multi-pane management](#multi-pane-management)
-- [Built-in indicators](#built-in-indicators-90)
+- [Built-in indicators](#built-in-indicators-91)
 - [Built-in drawing tools](#built-in-drawing-tools)
 - [Interaction model](#interaction-model)
 - [Theming](#theming)
@@ -236,9 +236,9 @@ chartRef.current?.swapPanes('rsi-pane', 'volume-pane')
 
 Heights are computed via stretch factors (responsive to container resize). Dragging a separator adjusts adjacent pane stretch factors. Legacy `'separate'` pane behavior continues to work unchanged.
 
-## Built-in Indicators (90)
+## Built-in Indicators (91)
 
-90 built-in technical indicators covering the major TradingView Advanced Charts categories. See [INDICATORS.md](../INDICATORS.md) for the full list with parameters, pane types, and implementation details.
+91 built-in technical indicators covering the major TradingView Advanced Charts categories. See [INDICATORS.md](../INDICATORS.md) for the full list with parameters, pane types, and implementation details.
 
 | Category               | Count | Examples                                                                                                                                  |
 | ---------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -246,7 +246,7 @@ Heights are computed via stretch factors (responsive to container resize). Dragg
 | Oscillators & Momentum | 35    | RSI, MACD, Stochastic, StochRSI, Williams %R, CCI, MFI, ADX, TRIX, Fisher Transform, Connors RSI, TSI, Price Oscillator, Rank Correlation |
 | Bands & Channels       | 5     | Bollinger Bands, Donchian Channels, Keltner Channels, Envelopes, Price Channel                                                            |
 | Trend                  | 10    | SuperTrend, Ichimoku Cloud, Parabolic SAR, Williams Alligator, Zig Zag, Chande Kroll Stop, MA Cross, EMA Cross                            |
-| Volume                 | 9     | Volume, OBV, A/D, CMF, Klinger, PVT, Ease of Movement, Volume Oscillator, Net Volume                                                      |
+| Volume                 | 10    | Volume, OBV, A/D, CMF, Chaikin Oscillator, Klinger, PVT, Ease of Movement, Volume Oscillator, Net Volume                                  |
 | Volatility             | 7     | ATR, BB Width, Historical Volatility, Pivot Points, Standard Deviation, Chaikin Volatility, 52 Week High/Low                              |
 | Statistical            | 7     | Average Price, Median Price, Typical Price, Linear Regression Curve/Slope, ASI, Majority Rule                                             |
 
@@ -826,7 +826,7 @@ Included:
 - Crosshair modes (normal, magnet, hidden) with per-line styling.
 - Watermark support (text, alignment, font, color).
 - Series annotations: price lines and markers (buy/sell signals, shapes).
-- 90 built-in indicators and 42 drawing tools (lines, channels, shapes, annotations, five Fibonacci tools, Gann fan and box, harmonic patterns, position projections, measurement).
+- 91 built-in indicators and 42 drawing tools (lines, channels, shapes, annotations, five Fibonacci tools, Gann fan and box, harmonic patterns, position projections, measurement).
 - Smart time-axis date formatting (adapts label format to visible time span).
 - Crosshair price/time labels on axes, last-close price line.
 - Configurable price precision per series.
