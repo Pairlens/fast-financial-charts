@@ -3,7 +3,7 @@
 **A WebGL2 financial charting library for the web.** Candlesticks, 90 built-in indicators, 42 drawing tools, multi-pane layouts, live tick streaming, and an AI control surface. Free and MIT licensed.
 
 <a href="https://pairlens.finance/charts#play"><img src="docs/assets/open-demo.svg" alt="Open the live demo" height="40" /></a>&nbsp;
-<a href="https://pairlens.finance/charts#style"><img src="docs/assets/open-style.svg" alt="Make it yours" height="40" /></a>
+<a href="https://pairlens.finance/charts#style"><img src="docs/assets/open-style.svg" alt="Customize the look" height="40" /></a>
 
 [API guide](docs/API.md) · [Indicators](INDICATORS.md) · [Changelog](CHANGELOG.md) · [Pairlens terminal](https://github.com/Pairlens/trading-terminal)
 
