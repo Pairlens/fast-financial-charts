@@ -1,20 +1,19 @@
-<div align="center">
-
 # Fast Financial Charts
 
 **A WebGL2 financial charting library for the web.** Candlesticks, 90 built-in indicators, 42 drawing tools, multi-pane layouts, live tick streaming, and an AI control surface. Free and MIT licensed.
 
-[▶ Live demo](https://pairlens.finance/charts) · [API guide](docs/API.md) · [Indicators](INDICATORS.md) · [Changelog](CHANGELOG.md) · [Pairlens terminal](https://github.com/Pairlens/trading-terminal)
+<a href="https://pairlens.finance/charts#play"><img src="docs/assets/open-demo.svg" alt="Open the live demo" height="40" /></a>&nbsp;
+<a href="https://pairlens.finance/charts#style"><img src="docs/assets/open-style.svg" alt="Customize the look" height="40" /></a>
 
-[![npm version](https://img.shields.io/npm/v/%40pairlens%2Ffast-financial-charts?logo=npm&color=cb3837)](https://www.npmjs.com/package/@pairlens/fast-financial-charts)
-[![npm downloads](https://img.shields.io/npm/dm/%40pairlens%2Ffast-financial-charts)](https://www.npmjs.com/package/@pairlens/fast-financial-charts)
-[![license](https://img.shields.io/npm/l/%40pairlens%2Ffast-financial-charts)](./LICENSE)
+[API guide](docs/API.md) · [Indicators](INDICATORS.md) · [Changelog](CHANGELOG.md) · [Pairlens terminal](https://github.com/Pairlens/trading-terminal)
 
-<a href="https://pairlens.finance/charts"><img src="docs/assets/hero.png" alt="Fast Financial Charts rendering a live BTC-USD feed with EMA, trend line, Fibonacci retracement, price lines, and the drawing toolbar" width="100%" /></a>
+[![npm version](https://img.shields.io/npm/v/%40pairlens%2Ffast-financial-charts?label=npm&style=flat-square&labelColor=14110d&color=ddb049)](https://www.npmjs.com/package/@pairlens/fast-financial-charts)
+[![npm downloads](https://img.shields.io/npm/dm/%40pairlens%2Ffast-financial-charts?label=downloads&style=flat-square&labelColor=14110d&color=ddb049)](https://www.npmjs.com/package/@pairlens/fast-financial-charts)
+[![MIT license](https://img.shields.io/npm/l/%40pairlens%2Ffast-financial-charts?label=license&style=flat-square&labelColor=14110d&color=ddb049)](./LICENSE)
 
-<sub>The <a href="https://pairlens.finance/charts">live demo</a> is this exact package streaming ticks in your browser: chart types, indicators, and the full drawing toolkit.</sub>
+<a href="https://pairlens.finance/charts#play"><img src="docs/assets/hero.png" alt="Can I put your charts in my app? Take them. The library drawing a made-up BTC-USD market, with an EMA, a trend line, a price level, a Fibonacci retracement, an RSI pane and the drawing tools" width="100%" /></a>
 
-</div>
+The [live demo](https://pairlens.finance/charts#play) is this package streaming ticks in your browser. Pick a tool and draw on it.
 
 `@pairlens/fast-financial-charts` is the chart engine behind the [Pairlens](https://github.com/Pairlens/trading-terminal) trading terminal. It is not a demo extracted from an app: the exact package published here renders live exchange feeds in production, every day, at tick rate. It was built to stand next to commercial charting SDKs and hold its own.
 
@@ -25,6 +24,10 @@ Reasons you might pick it over the alternatives:
 - **It is headless.** The engine owns the canvases and the hot path; your app owns every pixel of UI chrome (toolbars, HUDs, context menus, modals) through events and render slots. No CSS framework dependency, no styles to fight. It drops into ShadCN, Tailwind, or whatever your design system is.
 - **An AI can drive it.** A deterministic, MCP-compatible schema exposes 52 tools (add indicators, draw, navigate, read data back, take screenshots), so an agent or your automation can operate the chart the same way a user does.
 - **No licensing drama.** MIT, for real. No license tiers, no watermark, no attribution requirement, no "contact sales" features, no repo you can read but not ship. Fork it, extend it, sell with it.
+
+<a href="https://pairlens.finance/charts#style"><img src="docs/assets/look.webp" alt="Will it match my app? It has no look. The same market drawn three times: a black line on paper, candles on pink, and hollow green candles on a 1983 computer" width="100%" /></a>
+
+The library draws the chart and ships no CSS at all. The frame, the buttons and every color are yours. These three show the same market, and you can [dress one up yourself](https://pairlens.finance/charts#style).
 
 ## Installation
 
@@ -70,6 +73,7 @@ export function PairChart() {
     <FastFinancialChart
       ref={chartRef}
       series={series}
+      style={{ height: 420 }} // the chart fills its box, so give it a height
       timeframe="1m"
       defaultViewport={{ type: 'last-bars', bars: 200 }}
       indicators={[
@@ -140,6 +144,8 @@ Agents can also subscribe to chart events (`indicatorComputeComplete`, `drawings
 
 ## What's in the box
 
+<a href="docs/API.md"><img src="docs/assets/box.webp" alt="90 indicators built in, 42 drawing tools, 16 chart types, 52 tools for an AI agent, 4 price scale modes and 0 CSS classes to fight" width="100%" /></a>
+
 Everything below is configured through props on one component (or the equivalent imperative API). The [API guide](docs/API.md) covers each with code:
 
 | Area                                                                     | Highlights                                                                                                            |
@@ -188,5 +194,7 @@ git push origin main --follow-tags
 ```
 
 ## License
+
+<a href="./LICENSE"><img src="docs/assets/please-do.webp" alt="Can I sell what I build with it? Please do." width="100%" /></a>
 
 [MIT](./LICENSE). Free for commercial and non-commercial use, no tiers, no watermark. If it saves you a license fee, a star helps other builders find it.
