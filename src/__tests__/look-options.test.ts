@@ -7,6 +7,7 @@ import { renderGridPass } from '../core/render/canvas2d/grid-pass'
 import { renderTextOverlayPass } from '../core/render/canvas2d/text-overlay-pass'
 import { renderUiOverlayPass } from '../core/render/canvas2d/ui-overlay-pass'
 import { computeMultiPaneLayout } from '../core/render/pane-layout'
+import { renderVolumePass } from '../core/render/webgl/passes/volume-pass'
 import { resolveTheme } from '../core/theme/resolve-theme'
 import { makeBars } from './fixtures'
 import type { ChartThemeInput, IndicatorInstance, PriceLine } from '../types'
@@ -197,6 +198,27 @@ describe('grid', () => {
     expect(
       border({ layout: { timeAxisHeight: 24, gridColumns: 0 } }),
     ).toHaveLength(0)
+  })
+})
+
+describe('volume under the candles', () => {
+  test('is as faint as always, whatever the opacity of its colour', () => {
+    const colors: Array<ReadonlyArray<number>> = []
+    renderVolumePass({
+      bars,
+      viewport,
+      theme: resolveTheme({
+        indicator: { volume: { up: '#ff000026', down: '#ff0000' } },
+      }),
+      lineProgram: {
+        draw: (_: Float32Array, color: ReadonlyArray<number>) =>
+          colors.push(color),
+      } as unknown as Parameters<typeof renderVolumePass>[0]['lineProgram'],
+    })
+    expect(colors).toEqual([
+      [1, 0, 0, 0.45],
+      [1, 0, 0, 0.45],
+    ])
   })
 })
 

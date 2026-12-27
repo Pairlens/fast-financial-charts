@@ -30,10 +30,13 @@ const ensureVolumeBuffer = (barCount: number): Float32Array => {
   return volumeBuf
 }
 
-/** The candle colours, faint enough to read the candles in front of them. */
-const faint = (color: string, alpha: number): Rgba => {
-  const [r, g, b, a] = parseColor(color)
-  return [r, g, b, a * alpha]
+/** Faint enough to read the candles in front of it. */
+const STRIP_OPACITY = 0.45
+
+/** The colour's own opacity is not used here. It is the one of the Volume pane. */
+const inStrip = (color: string): Rgba => {
+  const [r, g, b] = parseColor(color)
+  return [r, g, b, STRIP_OPACITY]
 }
 
 export const renderVolumePass = (input: VolumePassInput): void => {
@@ -90,7 +93,7 @@ export const renderVolumePass = (input: VolumePassInput): void => {
   }
 
   if (upOffset >= 6) {
-    const upColor = faint(theme.indicator.volume.up, 0.45)
+    const upColor = inStrip(theme.indicator.volume.up)
     lineProgram.draw(buf.subarray(0, upOffset), upColor, 4) // gl.TRIANGLES = 4
   }
 
@@ -123,7 +126,7 @@ export const renderVolumePass = (input: VolumePassInput): void => {
   }
 
   if (downOffset >= 6) {
-    const downColor = faint(theme.indicator.volume.down, 0.45)
+    const downColor = inStrip(theme.indicator.volume.down)
     lineProgram.draw(buf.subarray(0, downOffset), downColor, 4) // gl.TRIANGLES = 4
   }
 }

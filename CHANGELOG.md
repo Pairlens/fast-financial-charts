@@ -10,6 +10,9 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`priceToY` for indicator presenters.** The scale the candles are drawn on.
   A custom overlay that uses it stays on the candles on every scale.
 
+- **`forEachOnScreen` and `rangeOfValues`** in `/indicators`, for presenters of
+  your own: the values on screen and where they stand, and the range of a pane.
+
 - **More of the look is yours.** A face and a size for words and dates
   (`fontFamilyLabel`, `fontSizeLabel`), the text on filled price tags
   (`axisLabelText`) with their height and corners (`layout.labelHeight`,

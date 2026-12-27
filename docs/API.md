@@ -559,6 +559,7 @@ Guidance:
 ### Custom indicator
 
 ```tsx
+import { forEachOnScreen } from '@pairlens/fast-financial-charts/indicators'
 import type { IndicatorDefinition } from '@pairlens/fast-financial-charts/types'
 
 const myIndicator: IndicatorDefinition = {
@@ -567,15 +568,13 @@ const myIndicator: IndicatorDefinition = {
   supportsIncremental: false,
   backend: 'canvas2d',
   compute: ({ bars }) => bars.map((b) => ({ ts: b.ts, value: b.close })),
-  presenter: ({ ctx, values, bars, viewport, width, theme, priceToY }) => {
-    const barWidth = width / (viewport.endIndex - viewport.startIndex + 1)
+  presenter: (context) => {
+    const { ctx, theme, priceToY } = context
     ctx.strokeStyle = theme.axisText
     ctx.beginPath()
-    for (let i = 0; i < bars.length; i += 1) {
-      const x = (i - viewport.startIndex + 0.5) * barWidth
-      if (x < 0 || x > width) continue
-      ctx.lineTo(x, priceToY(values[i].value))
-    }
+    forEachOnScreen(context, (point, x) => {
+      ctx.lineTo(x, priceToY(Number(point.value)))
+    })
     ctx.stroke()
   },
 }
@@ -584,6 +583,11 @@ const myIndicator: IndicatorDefinition = {
 ```
 
 `priceToY` is the scale the candles are drawn on. Use it for anything that is a price, and the indicator stays on the candles on a logarithmic, percentage or inverted axis, with `scaleMargins`, and while somebody drags the axis. A value that is not a price (an oscillator in a pane of its own) needs a range of its own.
+
+Two helpers from `/indicators` keep a presenter fast on a long history:
+
+- `forEachOnScreen(context, (point, x, index) => ...)` goes through the values on screen, with the pixel their bar stands on and its place in `bars`.
+- `rangeOfValues(values, ['value'], fallback, { padding, including })` answers the lowest and the highest of all values. It measures an array once, so answer a new array from `compute` and do not edit an old one.
 
 ### Custom drawing shape
 
