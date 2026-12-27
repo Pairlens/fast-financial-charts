@@ -35,8 +35,6 @@ export type WorkerSeat = {
  * page of ten charts loaded the same code ten times into ten threads.
  */
 class PageWorker {
-  private readonly worker: Worker
-
   private readonly guests = new Map<string, WorkerGuest>()
 
   private closing: ReturnType<typeof setTimeout> | null = null
@@ -45,14 +43,10 @@ class PageWorker {
 
   private proven = false
 
-  constructor(private readonly onGone: () => void) {
-    this.worker = new Worker(
-      new URL('./indicator.worker.ts', import.meta.url),
-      {
-        type: 'module',
-      },
-    )
-
+  constructor(
+    private readonly worker: Worker,
+    private readonly onGone: () => void,
+  ) {
     this.worker.onmessage = (event: MessageEvent<WorkerProtocolResponse>) => {
       if (event.data?.type !== 'result') return
       this.proven = true
@@ -129,11 +123,23 @@ class PageWorker {
   }
 }
 
+// Written out like this, or bundlers do not see that there is a worker.
+const makeWorker = (): Worker =>
+  new Worker(new URL('./indicator.worker.ts', import.meta.url), {
+    type: 'module',
+  })
+
 let shared: PageWorker | null = null
 
-/** Throws where no worker can be made. After a lost one the next is a new one. */
-export const takeWorkerSeat = (guest: WorkerGuest): WorkerSeat => {
-  shared ??= new PageWorker(() => {
+/**
+ * Throws where no worker can be made. After a lost one the next is a new one.
+ * `make` is only asked for the first chart of a page.
+ */
+export const takeWorkerSeat = (
+  guest: WorkerGuest,
+  make: () => Worker = makeWorker,
+): WorkerSeat => {
+  shared ??= new PageWorker(make(), () => {
     shared = null
   })
   return shared.seat(guest)

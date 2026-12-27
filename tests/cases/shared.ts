@@ -65,9 +65,9 @@ export type Page = {
   again: () => void
   show: (isShown: boolean) => void
   moveBook: (price: number) => void
-  /** How often the component around the chart has rendered. React and Vue. */
+  /** How often the component around the chart has rendered: React, Vue, Angular. */
   renders?: () => number
-  /** Another chart, inside <Activity> or <KeepAlive>. */
+  /** Another chart, inside <Activity> or <KeepAlive>: React and Vue. */
   setActivity?: (mode: 'visible' | 'hidden' | null) => void
   second?: () => Chart | null | undefined
 }

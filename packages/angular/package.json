@@ -1,0 +1,65 @@
+{
+  "name": "@pairlens/fast-financial-charts-angular",
+  "version": "3.0.0",
+  "description": "Angular components for Fast Financial Charts: WebGL2 candlestick charts with 91 indicators, 42 drawing tools and live tick streaming.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Pairlens/fast-financial-charts.git",
+    "directory": "packages/angular"
+  },
+  "homepage": "https://pairlens.finance/charts",
+  "bugs": {
+    "url": "https://github.com/Pairlens/fast-financial-charts/issues"
+  },
+  "keywords": [
+    "angular",
+    "signals",
+    "charts",
+    "charting",
+    "financial",
+    "candlestick",
+    "trading",
+    "webgl",
+    "typescript"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/types/pairlens-fast-financial-charts-angular.d.ts",
+      "default": "./dist/fesm2022/pairlens-fast-financial-charts-angular.mjs"
+    },
+    "./package.json": {
+      "default": "./package.json"
+    }
+  },
+  "types": "./dist/types/pairlens-fast-financial-charts-angular.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "node ../../scripts/build-angular.mjs",
+    "typecheck": "ngc --noEmit",
+    "prepack": "node ../../scripts/prepack.mjs"
+  },
+  "peerDependencies": {
+    "@angular/common": ">=21.0.0",
+    "@angular/core": ">=21.0.0",
+    "@pairlens/fast-financial-charts": "^3.0.0"
+  },
+  "devDependencies": {
+    "@angular/common": "^21.2.28",
+    "@angular/compiler": "^21.2.28",
+    "@angular/compiler-cli": "^21.2.28",
+    "@angular/core": "^21.2.28",
+    "@pairlens/fast-financial-charts": "workspace:*",
+    "ng-packagr": "^21.2.7",
+    "rxjs": "^7.8.2",
+    "tslib": "^2.9.1",
+    "typescript": "~5.9.3"
+  }
+}

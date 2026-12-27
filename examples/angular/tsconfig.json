@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "importHelpers": true,
+    // Only for this repository, where the package of the charts is a folder
+    // next door with an Angular of its own. An app must have one.
+    "paths": { "@angular/*": ["./node_modules/@angular/*"] }
+  },
+  "angularCompilerOptions": {
+    "strictInjectionParameters": true,
+    "strictInputAccessModifiers": true,
+    "strictTemplates": true
+  },
+  "include": ["src"]
+}

@@ -7,7 +7,8 @@
   "workspaces": [
     "packages/*",
     "examples/*",
-    "tests"
+    "tests",
+    "tests/cases/angular"
   ],
   "scripts": {
     "build": "bun run --filter './packages/*' build",

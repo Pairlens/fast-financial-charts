@@ -137,6 +137,11 @@ const normalizeIndicatorInput = (
   }
 }
 
+const plainPerformanceOf = (config: PerformanceConfig): PerformanceConfig => ({
+  ...config,
+  indicatorWorker: Boolean(config.indicatorWorker),
+})
+
 export class ChartStore {
   private readonly listeners = new Set<ChartStoreListener>()
 
@@ -150,6 +155,9 @@ export class ChartStore {
 
   private performanceState: PerformanceConfig
 
+  /** For snapshots, which are plain: a function that makes a worker is a `true`. */
+  private plainPerformance: PerformanceConfig
+
   private interactionState: InteractionConfig
 
   private state: ChartStoreState
@@ -162,6 +170,7 @@ export class ChartStore {
     this.seriesStore = new SeriesStore(options.series)
     this.themeState = resolveTheme(options.theme)
     this.performanceState = resolvePerformanceConfig(options.performance)
+    this.plainPerformance = plainPerformanceOf(this.performanceState)
     this.interactionState = resolveInteractionConfig(options.interaction)
     this.updateDrawingStyleDefaults(options.drawingStyleDefaults)
     this.updateTimeScale(options.timeScale)
@@ -674,6 +683,7 @@ export class ChartStore {
 
   updatePerformanceConfig(performance?: Partial<PerformanceConfig>): void {
     this.performanceState = resolvePerformanceConfig(performance)
+    this.plainPerformance = plainPerformanceOf(this.performanceState)
     this.emitStateChange('interaction')
   }
 
@@ -714,7 +724,7 @@ export class ChartStore {
       selectedDrawingId: this.state.selectedDrawingId,
       activeTool: this.state.activeTool,
       hoveredBarTs: this.state.hoveredBarTs,
-      performance: this.performanceState,
+      performance: this.plainPerformance,
       theme: this.themeState,
       seriesCount: this.seriesStore.getSeriesRefs().length,
     }
@@ -745,7 +755,7 @@ export class ChartStore {
       selectedDrawingId: this.state.selectedDrawingId,
       activeTool: this.state.activeTool,
       hoveredBarTs: this.state.hoveredBarTs,
-      performance: this.performanceState,
+      performance: this.plainPerformance,
       theme: this.themeState,
     }
   }

@@ -13,7 +13,7 @@ import {
   until,
 } from './page.mjs'
 
-const ALL = ['react', 'svelte', 'solid', 'vue']
+const ALL = ['react', 'svelte', 'solid', 'vue', 'angular']
 const CASES = process.env.CASES?.split(',') ?? ALL
 
 let browser
@@ -163,7 +163,7 @@ for (const name of CASES) {
       await until('another picture', async () => (await picture()) !== before)
     })
 
-    if (name === 'react' || name === 'vue') {
+    if (['react', 'vue', 'angular'].includes(name)) {
       test('a pointer that moves renders nothing around the chart', async () => {
         const box = await visit.page.locator('[data-chart]').boundingBox()
         const renders = await ask(() => window.page.renders())
@@ -174,7 +174,9 @@ for (const name of CASES) {
         assert.equal(await ask(() => window.page.renders()), renders)
         assert.equal(await tool.getAttribute('data-renders'), toolRenders)
       })
+    }
 
+    if (['react', 'vue'].includes(name)) {
       test('<Activity> and <KeepAlive> put a chart away and get it back', async () => {
         const charts = (number) =>
           until(`${number} charts`, async () => {

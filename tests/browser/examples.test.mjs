@@ -13,7 +13,7 @@ import {
   until,
 } from './page.mjs'
 
-const ALL = ['vanilla', 'react', 'svelte', 'solid', 'vue']
+const ALL = ['vanilla', 'react', 'svelte', 'solid', 'vue', 'angular']
 const EXAMPLES = process.env.EXAMPLES?.split(',') ?? ALL
 
 let browser
@@ -29,7 +29,7 @@ const VISITS = EXAMPLES.flatMap((name) => [
 ])
 
 for (const [name, how] of VISITS) {
-  describe(`${name}, ${how}`, () => {
+  describe(`${name}, ${how}`, { timeout: 60_000 }, () => {
     let server
     let visit
 
@@ -51,6 +51,17 @@ for (const [name, how] of VISITS) {
     const plot = async (x, y) => {
       const box = await visit.page.locator('[data-chart]').boundingBox()
       return [box.x + box.width * x, box.y + box.height * y]
+    }
+
+    // Not every framework is done with a click when the click is.
+    const pickLevel = async () => {
+      const level = button('Draw a level')
+      await level.click()
+      await until(
+        'the tool',
+        async () => (await level.getAttribute('aria-pressed')) === 'true',
+      )
+      return level
     }
 
     test('one chart, with candles in it', async () => {
@@ -110,13 +121,11 @@ for (const [name, how] of VISITS) {
     })
 
     test('what is drawn is known outside, and can be taken away', async () => {
-      const level = button('Draw a level')
       for (const [count, y] of [
         [1, 0.3],
         [2, 0.6],
       ]) {
-        await level.click()
-        assert.equal(await level.getAttribute('aria-pressed'), 'true')
+        const level = await pickLevel()
         await visit.page.mouse.click(...(await plot(0.5, y)))
         await until('a level', async () => (await drawn()) === `${count} drawn`)
         // The tool is put down after one, and the button knows.
@@ -139,7 +148,7 @@ for (const [name, how] of VISITS) {
       )
 
       await button('Clear').click()
-      assert.equal(await drawn(), '0 drawn')
+      await until('none', async () => (await drawn()) === '0 drawn')
       await until('an empty chart', async () => {
         return (await paintedRows(visit.page, 'overlay')).length === 0
       })
@@ -168,7 +177,7 @@ for (const [name, how] of VISITS) {
     })
 
     test('goes and comes back with what the page knows', async () => {
-      await button('Draw a level').click()
+      await pickLevel()
       await visit.page.mouse.click(...(await plot(0.5, 0.4)))
       await until('a level', async () => (await drawn()) === '1 drawn')
 

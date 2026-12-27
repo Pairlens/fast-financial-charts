@@ -1,12 +1,13 @@
 # Changelog
 
 All notable changes to `@pairlens/fast-financial-charts` and its packages for
-React, Svelte and Solid are documented here. They have the same version.
+React, Svelte, Solid, Vue and Angular are documented here. They have the same version.
 This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## 3.0.0
 
-The chart and React are two packages now, and Svelte 5 and Solid 2 have one each.
+The chart and React are two packages now, and Svelte, Solid, Vue and Angular have
+one each.
 There is an [upgrade guide](docs/UPGRADE-3.0.md).
 
 ### Added
@@ -26,11 +27,25 @@ There is an [upgrade guide](docs/UPGRADE-3.0.md).
 - **[`@pairlens/fast-financial-charts-solid`](packages/solid)** for Solid 2, with
   signals and stores. It renders on a server too.
 
+- **[`@pairlens/fast-financial-charts-vue`](packages/vue)** for Vue 3.5, with
+  `v-model` for drawings, indicators, viewport and tool, slots for what lies on
+  top, and `useChart`, `useChartState` and `useChartHud`.
+
+- **[`@pairlens/fast-financial-charts-angular`](packages/angular)** for Angular 21
+  and newer: standalone components with signal inputs and two-way bindings,
+  templates for what lies on top, and `injectChart`, `injectChartState` and
+  `injectChartHud`. With or without zone.js, and with hydration.
+
 - **`chart.state` and `chart.hud`** can be asked and listened to: what the chart
   shows, and what is under the pointer. `chart.sync` takes all the options of a
   component after every render and changes only what is new in them. That is what
-  a wrapper for another framework needs, and the API guide has one for Vue in 30
-  lines.
+  a wrapper for another framework needs, and the API guide has one for custom
+  elements in 30 lines.
+
+- **A worker file of your own.** `performance.indicatorWorker` takes a function
+  that starts the worker, and `@pairlens/fast-financial-charts/worker` is what that
+  file imports. For builders that do not look for workers in packages, the Angular
+  CLI for one.
 
 - **`transformBarsForChartType`** gives you the bricks, lines and columns that
   Renko, line break, kagi and point and figure charts are drawn from.
@@ -53,6 +68,9 @@ There is an [upgrade guide](docs/UPGRADE-3.0.md).
 - **An answer that comes late does not pull the chart back.** An app that keeps
   the drawings hands them back a moment after it was told. While somebody drags,
   that is an older state, and the chart knows it.
+
+- **`onViewportChange` and `onVisibleTimeRangeChange` tell of a window that is
+  another one.** They used to repeat themselves with every new list of bars.
 
 - **Only what is different reaches the chart.** Options are compared with the ones
   before, bars by their array and the small ones by what is in them. A render of

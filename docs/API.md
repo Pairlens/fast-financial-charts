@@ -1,6 +1,6 @@
 # Fast Financial Charts: API Guide
 
-Every option of a chart and everything it can be asked. For the overview and a quick start, see the [README](../README.md). For the full indicator list with parameters, see [INDICATORS.md](../INDICATORS.md). What is special about [React](../packages/react), [Svelte](../packages/svelte) and [Solid](../packages/solid) is in the README of each package. Coming from 2.x: [upgrade guide](UPGRADE-3.0.md).
+Every option of a chart and everything it can be asked. For the overview and a quick start, see the [README](../README.md). For the full indicator list with parameters, see [INDICATORS.md](../INDICATORS.md). What is special about [React](../packages/react), [Svelte](../packages/svelte), [Solid](../packages/solid), [Vue](../packages/vue) and [Angular](../packages/angular) is in the README of each package. Coming from 2.x: [upgrade guide](UPGRADE-3.0.md).
 
 - [The chart](#the-chart)
 - [Packages](#packages)
@@ -60,7 +60,7 @@ What comes back is the `Chart`. A wrapper hands you the same object.
 
 The rest is below. All of them can be taken out of the chart (`const { applyTick } = chart`), and called when it is gone: they do nothing then.
 
-**In React, Svelte and Solid every option is a prop with the same name.** Where this guide says `chart.setOptions({ chartType: 'line' })`, write `chartType="line"`.
+**In React, Svelte, Solid, Vue and Angular every option is a prop with the same name.** Where this guide says `chart.setOptions({ chartType: 'line' })`, write `chartType="line"`. The callbacks are events in Vue and outputs in Angular, see their pages.
 
 `plugins` is the one option that is read once, when the chart is made. For an indicator that comes later there is `chart.registerIndicatorDefinition()`.
 
@@ -76,14 +76,32 @@ A series with the list of bars the chart already has is left alone, so everythin
 | `@pairlens/fast-financial-charts-react` | React components and hooks | React 19 |
 | `@pairlens/fast-financial-charts-svelte` | Svelte components | Svelte 5.40 |
 | `@pairlens/fast-financial-charts-solid` | Solid components | Solid 2 |
+| `@pairlens/fast-financial-charts-vue` | Vue components and composables | Vue 3.5 |
+| `@pairlens/fast-financial-charts-angular` | Angular components | Angular 21 |
 
-They have the same version and come out together. The last three are a few kB of glue and ask you to install the first one next to them, so a page has one copy of the chart and one of its types.
+They have the same version and come out together. The others are a few kB of glue and ask you to install the first one next to them, so a page has one copy of the chart and one of its types.
 
 All of them are ES modules (ES2022) with type declarations. Bundlers need no configuration. Node 20.19 and newer can also `require()` them. They run in any browser with WebGL2.
 
 Indicators are computed in a Web Worker, which bundlers that know `new Worker(new URL(…, import.meta.url))` split off by themselves: Vite, webpack, Turbopack, Rspack, Parcel. Where the worker cannot start, because of a content policy for example, the page computes them itself. A policy that allows the worker has `worker-src 'self'`.
 
 Vite 7 and older lose the worker while you develop, because they move packages into one file first. The indicators work anyway, on the page. To have the worker there too, add `optimizeDeps: { exclude: ['@pairlens/fast-financial-charts'] }` to `vite.config`. Vite 8 needs nothing, and a build is right with every version.
+
+Some builders only make workers of files of your app and not of packages, the Angular CLI for one. Give those a file with this one line, and tell the chart how to start it:
+
+```ts
+// chart.worker.ts
+import '@pairlens/fast-financial-charts/worker'
+```
+
+```ts
+performance: {
+  indicatorWorker: () =>
+    new Worker(new URL('./chart.worker', import.meta.url), { type: 'module' }),
+}
+```
+
+It is called once for all charts of a page, and read when a chart is made. `indicatorWorker: false` computes on the page and starts no worker.
 
 Every release is packed, installed into apps outside this repository, and used there with Node, Vite, esbuild and TypeScript 5, 6 and 7. [`publint --strict`](https://publint.dev) and [`are-the-types-wrong`](https://arethetypeswrong.github.io) pass clean.
 
@@ -98,6 +116,7 @@ Every release is packed, installed into apps outside this repository, and used t
 | `/drawings` | The shapes of the drawing tools |
 | `/theme` | Working with themes: resolve, merge, presets |
 | `/mcp` | The 53 tools for an AI agent |
+| `/worker` | What a [worker file of your own](#packages) imports |
 
 A page with a chart loads about 51 kB (brotli), all indicators and drawing tools included. The formulas are not in there: they come with the worker. The others are only loaded when you import them.
 
@@ -603,7 +622,7 @@ hud.subscribe(() => {
 })
 ```
 
-The wrappers build on these two: `useChartState` and `useChartHud` render your component when there is something new, and there is a place in the component for a readout, a bar on top and a context menu.
+The wrappers build on these two: `useChartState` and `useChartHud` (`injectChartState` and `injectChartHud` in Angular) render your component when there is something new, and there is a place in the component for a readout, a bar on top and a context menu.
 
 To lay names of your own over the indicator panes, look for the element with `data-chart-panes`. It is as high as the panes are.
 
@@ -622,7 +641,7 @@ People draw, scroll and pick tools, and agents add indicators. So four options a
 
 Leave them out and the chart keeps them. Setting one says what to show from now on, and does not hold it there: people can go on drawing.
 
-To keep them in your app, store what the callback gives you. A callback tells what the chart or its user changed and never what you have just set, so passing it back does not go round in circles. In React, Svelte and Solid it comes back with the next render. When that is late, while somebody is still dragging, the chart knows it as its own words and stays where it is. `chart.setOptions` has no such second thoughts: it always shows what you give it.
+To keep them in your app, store what the callback gives you. A callback tells what the chart or its user changed and never what you have just set, so passing it back does not go round in circles. In a component it comes back with the next render. When that is late, while somebody is still dragging, the chart knows it as its own words and stays where it is. `chart.setOptions` has no such second thoughts: it always shows what you give it.
 
 ## Extensibility: Indicators and Drawings
 
@@ -853,42 +872,47 @@ Runtime validation rejects malformed payloads for deterministic tool execution.
 
 ## A wrapper for another framework
 
-What the packages for React, Svelte and Solid do is little, and the core has what it takes: `createChart`, `destroy`, and `sync`, which takes all the options after every render and finds out by itself what is new in them. This is the whole of it for Vue 3:
+What the packages do is little, and the core has what it takes: `createChart`, `destroy`, and `sync`, which takes all the options after every render and finds out by itself what is new in them. This is the whole of it for a custom element, which Lit, Astro, htmx and a page with no framework at all can use:
 
-```vue
-<script setup lang="ts">
-import { onBeforeUnmount, onMounted, shallowRef, toRaw, useTemplateRef, watch } from 'vue'
+```ts
 import { createChart } from '@pairlens/fast-financial-charts'
 import type { Chart, ChartOptions } from '@pairlens/fast-financial-charts'
 
-const { options } = defineProps<{ options: ChartOptions }>()
+export class PairChart extends HTMLElement {
+  chart?: Chart
+  #options?: ChartOptions
 
-const host = useTemplateRef<HTMLDivElement>('host')
-const chart = shallowRef<Chart>()
-defineExpose({ chart })
+  /** All of them, as often as somebody renders. */
+  set options(options: ChartOptions) {
+    this.#options = options
+    if (this.chart) this.chart.sync(options)
+    else this.connectedCallback()
+  }
 
-onMounted(() => {
-  chart.value = createChart(host.value!, toRaw(options))
-})
-watch(
-  () => options,
-  (now) => chart.value?.sync(toRaw(now)),
-)
-onBeforeUnmount(() => chart.value?.destroy())
-</script>
+  connectedCallback() {
+    if (!this.isConnected || !this.#options) return
+    this.chart ??= createChart(this, this.#options)
+  }
 
-<template>
-  <div ref="host"></div>
-</template>
+  disconnectedCallback() {
+    this.chart?.destroy()
+    this.chart = undefined
+  }
+}
+
+customElements.define('pair-chart', PairChart)
 ```
 
-```vue
-<PairChart :options="{ series: [{ id: 'BTC-USD', bars }], timeframe: '1h' }" style="height: 420px" />
+```ts
+const element = document.querySelector<PairChart>('pair-chart')!
+element.options = { series: [{ id: 'BTC-USD', bars }], timeframe: '1h' }
 ```
+
+Give the element a height and `display: block`: elements of your own have neither.
 
 Three things to get right in any framework:
 
-- **Give the chart plain data.** Bars inside a deep proxy work, but every read of a price goes through it. Keep them in `shallowRef`, `$state.raw`, a signal, or whatever yours has for that.
+- **Give the chart plain data.** Bars inside a deep proxy work, but every read of a price goes through it. Keep them in a signal, or whatever yours has for values it does not look into.
 - **Make it where the page is.** `createChart` needs an element, so it belongs in the hook that runs in the browser after mounting, never in one that runs on the server.
 - **Let `chart.state` and `chart.hud` drive what you draw on top.** They are `{ get, subscribe }`, the shape that `useSyncExternalStore`, stores and signals can follow.
 
@@ -919,7 +943,7 @@ The library is split into three layers:
 - Feature modules: indicators, drawings, MCP tooling, theme resolution.
 - `createChart`: puts the canvases on the page, starts the engine, and answers with what may be used of it.
 
-React, Svelte and Solid are packages of their own around `createChart`.
+React, Svelte, Solid, Vue and Angular are packages of their own around `createChart`.
 
 The engine itself is a conductor. Each of its parts does one thing and knows only what it is given, so it can be read, and tested, by itself (`packages/core/src/core/engine/`):
 

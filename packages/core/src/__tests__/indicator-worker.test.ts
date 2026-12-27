@@ -348,6 +348,27 @@ describe('several charts on a page', () => {
     expect(worker()).not.toBe(mine)
   })
 
+  test('one that the page makes serves all of its charts', async () => {
+    client.dispose()
+    FakeWorker.made.at(-1)?.onerror?.({ message: 'another page' })
+    const mine: Array<FakeWorker> = []
+    const make = () => {
+      const worker = new FakeWorker()
+      mine.push(worker)
+      return worker as unknown as Worker
+    }
+    const made = FakeWorker.made.length
+    client = createIndicatorWorkerClient(make)
+    const other = createIndicatorWorkerClient(make)
+
+    const bars = makeBars(60)
+    const { values } = await ask('EMA', bars)
+    expect((await ask('EMA', bars, { from: other })).values).toEqual(values)
+    expect(mine).toHaveLength(1)
+    expect(FakeWorker.made).toHaveLength(made + 1)
+    other.dispose()
+  })
+
   test('without the worker the page computes, and says so once', async () => {
     const warn = console.warn
     const warnings: Array<unknown> = []

@@ -1,7 +1,7 @@
 {
   "name": "@pairlens/fast-financial-charts",
   "version": "3.0.0",
-  "description": "WebGL2 financial charts for the web: 91 indicators, 42 drawing tools, multi-pane layouts, live tick streaming, and an MCP tool surface for AI agents. No dependencies, no framework, with packages for React, Svelte and Solid.",
+  "description": "WebGL2 financial charts for the web: 91 indicators, 42 drawing tools, multi-pane layouts, live tick streaming, and an MCP tool surface for AI agents. No dependencies, no framework, with packages for React, Svelte, Solid, Vue and Angular.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -24,7 +24,10 @@
     "mcp"
   ],
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/worker.js",
+    "./dist/core/indicators/worker/indicator.worker.js"
+  ],
   "engines": {
     "node": ">=20.19"
   },
@@ -59,6 +62,10 @@
     "./mcp": {
       "types": "./dist/mcp.d.ts",
       "default": "./dist/mcp.js"
+    },
+    "./worker": {
+      "types": "./dist/worker.d.ts",
+      "default": "./dist/worker.js"
     },
     "./package.json": "./package.json"
   },

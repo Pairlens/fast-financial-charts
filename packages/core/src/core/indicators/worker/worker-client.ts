@@ -8,6 +8,7 @@ import type {
   IndicatorWorkerLike,
   IndicatorWorkerRequest,
   IndicatorWorkerResponse,
+  PerformanceConfig,
 } from '../../../types'
 
 /**
@@ -77,19 +78,18 @@ class BrowserIndicatorWorkerClient implements IndicatorWorkerLike {
   private readonly sent = new Map<string, BarsSent>()
   private readonly answers = new Map<string, Answer>()
 
-  constructor() {
-    this.seat = takeWorkerSeat({
-      onAnswers: (answers) => {
-        for (const answer of answers) this.take(answer)
-      },
-      onLost: (error) => {
-        this.seat = null
-        for (const [requestId, request] of this.pending) {
-          this.pending.delete(requestId)
-          request.reject(error)
-        }
-      },
-    })
+  constructor(make?: () => Worker) {
+    const onAnswers = (answers: Array<WorkerAnswer>) => {
+      for (const answer of answers) this.take(answer)
+    }
+    const onLost = (error: Error) => {
+      this.seat = null
+      for (const [requestId, request] of this.pending) {
+        this.pending.delete(requestId)
+        request.reject(error)
+      }
+    }
+    this.seat = takeWorkerSeat({ onAnswers, onLost }, make)
   }
 
   private take(answer: WorkerAnswer): void {
@@ -202,14 +202,16 @@ class BrowserIndicatorWorkerClient implements IndicatorWorkerLike {
 }
 
 export const createIndicatorWorkerClient = (
-  enabled: boolean,
+  wanted: PerformanceConfig['indicatorWorker'],
 ): IndicatorWorkerLike => {
-  if (!enabled || typeof Worker === 'undefined') {
+  if (!wanted || typeof Worker === 'undefined') {
     return new InlineIndicatorWorkerClient()
   }
 
   try {
-    return new BrowserIndicatorWorkerClient()
+    return new BrowserIndicatorWorkerClient(
+      typeof wanted === 'function' ? wanted : undefined,
+    )
   } catch (error) {
     // The module URL cannot always be resolved: some bundlers rewrite worker
     // URLs in ways that throw here. Inline compute keeps the chart correct.

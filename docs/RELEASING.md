@@ -20,4 +20,4 @@ npm trust github @pairlens/fast-financial-charts-<name> \
   --repo Pairlens/fast-financial-charts --file publish.yml --allow-publish
 ```
 
-Use a version such as `3.1.0-beta.0` for it. The real one then comes from the workflow, with the record of where it was built. The workflow publishes nothing at all while npm does not know one of the packages.
+The others are built against the core, so run `bun install` and `bun run build` at the root first. Use a version such as `3.1.0-beta.0` for it. The real one then comes from the workflow, with the record of where it was built. The workflow publishes nothing at all while npm does not know one of the packages.

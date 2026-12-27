@@ -129,7 +129,12 @@ export type ChartThemeInput = Partial<
 export type PerformanceConfig = {
   maxFps: number
   enableHiDpi: boolean
-  indicatorWorker: boolean
+  /**
+   * Computes the indicators in a worker, one for all charts of a page. A
+   * function makes that worker, for bundlers that do not find the one in here:
+   * of a file of yours that imports `@pairlens/fast-financial-charts/worker`.
+   */
+  indicatorWorker: boolean | (() => Worker)
   viewportMinBars: number
 }
 

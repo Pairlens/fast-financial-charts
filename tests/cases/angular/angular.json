@@ -1,0 +1,32 @@
+{
+  "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "cli": {
+    "analytics": false,
+    "cache": {
+      "enabled": false
+    }
+  },
+  "projects": {
+    "cases": {
+      "projectType": "application",
+      "root": "",
+      "sourceRoot": "",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "client.ts",
+            "server": "main.server.ts",
+            "ssr": { "entry": "server.ts" },
+            "prerender": false,
+            "index": "index.html",
+            "outputPath": "dist",
+            "optimization": false,
+            "tsConfig": "tsconfig.json"
+          }
+        }
+      }
+    }
+  }
+}

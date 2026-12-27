@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test browser/*.test.mjs",
-    "typecheck": "tsc --project cases/react && tsc --project cases/solid && svelte-check --workspace cases/svelte --fail-on-warnings && node vue-tsc.cjs --project cases/vue"
+    "typecheck": "tsc --project cases/react && tsc --project cases/solid && svelte-check --workspace cases/svelte --fail-on-warnings && node vue-tsc.cjs --project cases/vue && bun run --cwd cases/angular typecheck"
   },
   "devDependencies": {
     "@pairlens/fast-financial-charts": "workspace:*",

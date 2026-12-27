@@ -2,10 +2,12 @@
 
 import { build, createServer, preview } from 'vite'
 import { chromium } from 'playwright-core'
+import { execFileSync, spawn } from 'node:child_process'
+import { on } from 'node:events'
 import fs from 'node:fs'
 import { createServer as createHttpServer } from 'node:http'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const EXAMPLES = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -28,6 +30,8 @@ export const openBrowser = () =>
  */
 export const serve = async (name, how) => {
   const root = path.join(EXAMPLES, name)
+  const isAngular = name === 'angular'
+  if (isAngular && how === 'dev') return serveAngular(root)
   if (how === 'dev') {
     const server = await createServer({
       root,
@@ -37,9 +41,37 @@ export const serve = async (name, how) => {
     await server.listen()
     return { url: server.resolvedUrls.local[0], stop: () => server.close() }
   }
-  await build({ root, logLevel: 'warn' })
-  const server = await preview({ root, preview: { port: 0 } })
+  if (isAngular) buildAngular(root)
+  else await build({ root, logLevel: 'warn' })
+  const server = await preview({
+    root,
+    build: { outDir: isAngular ? 'dist/browser' : 'dist' },
+    preview: { port: 0 },
+  })
   return { url: server.resolvedUrls.local[0], stop: () => server.close() }
+}
+
+// Angular apps are built and served by a command of their own.
+const NG = 'node_modules/@angular/cli/bin/ng.js'
+
+const buildAngular = (root) =>
+  execFileSync(process.execPath, [NG, 'build'], {
+    cwd: root,
+    stdio: ['ignore', 'pipe', 'inherit'],
+  })
+
+const serveAngular = async (root) => {
+  const options = ['--port=0', '--no-live-reload', '--no-watch']
+  const server = spawn(process.execPath, [NG, 'serve', ...options], {
+    cwd: root,
+    stdio: ['ignore', 'pipe', 'inherit'],
+  })
+  let said = ''
+  for await (const [words] of on(server.stdout, 'data')) {
+    said += words
+    const [url] = /http:\/\/localhost:\d+\//.exec(said) ?? []
+    if (url) return { url, stop: () => server.kill() }
+  }
 }
 
 /** A page of its own, with everything it complains about. */
@@ -172,14 +204,9 @@ const CONFIGS = {
   }),
 }
 
-/**
- * Serves a page of tests/cases as an app with server rendering would: the
- * markup is made here, and the page takes over from there.
- */
-export const serveRendered = async (name) => {
-  const root = path.join(CASES, name)
+/** Files and markup as Vite makes them, while it is asked. */
+const renderWithVite = async (name, root, server) => {
   const { plugins, bundled } = await CONFIGS[name]()
-  const server = createHttpServer()
   const vite = await createServer({
     root,
     configFile: false,
@@ -194,19 +221,59 @@ export const serveRendered = async (name) => {
   const entry = fs.existsSync(path.join(root, 'server.ts'))
     ? '/server.ts'
     : '/server.tsx'
-  const respond = async (url) => {
-    const template = await vite.transformIndexHtml(
-      url,
-      fs.readFileSync(path.join(root, 'index.html'), 'utf8'),
-    )
-    const { render } = await vite.ssrLoadModule(entry)
-    const { head, body } = await render()
-    return template
-      .replace('<!--head-->', () => head)
-      .replace('<!--app-->', () => body)
+  return {
+    files: vite.middlewares,
+    respond: async (url) => {
+      const template = await vite.transformIndexHtml(
+        url,
+        fs.readFileSync(path.join(root, 'index.html'), 'utf8'),
+      )
+      const { render } = await vite.ssrLoadModule(entry)
+      const { head, body } = await render()
+      return template
+        .replace('<!--head-->', () => head)
+        .replace('<!--app-->', () => body)
+    },
+    stop: () => vite.close(),
   }
+}
+
+/** Files and markup of an app that `ng build` has built. */
+const renderWithAngular = async (root) => {
+  buildAngular(root)
+  const dist = path.join(root, 'dist')
+  const { render } = await import(
+    pathToFileURL(path.join(dist, 'server/server.mjs'))
+  )
+  const template = fs.readFileSync(
+    path.join(dist, 'server/index.server.html'),
+    'utf8',
+  )
+  return {
+    files: (request, response, next) => {
+      const file = path.join(dist, 'browser', path.basename(request.url))
+      if (!file.endsWith('.js') || !fs.existsSync(file)) return next()
+      response.setHeader('content-type', 'text/javascript')
+      response.end(fs.readFileSync(file))
+    },
+    respond: () => render(template),
+    stop: () => {},
+  }
+}
+
+/**
+ * Serves a page of tests/cases as an app with server rendering would: the
+ * markup is made here, and the page takes over from there.
+ */
+export const serveRendered = async (name) => {
+  const root = path.join(CASES, name)
+  const server = createHttpServer()
+  const { files, respond, stop } =
+    name === 'angular'
+      ? await renderWithAngular(root)
+      : await renderWithVite(name, root, server)
   server.on('request', (request, response) => {
-    vite.middlewares(request, response, async () => {
+    files(request, response, async () => {
       try {
         const html = await respond(request.url)
         response.setHeader('content-type', 'text/html')
@@ -221,7 +288,7 @@ export const serveRendered = async (name) => {
   return {
     url: `http://127.0.0.1:${server.address().port}/`,
     stop: async () => {
-      await vite.close()
+      await stop()
       server.closeAllConnections()
       server.close()
     },

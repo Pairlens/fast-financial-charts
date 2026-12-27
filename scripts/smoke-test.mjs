@@ -3,7 +3,7 @@
 // Packs them exactly as npm would publish them, and with those files:
 //
 //   1. Copies every example out of this repository, installs it from the
-//      tarballs, builds it with Vite and checks its types. A name that is not
+//      tarballs, builds it and checks its types. A name that is not
 //      exported, a file that was not packed or a peer that does not resolve
 //      fails here and nowhere else.
 //   2. Loads every entry point of the core in Node, with import and require.
@@ -29,6 +29,9 @@ const ENTRIES = {
   '/theme': 'resolveTheme',
   '/mcp': 'createChartMcpAdapter',
 }
+
+/** Is a worker, and listens as soon as it loads: for bundlers only. */
+const WORKER = `${CORE.name}/worker`
 
 const TYPESCRIPT = {
   'typescript-5': '^5.9.3',
@@ -156,7 +159,7 @@ const checkCore = async () => {
   await run('node', ['require.cjs'], app)
   log('Node: import and require of every entry point')
 
-  names.push(react)
+  names.push(react, WORKER)
   const everything = names
     .map((name, at) => `export * as entry${at} from ${JSON.stringify(name)}`)
     .join('\n')

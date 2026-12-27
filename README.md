@@ -1,11 +1,11 @@
 # Fast Financial Charts
 
-**A WebGL2 financial charting library for the web.** Candlesticks, 91 built-in indicators, 42 drawing tools, multi-pane layouts, live tick streaming, and an AI control surface. In plain TypeScript, React, Svelte or Solid. Free and MIT licensed.
+**A WebGL2 financial charting library for the web.** Candlesticks, 91 built-in indicators, 42 drawing tools, multi-pane layouts, live tick streaming, and an AI control surface. In plain TypeScript, React, Svelte, Solid, Vue or Angular. Free and MIT licensed.
 
 <a href="https://pairlens.finance/charts#play"><img src="docs/assets/open-demo.svg" alt="Open the live demo" height="40" /></a>&nbsp;
 <a href="https://pairlens.finance/charts#style"><img src="docs/assets/open-style.svg" alt="Customize the look" height="40" /></a>
 
-[API guide](docs/API.md) · [React](packages/react) · [Svelte](packages/svelte) · [Solid](packages/solid) · [Indicators](INDICATORS.md) · [Changelog](CHANGELOG.md) · [Pairlens terminal](https://github.com/Pairlens/trading-terminal)
+[API guide](docs/API.md) · [React](packages/react) · [Svelte](packages/svelte) · [Solid](packages/solid) · [Vue](packages/vue) · [Angular](packages/angular) · [Indicators](INDICATORS.md) · [Changelog](CHANGELOG.md) · [Pairlens terminal](https://github.com/Pairlens/trading-terminal)
 
 [![npm version](https://img.shields.io/npm/v/%40pairlens%2Ffast-financial-charts?label=npm&style=flat-square&labelColor=14110d&color=ddb049)](https://www.npmjs.com/package/@pairlens/fast-financial-charts)
 [![npm downloads](https://img.shields.io/npm/dm/%40pairlens%2Ffast-financial-charts?label=downloads&style=flat-square&labelColor=14110d&color=ddb049)](https://www.npmjs.com/package/@pairlens/fast-financial-charts)
@@ -21,7 +21,7 @@ Reasons you might pick it over the alternatives:
 
 - **You get a lot of chart.** [91 technical indicators](./INDICATORS.md) out of the box, sixteen chart types, 42 trader drawing tools with magnet snapping, price lines and buy/sell markers, multi-pane layouts with resizable separators, log/percent/indexed price scales, localization, and touch support. Most libraries make you build or buy half of this.
 - **It is fast where it matters.** The main series renders as WebGL2 geometry, live ticks go straight to the chart without a render of your framework, and indicators compute in a Web Worker off the main thread. Pan and zoom are single uniform updates on the GPU. It stays smooth with large histories and high-frequency feeds.
-- **It fits what you build with.** The core is plain TypeScript with no dependencies. React, Svelte 5 and Solid 2 each have a package of their own that works the way that framework does: hooks, `bind:` and snippets, signals.
+- **It fits what you build with.** The core is plain TypeScript with no dependencies. React, Svelte, Solid, Vue and Angular each have a package of their own that works the way that framework does: hooks, `bind:` and snippets, stores, `v-model` and slots, signals.
 - **It is headless.** The engine owns the canvases and the hot path; your app owns every pixel of UI chrome (toolbars, HUDs, context menus, modals) through events and components of your own. No CSS framework dependency, no styles to fight. It drops into ShadCN, Tailwind, or whatever your design system is.
 - **An AI can drive it.** A deterministic, MCP-compatible schema exposes 53 tools (add indicators, draw, navigate, read data back, take screenshots), so an agent or your automation can operate the chart the same way a user does.
 - **No licensing drama.** MIT, for real. No license tiers, no watermark, no attribution requirement, no "contact sales" features, no repo you can read but not ship. Fork it, extend it, sell with it.
@@ -38,10 +38,12 @@ The library draws the chart and ships no CSS at all. The frame, the buttons and 
 | React 19 | `npm i @pairlens/fast-financial-charts @pairlens/fast-financial-charts-react` |
 | Svelte 5 | `npm i @pairlens/fast-financial-charts @pairlens/fast-financial-charts-svelte` |
 | Solid 2 | `npm i @pairlens/fast-financial-charts @pairlens/fast-financial-charts-solid` |
+| Vue 3.5 | `npm i @pairlens/fast-financial-charts @pairlens/fast-financial-charts-vue` |
+| Angular 21 and 22 | `npm i @pairlens/fast-financial-charts @pairlens/fast-financial-charts-angular` |
 
 `bun add`, `pnpm add` and `yarn add` work the same way. The packages have the same version and come out together.
 
-They are ready to use: ES modules with type declarations, no loader and no bundler configuration. Coming from 2.x, where React was part of this package? The [upgrade guide](docs/UPGRADE-3.0.md) is short.
+They are ready to use: ES modules with type declarations, no loader and no bundler configuration (Angular's own builder wants [one line for the worker](packages/angular#the-worker-for-the-indicators)). Coming from 2.x, where React was part of this package? The [upgrade guide](docs/UPGRADE-3.0.md) is short.
 
 ## Quick start
 
@@ -71,7 +73,8 @@ stop()
 chart.destroy()
 ```
 
-### React
+<details>
+<summary><strong>React</strong></summary>
 
 ```tsx
 import { useEffect, useState } from 'react'
@@ -103,7 +106,10 @@ export function PairChart({ bars }: { bars: Array<ChartBar> }) {
 
 [More about React](packages/react): hooks, overlays, server rendering.
 
-### Svelte
+</details>
+
+<details>
+<summary><strong>Svelte</strong></summary>
 
 ```svelte
 <script lang="ts">
@@ -133,7 +139,10 @@ export function PairChart({ bars }: { bars: Array<ChartBar> }) {
 
 [More about Svelte](packages/svelte): what can be bound, snippets, server rendering.
 
-### Solid
+</details>
+
+<details>
+<summary><strong>Solid</strong></summary>
 
 ```tsx
 import { FastFinancialChart } from '@pairlens/fast-financial-charts-solid'
@@ -156,7 +165,83 @@ export const PairChart = (props: { bars: Array<ChartBar> }) => (
 
 [More about Solid](packages/solid): signals, overlays, server rendering.
 
-Every option of the [API guide](docs/API.md) is a property of the object in plain TypeScript and a prop in the others, with the same name. A small app written in all four is in [`examples`](examples). Something else, such as Vue or Angular? [A wrapper is about forty lines](docs/API.md#a-wrapper-for-another-framework).
+</details>
+
+<details>
+<summary><strong>Vue</strong></summary>
+
+```vue
+<script setup lang="ts">
+import { FastFinancialChart } from '@pairlens/fast-financial-charts-vue'
+import type { Chart, ChartBar } from '@pairlens/fast-financial-charts'
+
+defineProps<{ bars: Array<ChartBar> }>()
+
+// Trades go straight to the chart: nothing on the page renders for a price.
+const listen = (chart: Chart, onCleanup: (stop: () => void) => void) =>
+  onCleanup(listenToTrades('BTC-USD', chart.applyTick))
+</script>
+
+<template>
+  <FastFinancialChart
+    style="height: 420px"
+    :series="[{ id: 'BTC-USD', bars }]"
+    timeframe="1h"
+    :indicators="[
+      { type: 'EMA', seriesId: 'BTC-USD', params: { period: 21 } },
+      { type: 'RSI', seriesId: 'BTC-USD', params: { period: 14 } },
+    ]"
+    @ready="listen"
+  />
+</template>
+```
+
+[More about Vue](packages/vue): `v-model`, slots, composables, Nuxt.
+
+</details>
+
+<details>
+<summary><strong>Angular</strong></summary>
+
+```ts
+import { Component, effect, input, viewChild } from '@angular/core'
+import { FastFinancialChart } from '@pairlens/fast-financial-charts-angular'
+import type { ChartBar } from '@pairlens/fast-financial-charts'
+
+@Component({
+  selector: 'app-pair-chart',
+  imports: [FastFinancialChart],
+  template: `
+    <fast-financial-chart
+      style="height: 420px"
+      [series]="[{ id: 'BTC-USD', bars: bars() }]"
+      timeframe="1h"
+      [indicators]="[
+        { type: 'EMA', seriesId: 'BTC-USD', params: { period: 21 } },
+        { type: 'RSI', seriesId: 'BTC-USD', params: { period: 14 } },
+      ]"
+    />
+  `,
+})
+export class PairChart {
+  readonly bars = input.required<Array<ChartBar>>()
+  private readonly view = viewChild(FastFinancialChart)
+
+  constructor() {
+    // Trades go straight to the chart: nothing on the page renders for a price.
+    effect((onCleanup) => {
+      const chart = this.view()?.chart()
+      if (chart) onCleanup(listenToTrades('BTC-USD', chart.applyTick))
+    })
+  }
+}
+```
+
+[More about Angular](packages/angular): signals, templates, server rendering, the worker for the indicators.
+
+</details>
+
+Every option of the [API guide](docs/API.md) is a property of the object in plain TypeScript and a prop in the others, with the same name. A small app written in all six is in [`examples`](examples). Something else, such as Lit or Qwik? [A wrapper is about thirty lines](docs/API.md#a-wrapper-for-another-framework).
 
 ## Live prices
 
@@ -227,7 +312,7 @@ A page with a chart loads about 51 kB (brotli) of JavaScript, all 91 indicators 
 ## Documentation
 
 - [API guide](docs/API.md): every option and everything a chart can be asked, with code
-- [React](packages/react), [Svelte](packages/svelte), [Solid](packages/solid): what is special about each
+- [React](packages/react), [Svelte](packages/svelte), [Solid](packages/solid), [Vue](packages/vue), [Angular](packages/angular): what is special about each
 - [Upgrade from 2.x](docs/UPGRADE-3.0.md)
 - [Indicator reference](INDICATORS.md): all 91 indicators with parameters and pane types
 - [Live demo](https://pairlens.finance/charts): the package running in your browser
@@ -235,7 +320,7 @@ A page with a chart loads about 51 kB (brotli) of JavaScript, all 91 indicators 
 
 ## Development
 
-One repository, four packages, one version:
+One repository, six packages, one version:
 
 | Folder | Package |
 | --- | --- |
@@ -243,6 +328,8 @@ One repository, four packages, one version:
 | [`packages/react`](packages/react) | `@pairlens/fast-financial-charts-react` |
 | [`packages/svelte`](packages/svelte) | `@pairlens/fast-financial-charts-svelte` |
 | [`packages/solid`](packages/solid) | `@pairlens/fast-financial-charts-solid` |
+| [`packages/vue`](packages/vue) | `@pairlens/fast-financial-charts-vue` |
+| [`packages/angular`](packages/angular) | `@pairlens/fast-financial-charts-angular` |
 
 ```bash
 bun install

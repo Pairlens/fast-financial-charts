@@ -100,6 +100,21 @@ describe('a chart comes and goes', () => {
   })
 })
 
+describe('getSnapshot', () => {
+  test('is plain, also when the page makes the worker', () => {
+    const { chart } = setUp({
+      performance: {
+        indicatorWorker: () => {
+          throw new Error('not here')
+        },
+      },
+    })
+    const snapshot = chart.getSnapshot()
+    expect(structuredClone(snapshot)).toEqual(snapshot)
+    expect(snapshot.performance.indicatorWorker).toBe(true)
+  })
+})
+
 describe('setOptions', () => {
   test('changes what is given and leaves the rest', () => {
     const { chart } = setUp({ chartType: 'line', compareMode: 'price' })

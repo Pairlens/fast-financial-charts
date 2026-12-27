@@ -1,6 +1,6 @@
 # Upgrade from 2.x to 3.0
 
-In 3.0 the chart and React are two packages, and Svelte 5 and Solid 2 have one each. For most React apps the upgrade is one more package and one other import.
+In 3.0 the chart and React are two packages, and Svelte, Solid, Vue and Angular have one each. For most React apps the upgrade is one more package and one other import.
 
 ## With React
 
@@ -35,6 +35,8 @@ const chart = createChart(element, options)
 chart.setOptions({ chartType: 'line' }) // was engine.updateProps
 chart.destroy() // was engine.dispose, and you removed the canvases
 ```
+
+You had wrapped the chart for [Vue](../packages/vue), [Angular](../packages/angular), [Svelte](../packages/svelte) or [Solid](../packages/solid) yourself? There is a component for each now.
 
 ## `controlled` is gone
 
