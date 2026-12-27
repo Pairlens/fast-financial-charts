@@ -71,7 +71,6 @@ import {
   zoomPriceRange,
 } from './zoom-math'
 import type { SpanLimits } from './zoom-math'
-import { resolveTickRenderFlags } from './tick-render-path'
 import { RafScheduler } from './raf-scheduler'
 import {
   hasKeyboard,
@@ -384,6 +383,9 @@ export class ChartEngine {
     visible: false,
   }
 
+  /** Whether the canvas of the crosshair has anything on it. */
+  private isCrosshairDrawn = false
+
   private hoveredDrawingId: string | null = null
 
   // Best bid/ask quote lines (TradingView "Bid and Ask" style), set
@@ -636,8 +638,8 @@ export class ChartEngine {
     })
 
     this.store.subscribe({
-      onStateChange: (reason) => {
-        this.handleStoreStateChange(reason)
+      onStateChange: (reason, onlyLastBars) => {
+        this.handleStoreStateChange(reason, onlyLastBars)
       },
       onEvent: (event) => {
         this.broadcastExternalEvent(event)
@@ -684,7 +686,10 @@ export class ChartEngine {
     this.indicatorRunner.run()
   }
 
-  private handleStoreStateChange(reason: ChartStateChangeReason): void {
+  private handleStoreStateChange(
+    reason: ChartStateChangeReason,
+    onlyLastBars: boolean,
+  ): void {
     switch (reason) {
       case 'viewport':
         this.markDirty(DirtyFlags.VIEWPORT | DirtyFlags.OVERLAY | DirtyFlags.UI)
@@ -703,17 +708,20 @@ export class ChartEngine {
         )
         return
       case 'indicators':
+        this.markDirty(DirtyFlags.INDICATORS)
+        return
       case 'indicator-config':
-        this.markDirty(DirtyFlags.INDICATORS | DirtyFlags.OVERLAY)
-        // Recalculate layout when indicators are added/removed to resize the
-        // indicator container (it may need to appear or disappear).
+        this.markDirty(DirtyFlags.INDICATORS)
+        // The panes below may have to appear, disappear or share their room.
         this.resize()
-        if (reason === 'indicator-config') {
-          this.indicatorRunner.schedule()
-        }
+        this.indicatorRunner.schedule()
         return
       case 'data':
-        this.markDirty(DirtyFlags.ALL)
+        this.markDirty(
+          onlyLastBars
+            ? DirtyFlags.LAST_BAR | DirtyFlags.UI
+            : DirtyFlags.ALL,
+        )
         this.indicatorRunner.schedule()
         return
       case 'interaction':
@@ -721,7 +729,7 @@ export class ChartEngine {
         return
       case 'panes':
         this.resize()
-        this.markDirty(DirtyFlags.INDICATORS | DirtyFlags.OVERLAY)
+        this.markDirty(DirtyFlags.INDICATORS)
         return
     }
   }
@@ -1069,7 +1077,7 @@ export class ChartEngine {
         0.5,
         this.priceProjection.mode,
       )
-      this.markDirty(DirtyFlags.GEOMETRY | DirtyFlags.OVERLAY | DirtyFlags.UI)
+      this.markDirty(DirtyFlags.VIEWPORT | DirtyFlags.OVERLAY | DirtyFlags.UI)
       return
     }
 
@@ -1540,7 +1548,7 @@ export class ChartEngine {
         this.store.interaction.handleScale?.axisDoubleClickReset !== false
       ) {
         this.priceRangeOverride = null
-        this.markDirty(DirtyFlags.GEOMETRY)
+        this.markDirty(DirtyFlags.VIEWPORT)
       }
       // Double-click on time axis → reset the zoom to the default preset
       else if (
@@ -1886,7 +1894,7 @@ export class ChartEngine {
         1 - y / this.getPlotHeight(),
         this.priceProjection.mode,
       )
-      this.markDirty(DirtyFlags.GEOMETRY | DirtyFlags.OVERLAY | DirtyFlags.UI)
+      this.markDirty(DirtyFlags.VIEWPORT | DirtyFlags.OVERLAY | DirtyFlags.UI)
       return
     }
 
@@ -2255,7 +2263,7 @@ export class ChartEngine {
 
   private fitPriceScale(): void {
     this.priceRangeOverride = null
-    this.markDirty(DirtyFlags.GEOMETRY | DirtyFlags.OVERLAY | DirtyFlags.UI)
+    this.markDirty(DirtyFlags.VIEWPORT | DirtyFlags.OVERLAY | DirtyFlags.UI)
   }
 
   private markDirty(flags: number): void {
@@ -2681,7 +2689,7 @@ export class ChartEngine {
    * subtracted) — presenters map bar index → x and price → y with them, so
    * they must match the space the series is rendered in.
    */
-  private renderOverlayIndicatorsOnCanvas(
+  private renderOverlayIndicators(
     plotWidth: number,
     plotHeight: number,
     indicators: Array<IndicatorInstance>,
@@ -2740,48 +2748,23 @@ export class ChartEngine {
     }
 
     this.overlayContext.restore()
+  }
 
-    // Render separate-pane indicators on the indicator canvas
-    const multiLayout = this.paneManager.getLayout()
+  /** The indicators that have a pane of their own below the chart. */
+  private renderIndicatorPanes(indicators: Array<IndicatorInstance>): void {
+    const { width, indicatorHeight } = this.currentLayout
+    if (indicatorHeight <= 0) return
 
-    // Collect non-overlay indicators (legacy 'separate' or paneId-assigned)
+    this.indicatorContext.clearRect(0, 0, width, indicatorHeight)
     const nonOverlayIndicators = indicators.filter(
       (indicator) => indicator.visible && indicator.pane !== 'overlay',
     )
+    if (nonOverlayIndicators.length === 0) return
 
-    if (
-      nonOverlayIndicators.length === 0 ||
-      this.currentLayout.indicatorHeight <= 0
-    ) {
-      this.indicatorContext.clearRect(
-        0,
-        0,
-        this.currentLayout.width,
-        this.currentLayout.indicatorHeight,
-      )
-      this.indicatorUiContext.clearRect(
-        0,
-        0,
-        this.currentLayout.width,
-        this.currentLayout.indicatorHeight,
-      )
-      return
-    }
-
-    this.indicatorContext.clearRect(
-      0,
-      0,
-      this.currentLayout.width,
-      this.currentLayout.indicatorHeight,
-    )
     this.indicatorContext.fillStyle = this.store.theme.background
-    this.indicatorContext.fillRect(
-      0,
-      0,
-      this.currentLayout.width,
-      this.currentLayout.indicatorHeight,
-    )
+    this.indicatorContext.fillRect(0, 0, width, indicatorHeight)
 
+    const multiLayout = this.paneManager.getLayout()
     if (
       multiLayout &&
       multiLayout.hasUserPanes &&
@@ -2831,9 +2814,6 @@ export class ChartEngine {
         )
       }
     }
-
-    // Draw crosshair vertical line across indicator panes
-    this.renderIndicatorPaneCrosshair()
   }
 
   /**
@@ -3131,20 +3111,17 @@ export class ChartEngine {
     const plotWidth = this.getPlotWidth()
     const plotHeight = this.getPlotHeight()
 
-    // Time-axis ticks are planned once per frame and shared by the grid pass
-    // and the overlay pass, so gridlines and their labels always land on the
-    // same bars. Live ticks (LAST_BAR) reuse the plan: a same-bucket update
-    // can't move a calendar boundary, and replanning would re-measure text on
-    // every trade.
-    if (
-      hasDirtyFlag(
-        this.dirtyFlags,
-        DirtyFlags.GEOMETRY |
-          DirtyFlags.VIEWPORT |
-          DirtyFlags.OVERLAY |
-          DirtyFlags.INDICATORS,
-      )
-    ) {
+    // Each layer is drawn again only for what it shows. A canvas that nobody
+    // touches costs nothing, one that is painted has to go to the screen whole.
+    const moved = hasDirtyFlag(
+      this.dirtyFlags,
+      DirtyFlags.GEOMETRY | DirtyFlags.VIEWPORT,
+    )
+    const ticked = hasDirtyFlag(this.dirtyFlags, DirtyFlags.LAST_BAR)
+
+    if (moved) {
+      // The grid lines and the labels of the time axis come from one plan, so
+      // they stand at the same bars. A tick cannot move them.
       this.timeAxisTicks = computeTimeAxisTicks({
         bars: primarySeries.bars,
         viewport: state.viewport,
@@ -3156,35 +3133,18 @@ export class ChartEngine {
         tickMarkFormatter: this.latestProps.timeScale?.tickMarkFormatter,
         locale: this.latestProps.localization?.locale,
       })
+
+      renderGridPass({
+        ctx: this.gridContext,
+        width,
+        height: mainHeight,
+        theme: this.store.theme,
+        priceAxisWidth: this.getEffectivePriceAxisWidth(),
+        timeTicks: this.timeAxisTicks,
+      })
     }
 
-    const hasGeometry = hasDirtyFlag(
-      this.dirtyFlags,
-      DirtyFlags.GEOMETRY | DirtyFlags.INDICATORS,
-    )
-    const hasViewport = hasDirtyFlag(this.dirtyFlags, DirtyFlags.VIEWPORT)
-    // Live-tick incremental frame: only the last bar mutated, y-range and
-    // viewport are unchanged (a range-extending tick escalates to ALL before
-    // reaching here). GEOMETRY/VIEWPORT supersede LAST_BAR when also dirty.
-    const lastBarOnly =
-      hasDirtyFlag(this.dirtyFlags, DirtyFlags.LAST_BAR) &&
-      !hasGeometry &&
-      !hasViewport
-    if (hasGeometry || hasViewport || lastBarOnly) {
-      if (!lastBarOnly) {
-        // Grid canvas: background fill + grid lines (renders BEHIND WebGL
-        // candles). It depends only on layout + theme — never on bar data —
-        // so tick-only frames skip it (a y-range change escalates to ALL).
-        renderGridPass({
-          ctx: this.gridContext,
-          width,
-          height: mainHeight,
-          theme: this.store.theme,
-          priceAxisWidth: this.getEffectivePriceAxisWidth(),
-          timeTicks: this.timeAxisTicks,
-        })
-      }
-
+    if (moved || ticked) {
       // Clear WebGL to transparent so grid canvas shows through behind candles
       clearWebGL(this.webgl, [0, 0, 0, 0])
 
@@ -3229,8 +3189,11 @@ export class ChartEngine {
         scaleMargins: this.latestProps.priceScale?.scaleMargins,
         inverted: this.latestProps.priceScale?.inverted,
         histogramBaseValue: this.latestProps.histogramConfig?.baseValue,
-        viewportOnly: hasViewport && !hasGeometry,
-        lastBarOnly,
+        changed: hasDirtyFlag(this.dirtyFlags, DirtyFlags.GEOMETRY)
+          ? 'bars'
+          : ticked
+            ? 'last bar'
+            : 'view',
         canvasPixelWidth: chartPixelW,
         canvasPixelHeight: chartPixelH,
         dpr: this.webgl.dpr,
@@ -3264,17 +3227,11 @@ export class ChartEngine {
       }
     }
 
+    // It has the last price on it, so it goes along with every tick.
     if (
-      hasDirtyFlag(
-        this.dirtyFlags,
-        DirtyFlags.OVERLAY |
-          DirtyFlags.GEOMETRY |
-          DirtyFlags.INDICATORS |
-          DirtyFlags.VIEWPORT |
-          // Tick frames must redraw the overlay: last-price line/label and
-          // baseline series read the mutated last bar.
-          DirtyFlags.LAST_BAR,
-      )
+      moved ||
+      ticked ||
+      hasDirtyFlag(this.dirtyFlags, DirtyFlags.OVERLAY | DirtyFlags.INDICATORS)
     ) {
       this.overlayContext.clearRect(0, 0, width, mainHeight)
 
@@ -3296,7 +3253,6 @@ export class ChartEngine {
         viewport: state.viewport,
         projection: this.priceProjection,
         theme: this.store.theme,
-        crosshair: this.crosshair,
         lastClose: lastBar?.close ?? null,
         lastBar: lastBar ?? null,
         pricePrecision: primarySeries.pricePrecision,
@@ -3332,7 +3288,7 @@ export class ChartEngine {
         })
       }
 
-      this.renderOverlayIndicatorsOnCanvas(
+      this.renderOverlayIndicators(
         plotWidth,
         plotHeight,
         state.indicators,
@@ -3388,7 +3344,15 @@ export class ChartEngine {
       )
     }
 
-    if (hasDirtyFlag(this.dirtyFlags, DirtyFlags.UI | DirtyFlags.OVERLAY)) {
+    // A tick reaches the panes with the values it is computed into, shortly.
+    if (moved || hasDirtyFlag(this.dirtyFlags, DirtyFlags.INDICATORS)) {
+      this.renderIndicatorPanes(state.indicators)
+    }
+
+    if (
+      (moved || hasDirtyFlag(this.dirtyFlags, DirtyFlags.UI)) &&
+      (this.crosshair.visible || this.isCrosshairDrawn)
+    ) {
       renderUiOverlayPass({
         ctx: this.uiContext,
         width,
@@ -3410,22 +3374,8 @@ export class ChartEngine {
         tickMarkFormatter: this.latestProps.timeScale?.tickMarkFormatter,
         timeFormatter: this.latestProps.localization?.timeFormatter,
       })
-
-      // Cross-pane crosshair sync: when only the crosshair moved (UI dirty),
-      // update only the indicator UI overlay (avoid redrawing indicator panes).
-      if (
-        hasDirtyFlag(this.dirtyFlags, DirtyFlags.UI) &&
-        !hasDirtyFlag(
-          this.dirtyFlags,
-          DirtyFlags.OVERLAY |
-            DirtyFlags.GEOMETRY |
-            DirtyFlags.INDICATORS |
-            DirtyFlags.VIEWPORT |
-            DirtyFlags.LAST_BAR,
-        )
-      ) {
-        this.renderIndicatorPaneCrosshair()
-      }
+      this.renderIndicatorPaneCrosshair()
+      this.isCrosshairDrawn = this.crosshair.visible
     }
 
     this.emitSnapshotIfNeeded()
@@ -3679,80 +3629,23 @@ export class ChartEngine {
   }
 
   applyTick(update: TickUpdate): void {
-    const shiftOnNew =
-      this.latestProps.timeScale?.shiftVisibleRangeOnNewBar !== false
-    const flagsBefore = this.dirtyFlags
-    const result = this.store.applyTick(update, {
-      autoScroll: shiftOnNew && !this.controlledState.viewport,
-    })
-    this.downgradeTickDirtyFlags(
-      flagsBefore,
-      [update.seriesId],
-      result.appended,
-    )
+    this.store.applyTick(update, { autoScroll: this.followsNewBars() })
   }
 
   applyTicks(updates: Array<TickUpdate>): void {
-    const shiftOnNew =
-      this.latestProps.timeScale?.shiftVisibleRangeOnNewBar !== false
-    const flagsBefore = this.dirtyFlags
-    const result = this.store.applyTicks(updates, {
-      autoScroll: shiftOnNew && !this.controlledState.viewport,
-    })
-    if (updates.length > 0) {
-      this.downgradeTickDirtyFlags(
-        flagsBefore,
-        updates.map((update) => update.seriesId),
-        result.appended > 0,
-      )
-    }
+    this.store.applyTicks(updates, { autoScroll: this.followsNewBars() })
   }
 
-  /**
-   * Live-tick fast path: applying a tick emits a 'data' state change which
-   * marks DirtyFlags.ALL (full geometry rebuild + full GPU re-upload). When
-   * the tick(s) only mutated the last bar of their series — no append, no
-   * rollover — and stayed inside the currently rendered y-range, downgrade
-   * to the incremental LAST_BAR path: the price pass rewrites just the last
-   * bar's instances via bufferSubData and static passes (grid) are skipped.
-   *
-   * Escalation to the full rebuild is kept whenever the tick could change
-   * the auto-scaled y-range (see resolveTickRenderFlags).
-   */
-  private downgradeTickDirtyFlags(
-    flagsBefore: number,
-    seriesIds: Array<string>,
-    appended: boolean,
-  ): void {
-    if (appended) {
-      return
-    }
-
-    const changedBars = seriesIds.map((seriesId) => {
-      const series = this.store.seriesStore.getSeriesById(seriesId, {
-        clone: false,
-      })
-      return series?.bars[series.bars.length - 1]
-    })
-
-    const nextFlags = resolveTickRenderFlags({
-      flagsBefore,
-      appended,
-      changedBars,
-      priceScaleMode: this.priceProjection.mode,
-      fittedRange: this.priceRangeOverride ? null : this.priceProjection.range,
-    })
-
-    if (nextFlags !== null) {
-      this.dirtyFlags = nextFlags
-    }
+  private followsNewBars(): boolean {
+    return (
+      this.latestProps.timeScale?.shiftVisibleRangeOnNewBar !== false &&
+      !this.controlledState.viewport
+    )
   }
 
   appendBar(update: { seriesId: string; bar: ChartBar }): void {
     this.store.appendBar(update)
-    const shiftOnNew =
-      this.latestProps.timeScale?.shiftVisibleRangeOnNewBar !== false
-    if (shiftOnNew && !this.controlledState.viewport) {
+    if (this.followsNewBars()) {
       const span =
         this.store.getStateRef().viewport.endIndex -
         this.store.getStateRef().viewport.startIndex +

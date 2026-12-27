@@ -1,4 +1,5 @@
-import { computeNumericRange, valueToY } from '../../data/scales'
+import { valueToY } from '../../data/scales'
+import { rangeOfValues } from './on-screen'
 import {
   drawGuideLines,
   drawTitleLabel,
@@ -10,10 +11,11 @@ import type { IndicatorPresenter } from '../../../types'
 export const vortexPresenter: IndicatorPresenter = (context) => {
   const { ctx, width, height, theme, indicator } = context
 
-  const allValues = context.values
-    .flatMap((p) => [Number(p.plus), Number(p.minus)])
-    .filter((v) => Number.isFinite(v))
-  const range = computeNumericRange(allValues, { min: 0, max: 2 }, 0.08)
+  const range = rangeOfValues(
+    context.values,
+    ['plus', 'minus'],
+    { min: 0, max: 2 },
+  )
 
   const lines = toMultiLinePoints(
     context.bars,

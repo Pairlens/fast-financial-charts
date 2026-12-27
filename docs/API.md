@@ -250,7 +250,7 @@ Heights are computed via stretch factors (responsive to container resize). Dragg
 | Volatility             | 7     | ATR, BB Width, Historical Volatility, Pivot Points, Standard Deviation, Chaikin Volatility, 52 Week High/Low                              |
 | Statistical            | 7     | Average Price, Median Price, Typical Price, Linear Regression Curve/Slope, ASI, Majority Rule                                             |
 
-All indicators compute off-main-thread (Web Worker dispatch) and render via Canvas2D presenters with viewport slicing for O(visible-bars) draw cost.
+All built-in indicators compute in a Web Worker and render via Canvas2D presenters that go through the bars on screen only. The page and the worker remember what they told each other, so a live tick sends one bar and gets the changed values back, however long the history is.
 
 ## Built-in Drawing Tools
 
@@ -747,7 +747,7 @@ Use targeted imports to reduce bundle size:
 - `@pairlens/fast-financial-charts/react/financial-chart`
 - `@pairlens/fast-financial-charts/react/depth-chart`
 
-Every entry point is emitted per-source-file rather than pre-bundled, so all of them share one copy of the module graph no matter how many you import, and `sideEffects: false` lets your bundler drop what you do not touch. Importing all eleven at once produces a ~616 kB unminified browser bundle; a React candlestick chart with indicators lands far below that.
+Every entry point is emitted per-source-file rather than pre-bundled, so all of them share one copy of the module graph no matter how many you import, and `sideEffects: false` lets your bundler drop what you do not touch. Importing all eleven at once produces a ~574 kB unminified browser bundle; a React candlestick chart with indicators lands far below that.
 
 ## Performance Recommendations for Consumers
 
@@ -779,19 +779,30 @@ High-level pipeline:
 
 1. Parent provides initial `series[]` and config.
 2. Engine builds WebGL2 + Canvas overlay stack.
-3. Dirty-flag scheduler redraws only affected layers.
+3. A frame draws the layers that changed and leaves the others as they are.
 4. Tick/bar updates flow through imperative ref for O(1) hot path updates.
-5. Indicators compute in worker (or inline fallback), then commit once.
+5. Indicators compute in a worker (or inline as a fallback) while the chart goes on drawing.
 6. Parent receives chart events and renders custom UI around chart state.
 
 ## Rendering Model
 
 The chart uses a layered canvas stack:
 
-- Main canvas (WebGL2): candles/bar/line/area/baseline/histogram geometry.
-- Indicator canvas (Canvas2D): indicator presenters (overlay + N user panes), series primitives, custom series.
-- Overlay canvas (Canvas2D): axis labels/text.
-- UI canvas (Canvas2D): crosshair + interaction overlays.
+From back to front:
+
+- Grid canvas (Canvas2D): the background and the grid lines.
+- Main canvas (WebGL2): the series and its volume.
+- Overlay canvas (Canvas2D): overlay indicators, drawings, primitives, custom series, price lines, markers and the axes.
+- UI canvas (Canvas2D): the crosshair, handles and hover.
+- Indicator canvas and indicator UI canvas (Canvas2D): the panes below the chart and the crosshair on them.
+
+| What happens | What is drawn again |
+| --- | --- |
+| Pan, zoom, new bars, a dragged axis | Everything |
+| A tick inside the last bar | Series, overlay |
+| New indicator values | Overlay, panes |
+| Bid and ask, a drawing, a price line | Overlay |
+| The pointer moves | UI |
 
 Why this split:
 
@@ -803,20 +814,21 @@ Why this split:
 
 - Dirty flags + RAF scheduler: render only changed layers.
 - Viewport slicing: render complexity scales with visible bars, not full dataset size.
-- Incremental tick ingestion: same-bucket tick mutates last bar in-place.
+- Live ticks: a tick inside the last bar rewrites that bar on the graphics card, for every chart type but the ones that make bricks out of bars. The background grid and the indicator panes are left alone.
 - Burst ingestion API: `applyTicks(updates)` for batched live feeds.
 - Snapshot split: lightweight snapshots by default; heavy data only by explicit request.
-- Parallel indicator scheduling: compute requests execute in parallel and commit once.
-- Pre-allocated interleaved Float32Array in WebGL candle program: single `gl.bufferData` call per frame, zero intermediate allocations.
+- Indicators keep a pace of their own: each one computes by itself, about eleven times a second on a live feed, and answers that arrive together are drawn together.
+- Indicator worker: bars go out as transferred numbers and only where they are different. Values come back only where they are different.
+- One interleaved buffer per chart type, written once per change of the data. Prices lie in it as the distance from a price nearby, because the graphics card counts with seven digits and a bitcoin needs more to keep its cents.
 - Cached hex→RGBA conversion: color parsing runs once on theme change, not per frame.
-- Incremental price range tracking: min/max recalculated only on viewport or series change, not every tick.
+- The range of an indicator pane is measured once per calculation, not once per frame.
 - `getBoundingClientRect` cached on resize: pointer-move path performs no layout recalculation.
 - Structural sharing for undo stack: only the changed drawing is cloned, not the entire array.
 - WebGL context loss recovery: `webglcontextlost` / `webglcontextrestored` handlers re-initialize programs and re-upload buffers.
 - `preserveDrawingBuffer: false` for lower GPU overhead.
 - Shallow-compare guard on React `updateProps`: rest-spread props reference is compared by key before calling engine, eliminating unnecessary work on parent re-renders.
 - MCP `getData` pagination: `limit`/`offset` params avoid cloning full bar arrays for large datasets.
-- GPU-side viewport transform: NDC conversions moved to vertex shader uniforms. Viewport pan/zoom is O(1) uniform update with no buffer refill. All bars buffered once, GPU clips offscreen geometry.
+- GPU-side viewport transform: NDC conversions moved to vertex shader uniforms. Viewport pan/zoom is O(1) uniform update with no buffer refill. All bars buffered once, and only the ones on screen are drawn.
 - Pre-bucketed z-order cache in PrimitiveRegistry: O(1) render-time lookup per z-order layer, rebuilt lazily on mutation only.
 - Visible-instance cache in CustomSeriesStore: avoids per-frame array allocation for custom series visibility filtering.
 

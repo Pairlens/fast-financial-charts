@@ -4,7 +4,10 @@ import { createCoordinateHelpers } from '../core/primitives/coordinates'
 import { toLinePoints } from '../core/indicators/presenters/utils'
 import { createPriceProjection } from '../core/data/price-projection'
 import { toXFromTs } from '../core/drawings/transforms'
-import { computeViewportUniforms } from '../core/render/webgl/shaders/viewport-uniforms'
+import {
+  computeViewportUniforms,
+  createValueScale,
+} from '../core/render/webgl/shaders/viewport-uniforms'
 import type { ChartBar } from '../types/data'
 
 /**
@@ -38,9 +41,8 @@ describe('plot coordinate space', () => {
   const webglX = (index: number, viewportPixelWidth: number): number => {
     const uniforms = computeViewportUniforms(
       viewport,
-      { min: 90, max: 130 },
-      'normal',
-      0,
+      { range: { min: 90, max: 130 }, mode: 'normal', basePrice: 0 },
+      createValueScale(false, 100),
       viewportPixelWidth,
       400,
     )

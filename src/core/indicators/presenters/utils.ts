@@ -1,12 +1,13 @@
-import { findBarIndexByTs } from '../../data/binary-search'
 import { valueToY } from '../../data/scales'
+import { forEachOnScreen } from './on-screen'
 import type {
   ChartBar,
   ChartTheme,
   IndicatorPresenterContext,
   NumericRange,
 } from '../../../types'
-import { isIndexVisible } from '../../data/viewport-slicer'
+
+export type ScreenPoint = { x: number; y: number }
 
 export const toLinePoints = (
   bars: Array<ChartBar>,
@@ -14,27 +15,12 @@ export const toLinePoints = (
   viewport: IndicatorPresenterContext['viewport'],
   width: number,
   yFromValue: (value: number) => number,
-): Array<{ x: number; y: number }> => {
-  const total = Math.max(1, viewport.endIndex - viewport.startIndex + 1)
-  const points: Array<{ x: number; y: number }> = []
-
-  for (const value of values) {
-    const numeric = Number(value.value)
-    if (!Number.isFinite(numeric)) {
-      continue
-    }
-
-    const index = findBarIndexByTs(bars, value.ts)
-    if (!isIndexVisible(viewport, index)) {
-      continue
-    }
-
-    const x = ((index - viewport.startIndex + 0.5) / total) * width
-    const y = yFromValue(numeric)
-
-    points.push({ x, y })
-  }
-
+): Array<ScreenPoint> => {
+  const points: Array<ScreenPoint> = []
+  forEachOnScreen({ bars, values, viewport, width }, (point, x) => {
+    const value = Number(point.value)
+    if (Number.isFinite(value)) points.push({ x, y: yFromValue(value) })
+  })
   return points
 }
 
@@ -49,30 +35,18 @@ export const toMultiLinePoints = (
   width: number,
   fields: Array<string>,
   yFromValue: (value: number) => number,
-): Map<string, Array<{ x: number; y: number }>> => {
-  const total = Math.max(1, viewport.endIndex - viewport.startIndex + 1)
-  const result = new Map<string, Array<{ x: number; y: number }>>()
-  for (const field of fields) {
-    result.set(field, [])
-  }
-
-  for (const value of values) {
-    const index = findBarIndexByTs(bars, value.ts)
-    if (!isIndexVisible(viewport, index)) {
-      continue
+): Map<string, Array<ScreenPoint>> => {
+  const lines = fields.map((field) => ({
+    field,
+    points: [] as Array<ScreenPoint>,
+  }))
+  forEachOnScreen({ bars, values, viewport, width }, (point, x) => {
+    for (const { field, points } of lines) {
+      const value = Number(point[field])
+      if (Number.isFinite(value)) points.push({ x, y: yFromValue(value) })
     }
-
-    const x = ((index - viewport.startIndex + 0.5) / total) * width
-
-    for (const field of fields) {
-      const numeric = Number(value[field])
-      if (Number.isFinite(numeric)) {
-        result.get(field)!.push({ x, y: yFromValue(numeric) })
-      }
-    }
-  }
-
-  return result
+  })
+  return new Map(lines.map(({ field, points }) => [field, points]))
 }
 
 export const strokeLine = (

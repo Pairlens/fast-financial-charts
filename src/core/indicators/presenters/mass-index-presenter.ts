@@ -1,4 +1,5 @@
-import { computeNumericRange, valueToY } from '../../data/scales'
+import { valueToY } from '../../data/scales'
+import { rangeOfValues } from './on-screen'
 import {
   drawGuideLines,
   drawTitleLabel,
@@ -10,10 +11,7 @@ import type { IndicatorPresenter } from '../../../types'
 export const massIndexPresenter: IndicatorPresenter = (context) => {
   const { ctx, width, height, theme, indicator } = context
 
-  const numericValues = context.values
-    .map((p) => Number(p.value))
-    .filter((v) => Number.isFinite(v))
-  const range = computeNumericRange(numericValues, { min: 20, max: 30 }, 0.08)
+  const range = rangeOfValues(context.values, ['value'], { min: 20, max: 30 })
 
   const points = toLinePoints(
     context.bars,

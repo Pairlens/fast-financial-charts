@@ -1,4 +1,5 @@
-import { computeNumericRange, valueToY } from '../../data/scales'
+import { valueToY } from '../../data/scales'
+import { rangeOfValues } from './on-screen'
 import {
   drawTitleLabel,
   drawZeroLine,
@@ -10,10 +11,11 @@ import type { IndicatorPresenter } from '../../../types'
 export const trixPresenter: IndicatorPresenter = (context) => {
   const { ctx, width, height, theme, indicator } = context
 
-  const allValues = context.values
-    .flatMap((p) => [Number(p.value), Number(p.signal)])
-    .filter((v) => Number.isFinite(v))
-  const range = computeNumericRange(allValues, { min: -1, max: 1 }, 0.08)
+  const range = rangeOfValues(
+    context.values,
+    ['value', 'signal'],
+    { min: -1, max: 1 },
+  )
 
   const lines = toMultiLinePoints(
     context.bars,

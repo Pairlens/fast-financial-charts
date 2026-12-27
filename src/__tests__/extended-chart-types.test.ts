@@ -1,454 +1,159 @@
 import { describe, expect, test } from 'bun:test'
 
-import {
-  createPricePassState,
-  fillStepLinePoints,
-  renderPricePass,
-} from '../core/render/webgl/passes/price-pass'
-import { FLOATS_PER_INSTANCE } from '../core/render/webgl/programs/candle-program'
-import { BAR_FLOATS_PER_INSTANCE } from '../core/render/webgl/programs/bar-program'
-import { THEME_TOKENS } from '../core/theme/tokens'
+import { writePoints } from '../core/render/webgl/passes/bar-geometry'
+import { createValueScale } from '../core/render/webgl/shaders/viewport-uniforms'
+import { createFakeChart, inPixels } from './fake-chart'
 import { makeBars } from './fixtures'
-import type { ChartBar, ChartSeriesInput, ChartType } from '../types'
+import type { ChartBar } from '../types'
 
-class MockCandleProgram {
-  drawCount = 0
-  drawWithCachedCount = 0
-  lastInstanceCount = 0
-  updateCalls: Array<{ firstInstance: number; instanceCount: number }> = []
+/** One pixel per dollar, with 0 at the top: y is the price turned around. */
+const ONE_TO_ONE = { yRangeOverride: { min: -1080, max: 0 } }
 
-  private buffer = new Float32Array(0)
+const asPrices = (
+  frame: Parameters<typeof inPixels>[0],
+  program: Parameters<typeof inPixels>[1],
+  draw = 0,
+) =>
+  inPixels(frame, program)[draw].map((item) =>
+    item.map((field) => Math.round(field * 100) / 100),
+  )
 
-  ensureBuffer(count: number): Float32Array {
-    const needed = count * FLOATS_PER_INSTANCE
-    if (this.buffer.length < needed) {
-      this.buffer = new Float32Array(needed)
-    }
-    return this.buffer
-  }
+const twoDigits = (value: number) => Math.round(value * 100) / 100
 
-  updateInstances(firstInstance: number, instanceCount: number): void {
-    this.updateCalls.push({ firstInstance, instanceCount })
-  }
+describe('writePoints', () => {
+  const asIs = createValueScale(false, 0)
+  const bars: Array<ChartBar> = [10, 12, 11].map((close, i) => ({
+    ts: i,
+    open: close - 1,
+    high: close + 1,
+    low: close - 2,
+    close,
+    volume: 1,
+  }))
+  const points = (shape: 'step' | 'straight' | 'smooth', of = bars) =>
+    Array.from(writePoints(new Float32Array(0), shape, of, 'close', asIs, 0))
 
-  bufferSlice(floatStart: number, floatEnd: number): Float32Array {
-    return this.buffer.slice(floatStart, floatEnd)
-  }
-
-  drawInterleaved(instanceCount: number): void {
-    this.drawCount += 1
-    this.lastInstanceCount = instanceCount
-  }
-
-  drawWithCachedBuffer(instanceCount: number): void {
-    this.drawWithCachedCount += 1
-    this.lastInstanceCount = instanceCount
-  }
-}
-
-class MockBarProgram {
-  drawCount = 0
-  drawWithCachedCount = 0
-
-  private buffer = new Float32Array(0)
-
-  ensureBuffer(count: number): Float32Array {
-    const needed = count * BAR_FLOATS_PER_INSTANCE
-    if (this.buffer.length < needed) {
-      this.buffer = new Float32Array(needed)
-    }
-    return this.buffer
-  }
-
-  updateInstances(): void {}
-
-  drawInterleaved(): void {
-    this.drawCount += 1
-  }
-
-  drawWithCachedBuffer(): void {
-    this.drawWithCachedCount += 1
-  }
-}
-
-class MockLineProgram {
-  draws: Array<Float32Array> = []
-
-  draw(points: Float32Array): void {
-    this.draws.push(points)
-  }
-}
-
-class MockAreaProgram {
-  drawCount = 0
-  drawWithCachedCount = 0
-  lastVertexCount = 0
-
-  private buffer = new Float32Array(0)
-
-  ensureBuffer(vertexCount: number): Float32Array {
-    const needed = vertexCount * 2
-    if (this.buffer.length < needed) {
-      this.buffer = new Float32Array(needed)
-    }
-    return this.buffer
-  }
-
-  bufferSlice(floatStart: number, floatEnd: number): Float32Array {
-    return this.buffer.slice(floatStart, floatEnd)
-  }
-
-  drawInterleaved(vertexCount: number): void {
-    this.drawCount += 1
-    this.lastVertexCount = vertexCount
-  }
-
-  drawWithCachedBuffer(vertexCount: number): void {
-    this.drawWithCachedCount += 1
-    this.lastVertexCount = vertexCount
-  }
-}
-
-class MockThickLineProgram {
-  drawCount = 0
-  drawWithCachedCount = 0
-  lastVertexCount = 0
-
-  private buffer = new Float32Array(0)
-
-  ensureBuffer(vertexCount: number): Float32Array {
-    const needed = vertexCount * 7
-    if (this.buffer.length < needed) {
-      this.buffer = new Float32Array(needed)
-    }
-    return this.buffer
-  }
-
-  drawInterleaved(vertexCount: number): void {
-    this.drawCount += 1
-    this.lastVertexCount = vertexCount
-  }
-
-  drawWithCachedBuffer(vertexCount: number): void {
-    this.drawWithCachedCount += 1
-    this.lastVertexCount = vertexCount
-  }
-}
-
-type Programs = {
-  candle: MockCandleProgram
-  bar: MockBarProgram
-  line: MockLineProgram
-  area: MockAreaProgram
-  thickLine: MockThickLineProgram
-}
-
-const makePrograms = (): Programs => ({
-  candle: new MockCandleProgram(),
-  bar: new MockBarProgram(),
-  line: new MockLineProgram(),
-  area: new MockAreaProgram(),
-  thickLine: new MockThickLineProgram(),
-})
-
-const makeSeries = (id: string, bars: Array<ChartBar>): ChartSeriesInput => ({
-  id,
-  bars,
-})
-
-const render = (
-  programs: Programs,
-  state: ReturnType<typeof createPricePassState>,
-  series: Array<ChartSeriesInput>,
-  chartType: ChartType,
-  options?: {
-    lastBarOnly?: boolean
-    viewportOnly?: boolean
-    histogramBaseValue?: number
-  },
-) => {
-  const barCount = series[0]?.bars.length ?? 0
-  return renderPricePass({
-    series,
-    viewport: { startIndex: 0, endIndex: Math.max(0, barCount - 1) },
-    compareMode: 'indexed',
-    chartType,
-    priceScaleMode: 'normal',
-    theme: THEME_TOKENS,
-    candleProgram: programs.candle as never,
-    barProgram: programs.bar as never,
-    lineProgram: programs.line as never,
-    areaProgram: programs.area as never,
-    thickLineProgram: programs.thickLine as never,
-    lastBarOnly: options?.lastBarOnly,
-    viewportOnly: options?.viewportOnly,
-    histogramBaseValue: options?.histogramBaseValue,
-    canvasPixelWidth: 1920,
-    canvasPixelHeight: 1080,
-    dpr: 1,
-    state,
+  test('a step holds each close until the next', () => {
+    expect(points('step')).toEqual([0, 10, 1, 10, 1, 12, 2, 12, 2, 11])
   })
-}
 
-describe('fillStepLinePoints', () => {
-  test('expands N closes into 2N-1 step points', () => {
-    const state = createPricePassState()
-    const bars: Array<ChartBar> = [10, 12, 11].map((close, i) => ({
-      ts: i,
-      open: close - 1,
-      high: close + 1,
-      low: close - 2,
-      close,
-      volume: 1,
+  test('a straight line goes from close to close', () => {
+    expect(points('straight')).toEqual([0, 10, 1, 12, 2, 11])
+  })
+
+  test('a curve goes through every close', () => {
+    const curve = points('smooth')
+    expect(curve).toHaveLength((2 * 4 + 1) * 2)
+    expect([0, 8, 16].map((at) => curve.slice(at, at + 2))).toEqual([
+      [0, 10],
+      [1, 12],
+      [2, 11],
+    ])
+  })
+
+  test('one bar is one point and none is none', () => {
+    expect(points('step', bars.slice(0, 1))).toEqual([0, 10])
+    expect(points('smooth', bars.slice(0, 1))).toEqual([0, 10])
+    expect(points('step', [])).toEqual([])
+  })
+})
+
+describe('what a bar becomes', () => {
+  const bars = makeBars(20)
+  const [first, second] = bars
+  const ohlc = ({ open, high, low, close }: ChartBar) =>
+    [open, high, low, close].map(twoDigits)
+
+  const itemsOf = (type: Parameters<ReturnType<typeof createFakeChart>['render']>[1]) => {
+    const frame = createFakeChart().render(bars, type, 'bars', ONE_TO_ONE)
+    const program = type === 'bar' ? 'bar' : 'candle'
+    expect(frame[program]).toHaveLength(1)
+    return asPrices(frame, program).map((item) => ({
+      ohlc: item.slice(0, 4).map((y) => twoDigits(-y)),
+      part: item[5],
     }))
+  }
 
-    const pointCount = fillStepLinePoints(state, bars)
-
-    expect(pointCount).toBe(5)
-    // [(0,10), (1,10), (1,12), (2,12), (2,11)]
-    expect(Array.from(state.smoothedBuf.slice(0, pointCount * 2))).toEqual([
-      0, 10, 1, 10, 1, 12, 2, 12, 2, 11,
+  test('candles: a body and a wick', () => {
+    const items = itemsOf('candles')
+    expect(items).toHaveLength(40)
+    expect(items.slice(0, 2)).toEqual([
+      { ohlc: ohlc(first), part: 0 },
+      { ohlc: ohlc(first), part: 1 },
     ])
   })
 
-  test('single bar produces a single point', () => {
-    const state = createPricePassState()
-    const bars = makeBars(1, 100)
-
-    const pointCount = fillStepLinePoints(state, bars)
-
-    expect(pointCount).toBe(1)
-    expect(state.smoothedBuf[0]).toBe(0)
-    expect(state.smoothedBuf[1]).toBeCloseTo(bars[0].close, 4)
+  test('hollow candles: a body that can be hollow and a wick', () => {
+    const items = itemsOf('hollowCandles')
+    expect(items).toHaveLength(40)
+    expect(items.slice(0, 2)).toEqual([
+      { ohlc: ohlc(first), part: 2 },
+      { ohlc: ohlc(first), part: 1 },
+    ])
   })
 
-  test('empty bars produce zero points', () => {
-    const state = createPricePassState()
-    expect(fillStepLinePoints(state, [])).toBe(0)
-  })
-})
-
-describe('extended chart types — render paths', () => {
-  test('hollowCandles renders 2 instances per bar with hollow body flag', () => {
-    const programs = makePrograms()
-    const state = createPricePassState()
-    const bars = makeBars(20, 100)
-
-    render(programs, state, [makeSeries('BTC-USD', bars)], 'hollowCandles')
-
-    expect(programs.candle.drawCount).toBe(1)
-    expect(programs.candle.lastInstanceCount).toBe(40)
-
-    // First bar: body instance carries partType 2 (hollow), wick carries 1
-    const body = programs.candle.bufferSlice(0, FLOATS_PER_INSTANCE)
-    const wick = programs.candle.bufferSlice(
-      FLOATS_PER_INSTANCE,
-      2 * FLOATS_PER_INSTANCE,
-    )
-    expect(body[5]).toBe(2)
-    expect(wick[5]).toBe(1)
-    // Raw OHLC preserved (float32 rounding)
-    expect(body[0]).toBeCloseTo(bars[0].open, 4)
-    expect(body[3]).toBeCloseTo(bars[0].close, 4)
+  test('bar: a stem and two ticks', () => {
+    const items = itemsOf('bar')
+    expect(items).toHaveLength(60)
+    expect(items.slice(0, 3).map(({ part }) => part)).toEqual([0, 1, 2])
   })
 
-  test('hollowCandles supports the lastBarOnly partial path', () => {
-    const programs = makePrograms()
-    const state = createPricePassState()
-    const bars = makeBars(20, 100)
-
-    render(programs, state, [makeSeries('BTC-USD', bars)], 'hollowCandles')
-    bars[19].close += 0.1
-    render(programs, state, [makeSeries('BTC-USD', bars)], 'hollowCandles', {
-      lastBarOnly: true,
+  test('high and low: one bar, coloured by the close before', () => {
+    const items = itemsOf('highLow')
+    expect(items).toHaveLength(20)
+    expect(items[1]).toEqual({
+      ohlc: ohlc({ ...second, open: first.close }),
+      part: 3,
     })
-
-    expect(programs.candle.drawCount).toBe(1)
-    expect(programs.candle.updateCalls).toEqual([
-      { firstInstance: 19 * 2, instanceCount: 2 },
-    ])
-    // Rewritten body keeps the hollow flag
-    const start = 19 * 2 * FLOATS_PER_INSTANCE
-    const body = programs.candle.bufferSlice(start, start + FLOATS_PER_INSTANCE)
-    expect(body[5]).toBe(2)
   })
 
-  test('stepLine renders through the thick-line program without smoothing', () => {
-    const programs = makePrograms()
-    const state = createPricePassState()
-    const bars = makeBars(30, 100)
-
-    render(programs, state, [makeSeries('BTC-USD', bars)], 'stepLine')
-
-    expect(programs.thickLine.drawCount).toBe(1)
-    // 2N-1 points, 2 vertices per point
-    expect(programs.thickLine.lastVertexCount).toBe((30 * 2 - 1) * 2)
-    // No area fill for stepLine
-    expect(programs.area.drawCount).toBe(0)
+  test('column: from the base to the close, coloured by the close before', () => {
+    const items = itemsOf('column')
+    expect(items).toHaveLength(20)
+    expect(items[1]).toEqual({
+      ohlc: ohlc({ ...second, open: first.close, high: second.close, low: 0 }),
+      part: 3,
+    })
   })
 
-  test('stepLine viewportOnly redraw uses the cached buffer', () => {
-    const programs = makePrograms()
-    const state = createPricePassState()
-    const bars = makeBars(30, 100)
-    const series = [makeSeries('BTC-USD', bars)]
-
-    render(programs, state, series, 'stepLine')
-    render(programs, state, series, 'stepLine', { viewportOnly: true })
-
-    expect(programs.thickLine.drawCount).toBe(1)
-    expect(programs.thickLine.drawWithCachedCount).toBe(1)
+  test('histogram: from the base to the close, coloured by the side', () => {
+    const items = itemsOf('histogram')
+    expect(items).toHaveLength(20)
+    expect(items[1]).toEqual({
+      ohlc: ohlc({ ...second, open: 0, high: second.close, low: 0 }),
+      part: 0,
+    })
   })
 
-  test('hlcArea renders a high/low band plus three lines', () => {
-    const programs = makePrograms()
-    const state = createPricePassState()
-    const bars = makeBars(25, 100)
-
-    render(programs, state, [makeSeries('BTC-USD', bars)], 'hlcArea')
-
-    // Band: 2 vertices per bar
-    expect(programs.area.drawCount).toBe(1)
-    expect(programs.area.lastVertexCount).toBe(50)
-    // Band buffer alternates [i, high, i, low]
-    const band = programs.area.bufferSlice(0, 8)
-    expect(band[0]).toBe(0)
-    expect(band[1]).toBeCloseTo(bars[0].high, 4)
-    expect(band[2]).toBe(0)
-    expect(band[3]).toBeCloseTo(bars[0].low, 4)
-    // Three thick lines: high, low, close
-    expect(programs.thickLine.drawCount).toBe(3)
-    expect(programs.thickLine.lastVertexCount).toBe(25 * 2)
-    // Candle/bar programs untouched
-    expect(programs.candle.drawCount).toBe(0)
-    expect(programs.bar.drawCount).toBe(0)
+  test('step line: one ribbon and nothing below it', () => {
+    const frame = createFakeChart().render(bars, 'stepLine')
+    expect(frame.thickLine).toHaveLength(1)
+    expect(frame.thickLine[0].items).toHaveLength((20 * 2 - 1) * 2)
+    expect(frame.area).toHaveLength(0)
   })
 
-  test('highLow renders one range instance per bar colored by prev close', () => {
-    const programs = makePrograms()
-    const state = createPricePassState()
-    const bars = makeBars(20, 100)
-
-    render(programs, state, [makeSeries('BTC-USD', bars)], 'highLow')
-
-    expect(programs.candle.drawCount).toBe(1)
-    expect(programs.candle.lastInstanceCount).toBe(20)
-
-    // Second bar: open slot = previous close, rect spans high..low, flag 3
-    const start = 1 * FLOATS_PER_INSTANCE
-    const inst = programs.candle.bufferSlice(start, start + FLOATS_PER_INSTANCE)
-    expect(inst[0]).toBeCloseTo(bars[0].close, 4)
-    expect(inst[1]).toBeCloseTo(bars[1].high, 4)
-    expect(inst[2]).toBeCloseTo(bars[1].low, 4)
-    expect(inst[3]).toBeCloseTo(bars[1].close, 4)
-    expect(inst[4]).toBe(1)
-    expect(inst[5]).toBe(3)
+  test('area: a ribbon, and a fill down to zero', () => {
+    const frame = createFakeChart().render(bars, 'area', 'bars', ONE_TO_ONE)
+    expect(frame.thickLine).toHaveLength(1)
+    expect(frame.area).toHaveLength(1)
+    const [top, bottom] = asPrices(frame, 'area')
+    expect(-top[1]).toBeCloseTo(first.close, 1)
+    expect(bottom[1]).toBeCloseTo(0, 1)
   })
 
-  test('column renders base..close range instances colored by prev close', () => {
-    const programs = makePrograms()
-    const state = createPricePassState()
-    const bars = makeBars(20, 100)
+  test('hlc area: a band between high and low, and three lines', () => {
+    const frame = createFakeChart().render(bars, 'hlcArea', 'bars', ONE_TO_ONE)
+    expect(frame.candle).toHaveLength(0)
+    expect(frame.area).toHaveLength(1)
+    expect(frame.area[0].items).toHaveLength(40)
+    const [high, low] = asPrices(frame, 'area')
+    expect(-high[1]).toBeCloseTo(first.high, 1)
+    expect(-low[1]).toBeCloseTo(first.low, 1)
 
-    render(programs, state, [makeSeries('BTC-USD', bars)], 'column')
-
-    expect(programs.candle.drawCount).toBe(1)
-    expect(programs.candle.lastInstanceCount).toBe(20)
-
-    // Second bar: rect spans base(0)..close, open slot = prev close, flag 3
-    const start = 1 * FLOATS_PER_INSTANCE
-    const inst = programs.candle.bufferSlice(start, start + FLOATS_PER_INSTANCE)
-    expect(inst[0]).toBeCloseTo(bars[0].close, 4)
-    expect(inst[1]).toBeCloseTo(Math.max(0, bars[1].close), 4)
-    expect(inst[2]).toBeCloseTo(Math.min(0, bars[1].close), 4)
-    expect(inst[5]).toBe(3)
-  })
-
-  test('highLow/column support viewportOnly and lastBarOnly paths', () => {
-    const programs = makePrograms()
-    const state = createPricePassState()
-    const bars = makeBars(20, 100)
-    const series = [makeSeries('BTC-USD', bars)]
-
-    render(programs, state, series, 'highLow')
-    render(programs, state, series, 'highLow', { viewportOnly: true })
-    expect(programs.candle.drawWithCachedCount).toBe(1)
-
-    bars[19].close += 0.1
-    render(programs, state, series, 'highLow', { lastBarOnly: true })
-    expect(programs.candle.updateCalls).toEqual([
-      { firstInstance: 19, instanceCount: 1 },
-    ])
-    expect(programs.candle.drawCount).toBe(1)
-  })
-
-  test('chart type switch from a new type invalidates cached fills', () => {
-    const programs = makePrograms()
-    const state = createPricePassState()
-    const bars = makeBars(20, 100)
-    const series = [makeSeries('BTC-USD', bars)]
-
-    render(programs, state, series, 'column')
-    // Switching to candles with lastBarOnly must full-rebuild, not patch
-    bars[19].close += 0.1
-    render(programs, state, series, 'candles', { lastBarOnly: true })
-
-    expect(programs.candle.updateCalls).toHaveLength(0)
-    expect(programs.candle.lastInstanceCount).toBe(40)
-  })
-
-  test('all new chart types fall back to line rendering in compare mode', () => {
-    const newTypes: Array<ChartType> = [
-      'hollowCandles',
-      'stepLine',
-      'hlcArea',
-      'highLow',
-      'column',
-    ]
-
-    for (const chartType of newTypes) {
-      const programs = makePrograms()
-      const state = createPricePassState()
-      const result = render(
-        programs,
-        state,
-        [
-          makeSeries('BTC-USD', makeBars(20, 100)),
-          makeSeries('ETH-USD', makeBars(20, 50)),
-        ],
-        chartType,
-      )
-
-      // Compare mode: per-series polylines via the plain line program only
-      expect(programs.line.draws.length).toBe(2)
-      expect(programs.candle.drawCount).toBe(0)
-      expect(programs.thickLine.drawCount).toBe(0)
-      expect(programs.area.drawCount).toBe(0)
-      expect(Number.isFinite(result.frame.range.min)).toBe(true)
-      expect(Number.isFinite(result.frame.range.max)).toBe(true)
-    }
-  })
-
-  test('every new chart type renders single-series without throwing', () => {
-    const newTypes: Array<ChartType> = [
-      'hollowCandles',
-      'stepLine',
-      'hlcArea',
-      'highLow',
-      'column',
-    ]
-
-    for (const chartType of newTypes) {
-      const programs = makePrograms()
-      const state = createPricePassState()
-      const result = render(
-        programs,
-        state,
-        [makeSeries('BTC-USD', makeBars(40, 100))],
-        chartType,
-      )
-      expect(result.primaryVisibleBars).toHaveLength(40)
-      expect(result.frame.range.max).toBeGreaterThan(result.frame.range.min)
-    }
+    expect(frame.thickLine).toHaveLength(3)
+    const starts = [0, 1, 2].map((draw) => -asPrices(frame, 'thickLine', draw)[0][1])
+    expect(starts[0]).toBeCloseTo(first.high, 1)
+    expect(starts[1]).toBeCloseTo(first.low, 1)
+    expect(starts[2]).toBeCloseTo(first.close, 1)
   })
 })

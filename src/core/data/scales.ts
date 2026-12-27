@@ -59,11 +59,12 @@ export const computePriceRange = (
 /**
  * Compute price range adjusted for the active price scale mode.
  * For percentage/indexed modes, the range is in the units of the scale, counted
- * from the first bar's close.
+ * from `basePrice`.
  */
 export const computePriceRangeForMode = (
   bars: Array<ChartBar>,
   mode: PriceScaleMode,
+  basePrice = bars[0]?.close ?? 0,
   paddingRatio = 0.05,
 ): NumericRange => {
   if (mode === 'normal') {
@@ -87,7 +88,6 @@ export const computePriceRangeForMode = (
     return computePriceRange(bars, paddingRatio)
   }
 
-  const basePrice = bars[0]?.close ?? 0
   if (!range || basePrice === 0) {
     return mode === 'percentage' ? { min: -1, max: 1 } : { min: 99, max: 101 }
   }

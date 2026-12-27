@@ -1,12 +1,10 @@
-import { computeNumericRange, valueToY } from '../../data/scales'
+import { valueToY } from '../../data/scales'
+import { rangeOfValues } from './on-screen'
 import { strokeLine, toLinePoints } from './utils'
 import type { IndicatorPresenter } from '../../../types'
 
 export const atrPresenter: IndicatorPresenter = (context) => {
-  const numericValues = context.values
-    .map((point) => Number(point.value))
-    .filter((value) => Number.isFinite(value))
-  const range = computeNumericRange(numericValues, { min: 0, max: 1 })
+  const range = rangeOfValues(context.values, ['value'], { min: 0, max: 1 })
   const points = toLinePoints(
     context.bars,
     context.values,

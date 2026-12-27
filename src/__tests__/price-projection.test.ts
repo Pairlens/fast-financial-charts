@@ -12,7 +12,10 @@ import {
 import { toDrawingPoint, toXFromTs } from '../core/drawings/transforms'
 import { zoomPriceRange } from '../core/engine/zoom-math'
 import { createDefaultIndicatorRegistry } from '../core/indicators/registry'
-import { computeViewportUniforms } from '../core/render/webgl/shaders/viewport-uniforms'
+import {
+  computeViewportUniforms,
+  createValueScale,
+} from '../core/render/webgl/shaders/viewport-uniforms'
 import { DARK_THEME_TOKENS } from '../core/theme/tokens'
 import { makeBars } from './fixtures'
 import type { PriceFrame, PriceProjection } from '../core/data/price-projection'
@@ -42,25 +45,17 @@ const frameFor = (
   basePrice: bars[0].close,
 })
 
-/** What the vertex shaders do with a price (programs/*.ts, `priceToNdcY`). */
+/** What the buffers and the vertex shaders do with a price (`valueToNdcY`). */
 const shaderY = (price: number, frame: PriceFrame): number => {
-  const uniforms = computeViewportUniforms(
+  const values = createValueScale(frame.mode === 'logarithmic', 103)
+  const { yScale, yOffset } = computeViewportUniforms(
     { startIndex: 0, endIndex: 9 },
-    frame.range,
-    frame.mode,
-    frame.basePrice,
+    frame,
+    values,
     800,
     HEIGHT,
   )
-  const value =
-    uniforms.mode === 1
-      ? Math.log(price)
-      : uniforms.mode === 2
-        ? ((price - frame.basePrice) / frame.basePrice) * 100
-        : uniforms.mode === 3
-          ? (price / frame.basePrice) * 100
-          : price
-  const ndc = value * uniforms.yScale + uniforms.yOffset
+  const ndc = values.toValue(price) * yScale + yOffset
   return ((1 - ndc) / 2) * HEIGHT
 }
 

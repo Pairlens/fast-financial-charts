@@ -1,107 +1,70 @@
-import { hasSpread, logOfPrice } from '../../../data/scales'
-import type { ChartViewport, NumericRange } from '../../../../types'
-import type { PriceScaleMode } from '../../../../types/viewport'
+import { createPriceProjection } from '../../../data/price-projection'
+import { logOfPrice } from '../../../data/scales'
+import type { PriceFrame } from '../../../data/price-projection'
+import type { ChartViewport } from '../../../../types'
 
 /**
- * CPU-side uniform values that drive GPU-side NDC viewport transforms.
- * Decompose the toNdcX() / toNdcY() / toNdcYForMode() functions into
- * scale+offset pairs that can be set as vertex shader uniforms.
+ * What a price is in a buffer: its distance from an anchor price, as a
+ * logarithm on a logarithmic scale.
+ *
+ * The graphics card counts with seven digits. A bitcoin at 104,321.18 is out of
+ * them before the cents, which shows once the plot is a few dollars high. The
+ * distance from a price nearby keeps them.
+ */
+export type ValueScale = {
+  log: boolean
+  /** The price that is zero in the buffer. */
+  anchor: number
+  toValue: (price: number) => number
+}
+
+export const createValueScale = (log: boolean, anchor: number): ValueScale => {
+  if (!log) return { log, anchor, toValue: (price) => price - anchor }
+  const zero = logOfPrice(anchor)
+  return { log, anchor, toValue: (price) => logOfPrice(price) - zero }
+}
+
+/**
+ * Where the numbers of a buffer land in clip space:
+ *
+ *   x = barIndex * xScale + xOffset
+ *   y = value * yScale + yOffset
+ *
+ * Percent and an index around 100 are straight lines through the price too, so
+ * they need no words of their own in a shader.
  */
 export type ViewportUniforms = {
   xScale: number
   xOffset: number
   yScale: number
   yOffset: number
-  mode: number // 0=normal, 1=log, 2=percentage, 3=indexedTo100
-  basePrice: number
-  halfW: number // max(1/viewportW, 0.8 / total) — 80% bar fill ratio for instanced programs
-  viewportW: number // physical pixel width of the WebGL canvas
-  viewportH: number // physical pixel height of the WebGL canvas
+  /** Half a bar: 80% of its place, and never less than a pixel. */
+  halfW: number
+  /** The plot in physical pixels. */
+  viewportW: number
+  viewportH: number
 }
 
-/**
- * Compute viewport uniforms from current viewport, price range, and scale mode.
- *
- * The result satisfies:
- *   indexToNdcX(barIndex)  = barIndex * xScale + xOffset  ≡  toNdcX(barIndex, viewport)
- *   priceToNdcY(price)     = f(price) * yScale + yOffset  ≡  toNdcYForMode(price, range, mode)
- *
- * where f(price) is identity for normal, log() for logarithmic, or the percentage/indexed
- * transform (applied in the GPU shader via u_mode + u_basePrice).
- */
 export const computeViewportUniforms = (
   viewport: ChartViewport,
-  yRange: NumericRange,
-  priceScaleMode: PriceScaleMode,
-  basePrice: number,
+  frame: PriceFrame,
+  values: ValueScale,
   viewportW: number,
   viewportH: number,
 ): ViewportUniforms => {
   const total = Math.max(1, viewport.endIndex - viewport.startIndex + 1)
-
-  // X: ndcX = (index - start + 0.5) / total * 2 - 1
-  //        = index * (2/total) + ((-start + 0.5) * 2/total - 1)
   const xScale = 2 / total
-  const xOffset = (-viewport.startIndex + 0.5) * xScale - 1
 
-  // Y: depends on mode
-  let yScale: number
-  let yOffset: number
-  let mode: number
-
-  const safeSpread = hasSpread(yRange) ? yRange.max - yRange.min : 1
-
-  if (priceScaleMode === 'logarithmic') {
-    mode = 1
-    const logMin = logOfPrice(yRange.min)
-    const logSpread = logOfPrice(yRange.max) - logMin
-    const safeLogSpread = logSpread === 0 ? 1 : logSpread
-    yScale = 2 / safeLogSpread
-    yOffset = -((2 * logMin) / safeLogSpread) - 1
-  } else if (priceScaleMode === 'percentage') {
-    mode = 2
-    // Range is already in transformed (%) space; GPU shader transforms raw price → %
-    yScale = 2 / safeSpread
-    yOffset = -((2 * yRange.min) / safeSpread) - 1
-  } else if (priceScaleMode === 'indexedTo100') {
-    mode = 3
-    // Range is already in transformed (indexed) space; GPU shader transforms raw price → indexed
-    yScale = 2 / safeSpread
-    yOffset = -((2 * yRange.min) / safeSpread) - 1
-  } else {
-    mode = 0
-    yScale = 2 / safeSpread
-    yOffset = -((2 * yRange.min) / safeSpread) - 1
-  }
-
-  const halfW = Math.max(1 / Math.max(1, viewportW), 0.8 / total)
+  // Clip space is a plot two units high, counted from its middle.
+  const plot = createPriceProjection(frame, 2)
 
   return {
     xScale,
-    xOffset,
-    yScale,
-    yOffset,
-    mode,
-    basePrice,
-    halfW,
+    xOffset: (-viewport.startIndex + 0.5) * xScale - 1,
+    yScale: 2 * plot.sharePerUnit,
+    yOffset: 1 - plot.toY(values.anchor),
+    halfW: Math.max(1 / Math.max(1, viewportW), 0.8 / total),
     viewportW,
     viewportH,
   }
-}
-
-/**
- * Identity uniforms: scale=1, offset=0, mode=0 → passthrough.
- * NDC coordinates in = NDC coordinates out.
- * Used by volume pass and compare mode which still write NDC directly.
- */
-export const IDENTITY_VIEWPORT_UNIFORMS: ViewportUniforms = {
-  xScale: 1,
-  xOffset: 0,
-  yScale: 1,
-  yOffset: 0,
-  mode: 0,
-  basePrice: 0,
-  halfW: 0,
-  viewportW: 1,
-  viewportH: 1,
 }

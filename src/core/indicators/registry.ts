@@ -5,16 +5,10 @@ import { alligatorPresenter } from './presenters/alligator-presenter'
 import { aroonPresenter } from './presenters/aroon-presenter'
 import { atrPresenter } from './presenters/atr-presenter'
 import { awesomeOscillatorPresenter } from './presenters/awesome-oscillator-presenter'
-import {
-  donchianPresenter,
-  fiftyTwoWeekPresenter,
-  keltnerPresenter,
-  priceChannelPresenter,
-} from './presenters/band-presenter'
+import { bandPresenter } from './presenters/band-presenter'
 import { chandeKrollStopPresenter } from './presenters/chande-kroll-stop-presenter'
 import { directionalMovementPresenter } from './presenters/directional-movement-presenter'
 import { choppinessPresenter } from './presenters/choppiness-presenter'
-import { bollingerPresenter } from './presenters/bollinger-presenter'
 import { emaPresenter } from './presenters/ema-presenter'
 import { envelopesPresenter } from './presenters/envelopes-presenter'
 import { guppyPresenter } from './presenters/guppy-presenter'
@@ -128,7 +122,7 @@ export class DefaultIndicatorRegistry {
       type: 'BollingerBands',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.BollingerBands,
-      presenter: bollingerPresenter,
+      presenter: bandPresenter,
       supportsIncremental: false,
     })
 
@@ -217,7 +211,7 @@ export class DefaultIndicatorRegistry {
       type: 'DonchianChannels',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.DonchianChannels,
-      presenter: donchianPresenter,
+      presenter: bandPresenter,
       supportsIncremental: false,
     })
 
@@ -225,7 +219,7 @@ export class DefaultIndicatorRegistry {
       type: 'KeltnerChannels',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.KeltnerChannels,
-      presenter: keltnerPresenter,
+      presenter: bandPresenter,
       supportsIncremental: false,
     })
 
@@ -734,7 +728,7 @@ export class DefaultIndicatorRegistry {
       type: 'PriceChannel',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.PriceChannel,
-      presenter: priceChannelPresenter,
+      presenter: bandPresenter,
       supportsIncremental: false,
     })
 
@@ -806,7 +800,7 @@ export class DefaultIndicatorRegistry {
       type: 'FiftyTwoWeekHighLow',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.FiftyTwoWeekHighLow,
-      presenter: fiftyTwoWeekPresenter,
+      presenter: bandPresenter,
       supportsIncremental: false,
     })
 

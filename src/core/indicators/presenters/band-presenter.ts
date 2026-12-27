@@ -1,52 +1,27 @@
-import { findBarIndexByTs } from '../../data/binary-search'
+import { forEachOnScreen } from './on-screen'
 import { fillBetweenLines, strokeLine } from './utils'
+import type { ScreenPoint } from './utils'
 import type { IndicatorPresenter } from '../../../types'
-import { isIndexVisible } from '../../data/viewport-slicer'
 
-export const createBandPresenter = (_label: string): IndicatorPresenter => {
-  return (context) => {
-    const total = Math.max(
-      1,
-      context.viewport.endIndex - context.viewport.startIndex + 1,
-    )
+/** An upper, a middle and a lower line, with the band between them filled. */
+export const bandPresenter: IndicatorPresenter = (context) => {
+  const { ctx, indicator, priceToY } = context
+  const upper: Array<ScreenPoint> = []
+  const middle: Array<ScreenPoint> = []
+  const lower: Array<ScreenPoint> = []
 
-    const upper: Array<{ x: number; y: number }> = []
-    const middle: Array<{ x: number; y: number }> = []
-    const lower: Array<{ x: number; y: number }> = []
+  forEachOnScreen(context, (point, x) => {
+    const top = Number(point.upper)
+    const centre = Number(point.middle)
+    const bottom = Number(point.lower)
+    if (![top, centre, bottom].every(Number.isFinite)) return
+    upper.push({ x, y: priceToY(top) })
+    middle.push({ x, y: priceToY(centre) })
+    lower.push({ x, y: priceToY(bottom) })
+  })
 
-    for (const point of context.values) {
-      const index = findBarIndexByTs(context.bars, point.ts)
-      if (
-        !isIndexVisible(context.viewport, index)
-      ) {
-        continue
-      }
-
-      const x =
-        ((index - context.viewport.startIndex + 0.5) / total) * context.width
-      const upperVal = Number(point.upper)
-      const middleVal = Number(point.middle)
-      const lowerVal = Number(point.lower)
-
-      if (
-        Number.isFinite(upperVal) &&
-        Number.isFinite(middleVal) &&
-        Number.isFinite(lowerVal)
-      ) {
-        upper.push({ x, y: context.priceToY(upperVal) })
-        middle.push({ x, y: context.priceToY(middleVal) })
-        lower.push({ x, y: context.priceToY(lowerVal) })
-      }
-    }
-
-    fillBetweenLines(context.ctx, upper, lower, `${context.indicator.color}22`)
-    strokeLine(context.ctx, upper, context.indicator.color, 1)
-    strokeLine(context.ctx, middle, context.indicator.color, 1.5)
-    strokeLine(context.ctx, lower, context.indicator.color, 1)
-  }
+  fillBetweenLines(ctx, upper, lower, `${indicator.color}22`)
+  strokeLine(ctx, upper, indicator.color, 1)
+  strokeLine(ctx, middle, indicator.color, 1.5)
+  strokeLine(ctx, lower, indicator.color, 1)
 }
-
-export const donchianPresenter = createBandPresenter('DC')
-export const keltnerPresenter = createBandPresenter('KC')
-export const priceChannelPresenter = createBandPresenter('PC')
-export const fiftyTwoWeekPresenter = createBandPresenter('52W')

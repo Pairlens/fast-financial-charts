@@ -45,7 +45,9 @@ export const computeCustomIndicator = async (
     return {
       requestId: request.requestId,
       indicatorId: request.indicator.id,
-      values,
+      // A copy: a script may keep its array and fill it again next time, and
+      // what is on screen is recognized by its array.
+      values: values.slice(),
     }
   } catch (error) {
     return {

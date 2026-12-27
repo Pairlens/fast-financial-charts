@@ -1,4 +1,3 @@
-import { findBarIndexByTs } from '../../data/binary-search'
 import { isOnPlot } from '../../data/price-projection'
 import {
   computeTimeAxisTicks,
@@ -29,7 +28,6 @@ type TextOverlayPassInput = {
   /** Where a price is, from the price pass of the same frame. */
   projection: PriceProjection
   theme: ChartTheme
-  crosshair?: { x: number; y: number; visible: boolean }
   lastClose?: number | null
   /** Last bar for determining price direction (close vs open) */
   lastBar?: ChartBar | null
@@ -50,26 +48,6 @@ type TextOverlayPassInput = {
    * bars; passed alone, this pass plans its own.
    */
   timeTicks?: Array<TimeAxisTick>
-}
-
-/** Default layout metrics (used when no theme is available) */
-export const textOverlayMetrics = {
-  priceAxisWidth: 74,
-  timeAxisHeight: 22,
-}
-
-export const xFromTs = (
-  ts: number,
-  bars: Array<ChartBar>,
-  viewport: ChartViewport,
-  width: number,
-  priceAxisWidth = textOverlayMetrics.priceAxisWidth,
-): number => {
-  const index = findBarIndexByTs(bars, ts)
-  const total = Math.max(1, viewport.endIndex - viewport.startIndex + 1)
-  return (
-    ((index - viewport.startIndex + 0.5) / total) * (width - priceAxisWidth)
-  )
 }
 
 const formatPrice = (

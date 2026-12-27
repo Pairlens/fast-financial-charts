@@ -1,5 +1,4 @@
 import type { ChartBar, ChartViewport, ChartViewportPreset } from '../../types'
-import type { TimeScaleConfig } from '../../types/viewport'
 
 export type ClampViewportOptions = {
   /** Number of extra virtual bars after the last real bar */
@@ -103,19 +102,6 @@ export const barIndexAtRatio = (
   return Math.max(0, Math.min(barsLength - 1, index))
 }
 
-export const clampViewportWithTimeScale = (
-  viewport: ChartViewport,
-  barsLength: number,
-  minBars: number,
-  timeScale?: TimeScaleConfig,
-): ChartViewport => {
-  return clampViewport(viewport, barsLength, minBars, {
-    rightOffset: timeScale?.rightOffset,
-    fixLeftEdge: timeScale?.fixLeftEdge,
-    fixRightEdge: timeScale?.fixRightEdge,
-  })
-}
-
 export const viewportFromPreset = (
   barsLength: number,
   preset: ChartViewportPreset,
@@ -156,20 +142,6 @@ export const getVisibleBars = <T = ChartBar>(
   }
 
   return bars.slice(start, end + 1)
-}
-
-/**
- * Compute viewport span from bar spacing.
- * barSpacing = pixels per bar, so visibleBars = chartWidth / barSpacing.
- */
-export const viewportSpanFromBarSpacing = (
-  chartWidth: number,
-  barSpacing: number,
-  minBarSpacing = 1,
-  maxBarSpacing = 50,
-): number => {
-  const clamped = Math.max(minBarSpacing, Math.min(maxBarSpacing, barSpacing))
-  return Math.max(2, Math.round(chartWidth / clamped))
 }
 
 /**

@@ -79,7 +79,8 @@ export type ChartStoreDependencies = {
 }
 
 export type ChartStoreListener = {
-  onStateChange?: (reason: ChartStateChangeReason) => void
+  /** `onlyLastBars`: ticks changed bars that were there, and added none. */
+  onStateChange?: (reason: ChartStateChangeReason, onlyLastBars: boolean) => void
   onEvent?: (event: ChartEvent) => void
   onDrawingsChange?: (
     drawings: Array<DrawingObject>,
@@ -240,9 +241,9 @@ export class ChartStore {
     }
   }
 
-  emitStateChange(reason: ChartStateChangeReason): void {
+  emitStateChange(reason: ChartStateChangeReason, onlyLastBars = false): void {
     for (const listener of this.listeners) {
-      listener.onStateChange?.(reason)
+      listener.onStateChange?.(reason, onlyLastBars)
     }
 
     this.emitEvent({
@@ -451,7 +452,7 @@ export class ChartStore {
       this.scrollToLatest(span + 1)
     }
 
-    this.emitStateChange('data')
+    this.emitStateChange('data', !result.appended)
 
     return result
   }
@@ -475,7 +476,7 @@ export class ChartStore {
       this.scrollToLatest(span + 1)
     }
 
-    this.emitStateChange('data')
+    this.emitStateChange('data', appended === 0)
 
     return {
       appended,
