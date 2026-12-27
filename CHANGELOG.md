@@ -50,6 +50,12 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   traded near them. Where a bar is a day or more, the ones of the last bar on
   screen go across.
 
+- **The engine is made of parts.** One file of 4,100 lines is now a conductor with
+  parts for places, motion, drawings, input and painting, and `ChartEngine` has the
+  same methods as before, plus `updatePane`. A test plays the same pointer, touch,
+  wheel and key gestures without a browser. See
+  [Architecture](docs/API.md#architecture).
+
 ### Fixed
 
 - **Axis renderers of a primitive draw on their axis.** Their 0, 0 was the corner
@@ -65,6 +71,27 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **A baseline chart without a `baselineConfig` is not empty.** Its base is the
   middle of the plot until you set `baseValue`.
+
+- **Dragging past the first bar no longer zooms in.** The window got narrower the
+  further you pulled. Now the chart stops there, at the same zoom.
+
+- **A double click that ends a polyline leaves the chart where it is.** It also
+  counted as the one that jumps to the latest bar.
+
+- **A drawing of many points survives a look at the axes.** Stretching the price or
+  the time axis between two clicks left it unfinished on the chart.
+
+- **Cmd and Ctrl with L, H or F belong to the browser.** Opening its search also
+  reset the price axis, and its address bar locked the selected drawing.
+
+- **The price axis can be stretched with a magnet crosshair.** It did not move,
+  because the pointer counted as being on the close of the last bar.
+
+- **Undo works after Escape.** Escape in the middle of a drawing of many points
+  stopped the history, so what was changed next could not be undone.
+
+- **What a host changes in `onSnapshot` is drawn.** It was forgotten until something
+  else moved.
 
 ### Deprecated
 

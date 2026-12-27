@@ -1,127 +1,52 @@
-import { computePriceRange } from '../data/scales'
-import { viewportInSeries } from '../data/compare-series'
-import { createPriceProjection } from '../data/price-projection'
-import { betweenTimes, timeAtSlot } from '../data/time-axis'
-import { isPriceTransformChartType } from '../data/price-transforms'
 import {
   getVisibleBars,
   reanchorViewportToRight,
-  slotAtRatio,
-  viewportFromPreset,
-  viewportSpan,
   visibleBarRange,
 } from '../data/viewport-slicer'
-import { createDefaultDrawingRegistry } from '../drawings/registry'
-import {
-  keepShape,
-  toDrawingPoint,
-  toXFromTs,
-  toYFromPrice,
-} from '../drawings/transforms'
-import { findDrawingById } from '../drawings/tools/select-tool'
-import {
-  computeCustomIndicator,
-  isCustomIndicatorType,
-} from '../indicators/custom-compute'
-import { IndicatorRunner } from '../indicators/indicator-runner'
-import { createIndicatorWorkerClient } from '../indicators/worker/worker-client'
-import { EventLog } from '../mcp/event-log'
-import { createMcpToolSchemas } from '../mcp/schema'
-import { renderBaselinePass } from '../render/canvas2d/baseline-pass'
-import { createDrawApart } from '../render/canvas2d/draw-apart'
-import { renderGridPass } from '../render/canvas2d/grid-pass'
-import { renderDrawingsPass } from '../render/canvas2d/drawings-pass'
-import { renderMarkersPass } from '../render/canvas2d/markers-pass'
-import { renderTextOverlayPass } from '../render/canvas2d/text-overlay-pass'
-import {
-  computeTimeAxisTicks,
-  createTextMeasurer,
-  timeAxisFont,
-} from '../render/canvas2d/time-ticks'
-import type { TimeAxisTick } from '../render/canvas2d/time-ticks'
-import { renderUiOverlayPass } from '../render/canvas2d/ui-overlay-pass'
 import { CustomSeriesRegistry } from '../custom-series/registry'
 import { CustomSeriesStore } from '../custom-series/store'
-import {
-  createCoordinateHelpers,
-  createSeriesCoordinateHelpers,
-} from '../primitives/coordinates'
+import { createDefaultDrawingRegistry } from '../drawings/registry'
+import { EventLog } from '../mcp/event-log'
+import { createMcpToolSchemas } from '../mcp/schema'
 import { PrimitiveRegistry } from '../primitives/registry'
-import { fade } from '../render/color'
 import { computeMultiPaneLayout } from '../render/pane-layout'
-import {
-  attachContextLossHandler,
-  clearWebGL,
-  createWebGLContext,
-  releaseWebGLContext,
-  resizeWebGLCanvas,
-} from '../render/webgl/context'
-import {
-  createPricePassState,
-  renderPricePass,
-} from '../render/webgl/passes/price-pass'
-import { renderVolumePass } from '../render/webgl/passes/volume-pass'
-import { AreaProgram } from '../render/webgl/programs/area-program'
-import { BarProgram } from '../render/webgl/programs/bar-program'
-import { CandleProgram } from '../render/webgl/programs/candle-program'
-import { LineProgram } from '../render/webgl/programs/line-program'
-import { ThickLineProgram } from '../render/webgl/programs/thick-line-program'
-import { PaneManager } from './pane-manager'
-import {
-  AXIS_DRAG_GAIN,
-  NOTCH_EASE_TAU_MS,
-  STREAM_EASE_TAU_MS,
-  anchorIndexAt,
-  clampSpan,
-  classifyWheel,
-  easeTowards,
-  normalizeWheelDelta,
-  spanAroundAnchor,
-  zoomPriceRange,
-} from './zoom-math'
-import type { SpanLimits } from './zoom-math'
-import { RafScheduler } from './raf-scheduler'
-import {
-  hasKeyboard,
-  joinKeyboard,
-  leaveKeyboard,
-  takeKeyboard,
-} from './keyboard-owner'
-import { DirtyFlags, hasDirtyFlag } from './dirty-flags'
+import { attachContextLossHandler } from '../render/webgl/context'
+import { describeCapabilities } from './chart-capabilities'
+import { ChartIndicators } from './chart-indicators'
+import { ChartLayers } from './chart-layers'
 import { ChartStore } from './chart-store'
 import { CommandBus } from './command-bus'
-import type { PriceProjection } from '../data/price-projection'
-import type { PricePassResult } from '../render/webgl/passes/price-pass'
-import type { ContextLossHandler, WebGLContext } from '../render/webgl/context'
-import type { DrawingTransformContext } from '../drawings/transforms'
+import { DirtyFlags } from './dirty-flags'
+import { DrawingEditor } from './drawing-editor'
+import { DrawingHistory } from './drawing-history'
+import { runEngineCommand } from './engine-commands'
+import { ChartInput } from './input/chart-input'
+import { ChartPainter } from './paint/chart-painter'
+import { PaneManager } from './pane-manager'
+import { Plot } from './plot'
+import { RafScheduler } from './raf-scheduler'
+import { SnapshotNotifier } from './snapshot-notifier'
+import { ViewportMotion } from './viewport-motion'
 import type {
   ChartBar,
   ChartCapabilities,
   ChartCommand,
   ChartCommandResult,
-  ChartContextMenuPayload,
   ChartEvent,
-  ChartHudPayload,
   ChartSnapshot,
   ChartSnapshotLite,
   ChartStateChangeReason,
   ChartViewport,
   DrawingObject,
-  DrawingPoint,
   DrawingToolType,
   FastFinancialChartProps,
-  IndicatorComputation,
   IndicatorDefinition,
-  IndicatorInstance,
   IndicatorInstanceInput,
   IndicatorType,
-  IndicatorValuePoint,
   MCPToolSchema,
-  MouseEventParams,
-  NumericRange,
+  PaneConfig,
   PaneId,
   PaneInput,
-  PrimitiveZOrder,
   ScreenshotOptions,
   SeriesPrimitiveInput,
   SeriesReplaceUpdate,
@@ -132,17 +57,9 @@ import type {
   CustomSeriesBar,
   CustomSeriesInput,
 } from '../../types/custom-series'
-
-type ChartEngineElements = {
-  container: HTMLElement
-  gridCanvas: HTMLCanvasElement
-  mainCanvas: HTMLCanvasElement
-  overlayCanvas: HTMLCanvasElement
-  uiCanvas: HTMLCanvasElement
-  indicatorCanvas: HTMLCanvasElement
-  indicatorUiCanvas: HTMLCanvasElement
-  indicatorContainer: HTMLElement
-}
+import type { ContextLossHandler } from '../render/webgl/context'
+import type { ChartHost } from './chart-host'
+import type { ChartEngineElements } from './chart-layers'
 
 type ChartEngineCallbacks = {
   onSnapshot?: (snapshot: ChartSnapshotLite) => void
@@ -155,92 +72,6 @@ export type ChartEngineOptions = {
   elements: ChartEngineElements
   props: FastFinancialChartProps
   callbacks?: ChartEngineCallbacks
-}
-
-type PointerMode =
-  | 'none'
-  | 'pan'
-  | 'draw'
-  | 'multi-point-draw'
-  | 'move-drawing'
-  | 'resize-handle'
-  | 'y-axis-zoom'
-  | 'x-axis-zoom'
-  | 'resize-pane'
-
-type PointerDragState = {
-  mode: PointerMode
-  startX: number
-  startY: number
-  viewportStart: ChartViewport | null
-  drawingStartPoint: DrawingPoint | null
-  drawingId: string | null
-  handleId: string | null
-  originalDrawing: DrawingObject | null
-  /** For multi-point tools: index of the next point to be placed. */
-  multiPointIndex: number
-}
-
-const buildIndicatorRequestId = (): string => {
-  if (
-    typeof crypto !== 'undefined' &&
-    typeof crypto.randomUUID === 'function'
-  ) {
-    return crypto.randomUUID()
-  }
-
-  return `req_${Math.random().toString(36).slice(2, 10)}`
-}
-
-const cloneDrawing = (drawing: DrawingObject): DrawingObject => {
-  // Use Record to avoid union narrowing issues with spread
-  const obj = drawing as Record<string, unknown>
-  const clone = { ...obj }
-  if (Array.isArray(obj.points)) {
-    clone.points = (obj.points as Array<DrawingPoint>).map((p) => ({ ...p }))
-  }
-  if (obj.point && typeof obj.point === 'object' && !Array.isArray(obj.point)) {
-    const pt = obj.point as DrawingPoint
-    clone.point = { ts: pt.ts, price: pt.price }
-  }
-  return clone as DrawingObject
-}
-
-const cloneDrawings = (
-  drawings: Array<DrawingObject>,
-): Array<DrawingObject> => {
-  return drawings.map((drawing) => cloneDrawing(drawing))
-}
-
-/** A pointer that stood still this long before it was let go throws nothing. */
-const PAN_REST_MS = 60
-
-const isLeftClick = (event: PointerEvent): boolean => event.button === 0
-
-/** A hand is never quite still while it clicks. */
-const isSameSpot = (x: number, y: number, toX: number, toY: number): boolean =>
-  Math.abs(x - toX) < 8 && Math.abs(y - toY) < 8
-
-const isEditableTarget = (target: EventTarget | null): boolean => {
-  if (!(target instanceof HTMLElement)) {
-    return false
-  }
-
-  const tag = target.tagName
-  return (
-    target.isContentEditable ||
-    tag === 'INPUT' ||
-    tag === 'TEXTAREA' ||
-    tag === 'SELECT'
-  )
-}
-
-const defaultControlledState: Required<
-  NonNullable<FastFinancialChartProps['controlled']>
-> = {
-  viewport: false,
-  drawings: false,
-  indicators: false,
 }
 
 const isSameDefaultViewport = (
@@ -268,399 +99,184 @@ const isSameDefaultViewport = (
   return false
 }
 
+/**
+ * One chart. It holds the parts together and is what a host talks to; what
+ * happens with the pointer, where things are and how they are drawn is the
+ * business of the parts.
+ */
 export class ChartEngine {
   private readonly elements: ChartEngineElements
 
   private readonly callbacks?: ChartEngineCallbacks
 
+  private latestProps: FastFinancialChartProps
+
   private readonly store: ChartStore
 
-  private readonly scheduler: RafScheduler
+  private readonly layers: ChartLayers
+
+  private readonly plot: Plot
+
+  private readonly painter: ChartPainter
+
+  private readonly motion: ViewportMotion
+
+  private readonly drawingHistory: DrawingHistory
+
+  private readonly drawingEditor: DrawingEditor
+
+  private readonly input: ChartInput
+
+  private readonly indicators: ChartIndicators
+
+  private readonly snapshots: SnapshotNotifier
 
   private readonly commandBus: CommandBus
 
-  private readonly drawingRegistry = createDefaultDrawingRegistry()
+  private readonly scheduler: RafScheduler
 
-  private readonly webgl: WebGLContext
-
-  private readonly candleProgram: CandleProgram
-
-  private readonly barProgram: BarProgram
-
-  private readonly lineProgram: LineProgram
-
-  private readonly areaProgram: AreaProgram
-
-  private readonly thickLineProgram: ThickLineProgram
-
-  /** Per-engine price-pass render state (scratch buffers + cached fill counts) */
-  private readonly pricePassState = createPricePassState()
+  private readonly resizeObserver: ResizeObserver
 
   private readonly contextLossHandler: ContextLossHandler
 
-  private readonly gridContext: CanvasRenderingContext2D
-
-  private readonly overlayContext: CanvasRenderingContext2D
-
-  private readonly uiContext: CanvasRenderingContext2D
-
-  private readonly indicatorContext: CanvasRenderingContext2D
-
-  private readonly indicatorUiContext: CanvasRenderingContext2D
-
-  private readonly indicatorWorker: ReturnType<
-    typeof createIndicatorWorkerClient
-  >
-
-  private readonly mcpSchema: Array<MCPToolSchema>
-
-  private latestProps: FastFinancialChartProps
-
-  private controlledState = { ...defaultControlledState }
-
-  private snapshotThrottleMs = 100
-
-  private snapshotTimer: ReturnType<typeof setTimeout> | null = null
-
-  private lastSnapshotNotifyAt = 0
-
-  private readonly externalEventListeners = new Set<
-    (event: ChartEvent) => void
-  >()
+  private readonly mcpSchema = createMcpToolSchemas()
 
   private readonly eventLog = new EventLog()
 
-  private readonly drawingUndoStack: Array<Array<DrawingObject>> = []
-
-  private readonly drawingRedoStack: Array<Array<DrawingObject>> = []
-
-  private previousDrawingsForHistory: Array<DrawingObject> = []
-
-  private isApplyingDrawingHistory = false
-
-  /**
-   * Set to true during pointer drag operations on drawings (draw, move, resize).
-   * While true, intermediate drawing updates are suppressed from the undo stack.
-   * A single undo entry (the pre-drag snapshot) is pushed when the drag begins,
-   * so that undo after the drag completes restores the state before the drag.
-   */
-  private isDraggingDrawing = false
-
-  private dirtyFlags = DirtyFlags.ALL
-
-  private resizeObserver: ResizeObserver | null = null
-
-  private pointerDrag: PointerDragState = {
-    mode: 'none',
-    startX: 0,
-    startY: 0,
-    viewportStart: null,
-    drawingStartPoint: null,
-    drawingId: null,
-    handleId: null,
-    originalDrawing: null,
-    multiPointIndex: 0,
-  }
-
-  private crosshair = {
-    x: 0,
-    y: 0,
-    visible: false,
-  }
-
-  /** Whether the canvas of the crosshair has anything on it. */
-  private isCrosshairDrawn = false
-
-  private hoveredDrawingId: string | null = null
-
-  // Best bid/ask quote lines (TradingView "Bid and Ask" style), set
-  // imperatively via setQuoteLines at book cadence. null = hidden.
-  private quoteLines: { bid: number; ask: number } | null = null
-
-  // Time-axis tick plan for the current frame, shared by the grid and overlay
-  // passes so gridlines and labels stay on the same bars.
-  private timeAxisTicks: Array<TimeAxisTick> = []
-
-  /**
-   * What the last frame drew the prices against, and where that puts a price.
-   * Everything on the plot goes through this one: labels, overlays, drawings,
-   * the crosshair, hit tests and the coordinate API.
-   */
-  private priceProjection: PriceProjection = createPriceProjection(
-    { range: { min: 0, max: 1 }, mode: 'normal', basePrice: 0 },
-    1,
-  )
-
-  /** The same for every compared series, by id. Empty with one series. */
-  private seriesProjections = new Map<string, PriceProjection>()
-
-  /** The range somebody dragged the price axis to, in the units of the scale. */
-  private priceRangeOverride: NumericRange | null = null
-
-  /** The kind of scale {@link priceRangeOverride} was made on. */
-  private priceScaleKind = ''
-
-  private currentLayout = {
-    width: 1,
-    height: 1,
-    mainHeight: 1,
-    indicatorHeight: 0,
-  }
-
-  // DPR of the last applied resize; 0 forces the initial resize() through the
-  // no-op guard (devicePixelRatio is never 0).
-  private lastResizeDpr = 0
-
-  private readonly indicatorRunner = new IndicatorRunner({
-    indicators: () => this.store.getStateRef().indicators,
-    compute: (indicator) => this.computeIndicator(indicator),
-    current: (id) => this.store.getStateRef().indicatorResults.get(id),
-    onComputed: (computations) => this.showIndicatorValues(computations),
-    onDropped: (ids) => this.store.dropIndicatorComputations(ids),
-  })
-
-  private readonly drawApart = createDrawApart()
+  private readonly eventListeners = new Set<(event: ChartEvent) => void>()
 
   private readonly paneManager = new PaneManager()
 
+  private readonly drawingRegistry = createDefaultDrawingRegistry()
+
   private readonly primitiveRegistry = new PrimitiveRegistry()
-  /** The layer below the candles was drawn with primitives on it. */
-  private arePrimitivesOnGrid = false
 
   private readonly customSeriesRegistry = new CustomSeriesRegistry()
+
   private readonly customSeriesStore = new CustomSeriesStore(
     this.customSeriesRegistry,
   )
 
-  private yAxisZoom = {
-    active: false,
-    anchorY: 0,
-    startRange: { min: 0, max: 1 } as NumericRange,
-  }
+  /** What has changed since the last frame. */
+  private dirtyFlags = DirtyFlags.ALL
 
-  /**
-   * Where the chart is on the page. Measured once per visit of the pointer, not
-   * per move, which would lay out the page every time.
-   */
-  private cachedCanvasRect: DOMRect | null = null
+  /** The pixel ratio the layers were sized with. None yet. */
+  private sizedForDpr = 0
 
-  // ── Touch / pinch state ──
-
-  private activeTouches = new Map<number, { x: number; y: number }>()
-
-  /**
-   * A live two-finger pinch. The anchor is the index-space point that sat
-   * between the fingers when the pinch began; every move re-solves the
-   * viewport so that point stays under the (moving) midpoint, which makes a
-   * pinch zoom about the fingers and a two-finger drag pan.
-   */
-  private pinch: {
-    startDist: number
-    startSpan: number
-    anchorIndex: number
-  } | null = null
-
-  // ── Wheel zoom glide ──
-
-  /**
-   * Where wheel zoom is heading. Each wheel event moves the target span (in
-   * log space, so in and out cancel) and re-reads the anchor under the cursor;
-   * a rAF loop eases the displayed span toward it. A burst of mouse notches
-   * therefore compounds into one motion that speeds up and settles, and a
-   * trackpad stream is smoothed by less than a frame.
-   */
-  private zoomGlide: {
-    targetSpan: number
-    anchorIndex: number
-    anchorRatio: number
-    tau: number
-    lastTime: number
-    rafId: number
-  } | null = null
-
-  // ── Inertial scrolling ──
-
-  private panVelocity = 0
-
-  private inertiaRaf: number | null = null
-
-  private lastPanX = 0
-
-  private lastPanTime = 0
-
-  // ── Double-click detection ──
-
-  private lastClickTime = 0
-
-  /** The press that is going on. Once it has moved it is a drag. */
-  private press: { x: number; y: number; moved: boolean } | null = null
-
-  private lastClickX = 0
-
-  private lastClickY = 0
-
-  // ── Viewport animation ──
-
-  /** The frame of a running scrollToPosition, if there is one. */
-  private viewportAnimation: number | null = null
+  /** Best bid and ask, as fast as the order book moves. Null hides them. */
+  private quoteLines: { bid: number; ask: number } | null = null
 
   constructor(options: ChartEngineOptions) {
-    this.elements = options.elements
-    this.callbacks = options.callbacks
-    this.latestProps = options.props
-    this.controlledState = {
-      ...defaultControlledState,
-      ...(options.props.controlled ?? {}),
-    }
-    this.snapshotThrottleMs = options.props.snapshotThrottleMs ?? 100
+    const { elements, props, callbacks } = options
+    this.elements = elements
+    this.callbacks = callbacks
+    this.latestProps = props
 
     this.store = new ChartStore({
       props: {
-        series: options.props.series,
-        timeframe: options.props.timeframe,
-        chartType: options.props.chartType,
-        compareMode: options.props.compareMode,
-        priceScaleMode:
-          options.props.priceScale?.mode ?? options.props.priceScaleMode,
-        indicators: options.props.indicators,
-        drawings: options.props.drawings,
-        activeTool: options.props.activeTool,
-        defaultViewport: options.props.defaultViewport,
-        viewport: options.props.viewport,
-        theme: options.props.theme,
-        performance: options.props.performance,
-        interaction: options.props.interaction,
-        plugins: options.props.plugins,
-        timeScale: options.props.timeScale,
+        series: props.series,
+        timeframe: props.timeframe,
+        chartType: props.chartType,
+        compareMode: props.compareMode,
+        priceScaleMode: props.priceScale?.mode ?? props.priceScaleMode,
+        indicators: props.indicators,
+        drawings: props.drawings,
+        activeTool: props.activeTool,
+        defaultViewport: props.defaultViewport,
+        viewport: props.viewport,
+        theme: props.theme,
+        performance: props.performance,
+        interaction: props.interaction,
+        plugins: props.plugins,
+        timeScale: props.timeScale,
       },
     })
-    this.store.updateDrawingStyleDefaults(options.props.drawingStyleDefaults)
+    this.store.updateDrawingStyleDefaults(props.drawingStyleDefaults)
 
-    this.indicatorWorker = createIndicatorWorkerClient(
-      this.store.performance.indicatorWorker,
-    )
-
-    for (const drawingPlugin of options.props.plugins?.drawings ?? []) {
-      this.drawingRegistry.register(drawingPlugin)
+    for (const definition of props.plugins?.drawings ?? []) {
+      this.drawingRegistry.register(definition)
     }
-
-    // Initialize pane configurations from props
-    if (options.props.panes && options.props.panes.length > 0) {
-      this.paneManager.setPanes(options.props.panes)
+    if (props.panes && props.panes.length > 0) {
+      this.paneManager.setPanes(props.panes)
     }
-
-    // Initialize primitives from plugin config
-    for (const primitive of options.props.plugins?.primitives ?? []) {
+    for (const primitive of props.plugins?.primitives ?? []) {
       this.primitiveRegistry.add(primitive)
     }
-
-    // Initialize custom series definitions from plugin config
-    for (const definition of options.props.plugins?.customSeries ?? []) {
+    for (const definition of props.plugins?.customSeries ?? []) {
       this.customSeriesRegistry.register(definition)
     }
-
-    // Initialize custom series instances from props
-    for (const series of options.props.customSeries ?? []) {
+    for (const series of props.customSeries ?? []) {
       this.customSeriesStore.add(series)
     }
 
-    this.webgl = createWebGLContext(
-      this.elements.mainCanvas,
-      this.store.performance.enableHiDpi,
-    )
-    this.candleProgram = new CandleProgram(this.webgl.gl)
-    this.barProgram = new BarProgram(this.webgl.gl)
-    this.lineProgram = new LineProgram(this.webgl.gl)
-    this.areaProgram = new AreaProgram(this.webgl.gl)
-    this.thickLineProgram = new ThickLineProgram(this.webgl.gl)
-
-    this.contextLossHandler = attachContextLossHandler(this.webgl, () => {
-      // On context restore: re-create GPU programs and mark everything dirty
-      this.candleProgram.recreate(this.webgl.gl)
-      this.barProgram.recreate(this.webgl.gl)
-      this.lineProgram.recreate(this.webgl.gl)
-      this.areaProgram.recreate(this.webgl.gl)
-      this.thickLineProgram.recreate(this.webgl.gl)
-      this.resize()
-      this.markDirty(DirtyFlags.ALL)
-    })
-
-    const gridContext = this.elements.gridCanvas.getContext('2d')
-    const overlayContext = this.elements.overlayCanvas.getContext('2d')
-    const uiContext = this.elements.uiCanvas.getContext('2d')
-    const indicatorContext = this.elements.indicatorCanvas.getContext('2d')
-    const indicatorUiContext = this.elements.indicatorUiCanvas.getContext('2d')
-
-    if (
-      !gridContext ||
-      !overlayContext ||
-      !uiContext ||
-      !indicatorContext ||
-      !indicatorUiContext
-    ) {
-      throw new Error('FastFinancialChart requires 2D overlay canvases')
+    const host: ChartHost = {
+      store: this.store,
+      props: () => this.latestProps,
+      markDirty: (flags) => this.markDirty(flags),
     }
+    this.layers = new ChartLayers(elements, this.store.performance.enableHiDpi)
+    this.plot = new Plot(host)
+    this.motion = new ViewportMotion(host, this.plot)
+    this.drawingHistory = new DrawingHistory(this.store)
+    this.drawingEditor = new DrawingEditor(
+      host,
+      this.plot,
+      this.drawingRegistry,
+      this.drawingHistory,
+    )
+    this.painter = new ChartPainter({
+      host,
+      plot: this.plot,
+      layers: this.layers,
+      panes: this.paneManager,
+      drawingTypes: this.drawingRegistry,
+      primitives: this.primitiveRegistry,
+      customSeries: this.customSeriesStore,
+      customSeriesTypes: this.customSeriesRegistry,
+    })
+    this.contextLossHandler = attachContextLossHandler(
+      this.layers.webgl,
+      () => {
+        this.painter.restore()
+        this.resize()
+        this.markDirty(DirtyFlags.ALL)
+      },
+    )
 
-    this.gridContext = gridContext
-    this.overlayContext = overlayContext
-    this.uiContext = uiContext
-    this.indicatorContext = indicatorContext
-    this.indicatorUiContext = indicatorUiContext
+    this.indicators = new ChartIndicators(this.store)
+    this.snapshots = new SnapshotNotifier(
+      () => this.store.getSnapshotLite(),
+      () => [this.callbacks?.onSnapshot, this.latestProps.onSnapshot],
+    )
+    this.snapshots.throttleMs = props.snapshotThrottleMs ?? 100
 
     this.commandBus = new CommandBus(this.store, {
       getVisibleData: (snapshot, limit) => this.getVisibleData(snapshot, limit),
-      screenshot: () => this.captureScreenshot(),
-      getCapabilities: () => this.buildCapabilities(),
+      screenshot: () => this.takeScreenshot(),
+      getCapabilities: () => this.getCapabilities(),
       subscribeEvents: (events) => this.eventLog.subscribe(events),
       unsubscribeEvents: (events, id) => this.eventLog.unsubscribe(events, id),
       getEvents: (id) => this.eventLog.read(id),
-      undo: () => this.undoDrawings(),
-      redo: () => this.redoDrawings(),
-      resetDrawingHistory: () => this.resetDrawingHistory(),
+      undo: () => this.drawingHistory.undo(),
+      redo: () => this.drawingHistory.redo(),
+      resetDrawingHistory: () => this.drawingHistory.reset(),
     })
-
-    this.mcpSchema = createMcpToolSchemas()
 
     this.scheduler = new RafScheduler({
       maxFps: this.store.performance.maxFps,
-      onFrame: () => {
-        this.renderFrame()
-      },
+      onFrame: () => this.renderFrame(),
     })
 
     this.store.subscribe({
-      onStateChange: (reason, onlyLastBars) => {
-        this.handleStoreStateChange(reason, onlyLastBars)
-      },
+      onStateChange: (reason, onlyLastBars) =>
+        this.onStateChange(reason, onlyLastBars),
       onEvent: (event) => {
         this.eventLog.write(event)
-        this.broadcastExternalEvent(event)
+        for (const listener of this.eventListeners) listener(event)
         this.callbacks?.onEvent?.(event)
       },
       onDrawingsChange: (drawings, reason) => {
-        if (!this.isApplyingDrawingHistory && !this.isDraggingDrawing) {
-          // Guard: skip push if the new state matches the top of the undo stack
-          // (prevents duplicate entries when store fires multiple change events)
-          const top = this.drawingUndoStack[this.drawingUndoStack.length - 1]
-          const prev = this.previousDrawingsForHistory
-          // Fast structural identity check: if the previous snapshot
-          // reference is the same object as the undo stack top, it's a dupe.
-          // This avoids expensive JSON.stringify comparisons.
-          const isDuplicate = top === prev
-
-          if (!isDuplicate) {
-            // Structural sharing: push previous snapshot directly (already a detached clone)
-            this.drawingUndoStack.push(this.previousDrawingsForHistory)
-            if (this.drawingUndoStack.length > 200) {
-              this.drawingUndoStack.shift()
-            }
-            this.drawingRedoStack.length = 0
-          }
-        }
-        // Clone once for the next undo snapshot (always keep in sync)
-        if (!this.isDraggingDrawing) {
-          this.previousDrawingsForHistory = cloneDrawings(drawings)
-        }
+        this.drawingHistory.record(drawings)
         this.callbacks?.onDrawingsChange?.(drawings, reason)
       },
       onViewportChange: (viewport) => {
@@ -669,16 +285,36 @@ export class ChartEngine {
       },
     })
 
-    this.attachDomListeners()
-    this.setupResizeObserver()
-    this.previousDrawingsForHistory = cloneDrawings(
-      this.store.getStateRef().drawings,
-    )
+    this.input = new ChartInput({
+      host,
+      plot: this.plot,
+      motion: this.motion,
+      editor: this.drawingEditor,
+      history: this.drawingHistory,
+      panes: this.paneManager,
+      customSeries: this.customSeriesStore,
+      canvas: elements.uiCanvas,
+      onPanesResized: () => {
+        this.resize()
+        this.markDirty(DirtyFlags.ALL)
+      },
+    })
+
+    this.resizeObserver = new ResizeObserver(() => {
+      this.resize()
+      // Sizing a canvas empties it, and this runs after the callbacks of the
+      // frame. Painted here, or the chart blinks while its box is resized.
+      this.renderFrame()
+    })
+    this.resizeObserver.observe(elements.container)
+
     this.resize()
-    this.indicatorRunner.run()
+    this.indicators.run()
   }
 
-  private handleStoreStateChange(
+  // ── From a change to a frame ──
+
+  private onStateChange(
     reason: ChartStateChangeReason,
     onlyLastBars: boolean,
   ): void {
@@ -708,7 +344,7 @@ export class ChartEngine {
         this.markDirty(DirtyFlags.INDICATORS)
         // The panes below may have to appear, disappear or share their room.
         this.resize()
-        this.indicatorRunner.schedule()
+        this.indicators.schedule()
         return
       case 'data':
         this.markDirty(
@@ -716,7 +352,7 @@ export class ChartEngine {
             ? DirtyFlags.LAST_BAR | DirtyFlags.UI
             : DirtyFlags.ALL,
         )
-        this.indicatorRunner.schedule()
+        this.indicators.schedule()
         return
       case 'interaction':
         this.markDirty(DirtyFlags.UI | DirtyFlags.OVERLAY)
@@ -728,2752 +364,86 @@ export class ChartEngine {
     }
   }
 
-  private broadcastExternalEvent(event: ChartEvent): void {
-    for (const listener of this.externalEventListeners) {
-      listener(event)
-    }
-  }
-
-  private buildCapabilities(): ChartCapabilities {
-    return {
-      chartTypes: [
-        'candles',
-        'heikinAshi',
-        'hollowCandles',
-        'line',
-        'stepLine',
-        'area',
-        'hlcArea',
-        'bar',
-        'highLow',
-        'baseline',
-        'histogram',
-        'column',
-        'renko',
-        'lineBreak',
-        'kagi',
-        'pointFigure',
-      ],
-      compareModes: ['indexed', 'price', 'dual-axis'],
-      priceScaleModes: ['normal', 'logarithmic', 'percentage', 'indexedTo100'],
-      drawingTools: [
-        'select',
-        ...this.drawingRegistry.all().map((definition) => definition.type),
-      ],
-      indicatorTypes: this.store.indicatorRegistry
-        .all()
-        .map((definition) => definition.type),
-      mcpTools: this.mcpSchema.map((tool) => tool.name),
-    }
-  }
-
-  private setupResizeObserver(): void {
-    this.resizeObserver = new ResizeObserver(() => {
-      this.resize()
-      // Sizing a canvas empties it, and this runs after the callbacks of the
-      // frame. Painted here, or the chart blinks while its box is resized.
-      this.renderFrame()
-    })
-    this.resizeObserver.observe(this.elements.container)
-  }
-
-  private getCanvasRect(): DOMRect {
-    if (!this.cachedCanvasRect) {
-      this.cachedCanvasRect = this.elements.uiCanvas.getBoundingClientRect()
-    }
-    return this.cachedCanvasRect
-  }
-
-  private resize(): void {
-    this.forgetCanvasRect()
-    // Recompute DPR: the window may have moved to a monitor with a different
-    // pixel ratio (which triggers a resize). Guarded for headless test envs.
-    if (this.store.performance.enableHiDpi && typeof window !== 'undefined') {
-      this.webgl.dpr = window.devicePixelRatio || 1
-    }
-    const width = Math.max(1, Math.floor(this.elements.container.clientWidth))
-    const height = Math.max(1, Math.floor(this.elements.container.clientHeight))
-    this.paneManager.grows =
-      this.store.theme.layout.indicatorPanes === 'grow'
-    const layout = computeMultiPaneLayout(
-      height,
-      this.store.getStateRef().indicators,
-      this.paneManager,
-    )
-
-    // No-op guard: assigning canvas.width/height resets the bitmap even when
-    // the value is unchanged, leaving all canvases blank until the next rAF
-    // repaint (a visible flicker frame). resize() is invoked on every
-    // 'indicators' state change — which fires per indicator recompute, i.e.
-    // per live tick — so skip the destructive canvas reset entirely unless
-    // the container size, pane layout, or DPR actually changed.
-    const prev = this.currentLayout
-    if (
-      prev.width === width &&
-      prev.height === height &&
-      prev.mainHeight === layout.mainHeight &&
-      prev.indicatorHeight === layout.indicatorHeight &&
-      this.lastResizeDpr === this.webgl.dpr
-    ) {
-      return
-    }
-    this.lastResizeDpr = this.webgl.dpr
-
-    this.currentLayout = {
-      width,
-      height,
-      mainHeight: layout.mainHeight,
-      indicatorHeight: layout.indicatorHeight,
-    }
-
-    resizeWebGLCanvas(this.webgl, width, layout.mainHeight)
-
-    const resize2dCanvas = (
-      canvas: HTMLCanvasElement,
-      canvasWidth: number,
-      canvasHeight: number,
-    ): void => {
-      const dpr = this.webgl.dpr
-      canvas.width = Math.max(1, Math.floor(canvasWidth * dpr))
-      canvas.height = Math.max(1, Math.floor(canvasHeight * dpr))
-      canvas.style.width = `${canvasWidth}px`
-      canvas.style.height = `${canvasHeight}px`
-    }
-
-    resize2dCanvas(this.elements.gridCanvas, width, layout.mainHeight)
-    resize2dCanvas(this.elements.overlayCanvas, width, layout.mainHeight)
-    resize2dCanvas(this.elements.uiCanvas, width, layout.mainHeight)
-    resize2dCanvas(
-      this.elements.indicatorCanvas,
-      width,
-      Math.max(1, layout.indicatorHeight),
-    )
-    resize2dCanvas(
-      this.elements.indicatorUiCanvas,
-      width,
-      Math.max(1, layout.indicatorHeight),
-    )
-
-    this.elements.indicatorContainer.style.height = `${layout.indicatorHeight}px`
-    this.elements.indicatorContainer.style.display = layout.hasIndicatorPane
-      ? 'block'
-      : 'none'
-
-    this.gridContext.setTransform(this.webgl.dpr, 0, 0, this.webgl.dpr, 0, 0)
-    this.overlayContext.setTransform(this.webgl.dpr, 0, 0, this.webgl.dpr, 0, 0)
-    this.uiContext.setTransform(this.webgl.dpr, 0, 0, this.webgl.dpr, 0, 0)
-    this.indicatorContext.setTransform(
-      this.webgl.dpr,
-      0,
-      0,
-      this.webgl.dpr,
-      0,
-      0,
-    )
-    this.indicatorUiContext.setTransform(
-      this.webgl.dpr,
-      0,
-      0,
-      this.webgl.dpr,
-      0,
-      0,
-    )
-
-    // Emit sizeChange event
-    const sizePayload = { width, height }
-    this.store.emitEvent({ type: 'sizeChange', payload: sizePayload })
-    this.latestProps.onSizeChange?.(sizePayload)
-
-    this.markDirty(DirtyFlags.ALL)
-  }
-
-  private attachDomListeners(): void {
-    this.elements.uiCanvas.addEventListener('pointerenter', this.onPointerEnter)
-    this.elements.uiCanvas.addEventListener('pointermove', this.onPointerMove)
-    this.elements.uiCanvas.addEventListener('pointerdown', this.onPointerDown)
-    this.elements.uiCanvas.addEventListener('pointerup', this.onPointerUp)
-    this.elements.uiCanvas.addEventListener('pointerleave', this.onPointerLeave)
-    this.elements.uiCanvas.addEventListener(
-      'pointercancel',
-      this.onPointerLeave,
-    )
-    this.elements.uiCanvas.addEventListener('wheel', this.onWheel, {
-      passive: false,
-    })
-    this.elements.uiCanvas.addEventListener('contextmenu', this.onContextMenu)
-    this.elements.uiCanvas.addEventListener('touchstart', this.onTouchStart, {
-      passive: false,
-    })
-    this.elements.uiCanvas.addEventListener('touchmove', this.onTouchMove, {
-      passive: false,
-    })
-    this.elements.uiCanvas.addEventListener('touchend', this.onTouchEnd)
-    this.elements.uiCanvas.addEventListener('touchcancel', this.onTouchEnd)
-    window.addEventListener('keydown', this.onKeyDown)
-    window.addEventListener('scroll', this.forgetCanvasRect, {
-      capture: true,
-      passive: true,
-    })
-    joinKeyboard(this)
-  }
-
-  private detachDomListeners(): void {
-    this.elements.uiCanvas.removeEventListener(
-      'pointerenter',
-      this.onPointerEnter,
-    )
-    this.elements.uiCanvas.removeEventListener(
-      'pointermove',
-      this.onPointerMove,
-    )
-    this.elements.uiCanvas.removeEventListener(
-      'pointerdown',
-      this.onPointerDown,
-    )
-    this.elements.uiCanvas.removeEventListener('pointerup', this.onPointerUp)
-    this.elements.uiCanvas.removeEventListener(
-      'pointerleave',
-      this.onPointerLeave,
-    )
-    this.elements.uiCanvas.removeEventListener(
-      'pointercancel',
-      this.onPointerLeave,
-    )
-    this.elements.uiCanvas.removeEventListener('wheel', this.onWheel)
-    this.elements.uiCanvas.removeEventListener(
-      'contextmenu',
-      this.onContextMenu,
-    )
-    this.elements.uiCanvas.removeEventListener('touchstart', this.onTouchStart)
-    this.elements.uiCanvas.removeEventListener('touchmove', this.onTouchMove)
-    this.elements.uiCanvas.removeEventListener('touchend', this.onTouchEnd)
-    this.elements.uiCanvas.removeEventListener('touchcancel', this.onTouchEnd)
-    window.removeEventListener('keydown', this.onKeyDown)
-    window.removeEventListener('scroll', this.forgetCanvasRect, {
-      capture: true,
-    })
-    leaveKeyboard(this)
-  }
-
-  /** The chart is somewhere else on the page now, or may be. */
-  private readonly forgetCanvasRect = (): void => {
-    this.cachedCanvasRect = null
-  }
-
-  private readonly onPointerEnter = (): void => {
-    this.forgetCanvasRect()
-    if (this.store.interaction.keyboardShortcuts) takeKeyboard(this)
-  }
-
-  private readonly onPointerMove = (event: PointerEvent): void => {
-    const rect = this.getCanvasRect()
-    const x = event.clientX - rect.left
-    let y = event.clientY - rect.top
-    if (this.press && !isSameSpot(x, y, this.press.x, this.press.y)) {
-      this.press.moved = true
-    }
-
-    const crosshairMode = this.latestProps.crosshairConfig?.mode ?? 'normal'
-    const crosshairVisible = crosshairMode !== 'hidden'
-
-    // Magnet mode: snap Y to nearest bar's close price
-    // Skip when user is actively placing a drawing so they get free-form placement
-    const currentTool = this.store.getStateRef().activeTool
-    const isDrawingMode = currentTool != null && currentTool !== 'select'
-    if (crosshairMode === 'magnet' && crosshairVisible && !isDrawingMode) {
-      const bars = this.store.seriesStore.getPrimarySeriesRef()?.bars ?? []
-      const bar = bars[this.getSlotAtX(x)]
-      if (bar) {
-        const snappedY = this.priceToCoordinate(bar.close)
-        if (snappedY !== null) {
-          y = Math.max(0, Math.min(this.getPlotHeight(), snappedY))
-        }
-      }
-    }
-
-    this.crosshair = {
-      x,
-      y,
-      visible: crosshairVisible && this.isOnChart(x, y),
-    }
-
-    const point = this.toDrawingPoint(x, y)
-
-    const scrollEnabled =
-      this.store.interaction.dragPan &&
-      this.store.interaction.handleScroll?.pressedMouseMove !== false
-    if (
-      this.pointerDrag.mode === 'pan' &&
-      scrollEnabled &&
-      this.pointerDrag.viewportStart &&
-      !this.pinch
-    ) {
-      const total = viewportSpan(this.pointerDrag.viewportStart)
-      const deltaRatio = (x - this.pointerDrag.startX) / this.getPlotWidth()
-      // Fractional: the chart follows the pointer pixel for pixel rather than
-      // snapping a bar at a time.
-      const shift = -deltaRatio * total
-
-      // Track velocity for inertial scrolling
-      const now = performance.now()
-      const dt = now - this.lastPanTime
-      if (dt > 0 && dt < 100) {
-        const dx = x - this.lastPanX
-        const barsPerPixel = total / this.getPlotWidth()
-        this.panVelocity = -dx * barsPerPixel * (16 / dt) // normalize to ~16ms frame
-      }
-      this.lastPanX = x
-      this.lastPanTime = now
-
-      this.store.setViewport({
-        startIndex: this.pointerDrag.viewportStart.startIndex + shift,
-        endIndex: this.pointerDrag.viewportStart.endIndex + shift,
-      })
-    }
-
-    if (this.pointerDrag.mode === 'resize-pane') {
-      const ratio =
-        (this.currentLayout.height - y) / Math.max(1, this.currentLayout.height)
-      this.paneManager.setUserPanesRatio(ratio)
-      this.resize()
-      this.markDirty(DirtyFlags.ALL)
-      return
-    }
-
-    if (
-      this.pointerDrag.mode === 'y-axis-zoom' &&
-      this.yAxisZoom.active &&
-      this.store.interaction.handleScale?.axisPressedMouseMove !== false
-    ) {
-      const delta = y - this.yAxisZoom.anchorY
-      const zoomScale = Math.exp(delta * 0.01)
-      this.priceRangeOverride = zoomPriceRange(
-        this.yAxisZoom.startRange,
-        zoomScale,
-        0.5,
-        this.priceProjection.mode,
-      )
-      this.markDirty(DirtyFlags.VIEWPORT | DirtyFlags.OVERLAY | DirtyFlags.UI)
-      return
-    }
-
-    if (
-      this.pointerDrag.mode === 'x-axis-zoom' &&
-      this.pointerDrag.viewportStart &&
-      this.store.interaction.handleScale?.axisPressedMouseMove !== false
-    ) {
-      const startViewport = this.pointerDrag.viewportStart
-      // Drag left to zoom out, right to zoom in, anchored at the right edge
-      // the way TradingView scales its time axis.
-      const scale = Math.exp((this.pointerDrag.startX - x) * AXIS_DRAG_GAIN)
-      const nextSpan = clampSpan(
-        viewportSpan(startViewport) * scale,
-        this.spanLimits(),
-      )
-      this.store.setViewport(
-        spanAroundAnchor(nextSpan, startViewport.endIndex + 1, 1),
-        'here',
-      )
-      return
-    }
-
-    if (this.pointerDrag.mode === 'draw' && this.pointerDrag.drawingId) {
-      const drawing = this.getDrawingById(this.pointerDrag.drawingId)
-      if (!drawing) {
-        return
-      }
-
-      this.updateDraftDrawing(drawing, point)
-      this.markDirty(DirtyFlags.OVERLAY | DirtyFlags.UI)
-      return
-    }
-
-    if (
-      this.pointerDrag.mode === 'multi-point-draw' &&
-      this.pointerDrag.drawingId
-    ) {
-      const drawing = this.getDrawingById(this.pointerDrag.drawingId)
-      if (!drawing) return
-      const definition = this.drawingRegistry.get(drawing.type)
-      if (definition?.onGhostPreview) {
-        const updated = definition.onGhostPreview(
-          drawing,
-          point,
-          this.pointerDrag.multiPointIndex,
-        )
-        this.store.setDrawing(updated)
-      }
-      this.markDirty(DirtyFlags.OVERLAY | DirtyFlags.UI)
-      return
-    }
-
-    if (
-      this.pointerDrag.mode === 'move-drawing' &&
-      this.pointerDrag.originalDrawing &&
-      this.pointerDrag.drawingStartPoint
-    ) {
-      const updated = this.shiftDrawing(
-        this.pointerDrag.originalDrawing,
-        this.pointerDrag.drawingStartPoint,
-        point,
-      )
-      this.store.setDrawing(updated)
-      this.markDirty(DirtyFlags.OVERLAY | DirtyFlags.UI)
-      return
-    }
-
-    if (
-      this.pointerDrag.mode === 'resize-handle' &&
-      this.pointerDrag.originalDrawing &&
-      this.pointerDrag.handleId
-    ) {
-      const updated = this.resizeDrawing(
-        this.pointerDrag.originalDrawing,
-        this.pointerDrag.handleId,
-        point,
-      )
-      this.store.setDrawing(updated)
-      this.markDirty(DirtyFlags.OVERLAY | DirtyFlags.UI)
-      return
-    }
-
-    const hoveredDrawing = this.pickDrawingAt(x, y)?.drawing ?? null
-    this.hoveredDrawingId = hoveredDrawing?.id ?? null
-
-    const hoveredBar = this.getBarAtX(x)
-    this.store.setHoveredBar(hoveredBar?.ts ?? null)
-
-    // The first custom series with a bar in the slot under the pointer, which
-    // can be after the last candle.
-    let hoveredCustomBar: CustomSeriesBar | null = null
-    let hoveredCustomSeriesId: string | null = null
-    const primaryBars = this.store.seriesStore.getPrimarySeriesRef()?.bars ?? []
-    if (primaryBars.length > 0) {
-      const slot = this.getSlotAtX(x)
-      const from = timeAtSlot(primaryBars, slot)
-      const to = timeAtSlot(primaryBars, slot + 1)
-      for (const instance of this.customSeriesStore.visible()) {
-        const bars = instance.computedBars
-        const index = betweenTimes(bars, from, from).start
-        const bar = bars[index]
-        if (bar && (bar.ts === from || bar.ts < to)) {
-          hoveredCustomBar = bar
-          hoveredCustomSeriesId = instance.id
-          break
-        }
-      }
-    }
-
-    const payload: ChartHudPayload = {
-      hoveredBar,
-      hoveredDrawing,
-      hoveredCustomBar,
-      hoveredCustomSeriesId,
-    }
-
-    this.store.emitEvent({
-      type: 'hover',
-      payload,
-    })
-    this.store.emitEvent({
-      type: 'hudUpdate',
-      payload,
-    })
-
-    // Emit crosshairMove event
-    const crosshairParams = this.buildMouseEventParams(x, y)
-    this.store.emitEvent({ type: 'crosshairMove', payload: crosshairParams })
-    this.latestProps.onCrosshairMove?.(crosshairParams)
-
-    this.markDirty(DirtyFlags.UI)
-  }
-
-  private readonly onPointerDown = (event: PointerEvent): void => {
-    this.stopInertia()
-    this.onPointerEnter()
-    if (!isLeftClick(event)) {
-      return
-    }
-    this.holdPointer(event.pointerId)
-
-    const rect = this.getCanvasRect()
-    const x = event.clientX - rect.left
-    const y = event.clientY - rect.top
-
-    const state = this.store.getStateRef()
-    const point = this.toDrawingPoint(x, y)
-    this.press = { x, y, moved: false }
-
-    const hasSeparatePane =
-      state.indicators.some(
-        (indicator) => indicator.visible && indicator.pane === 'separate',
-      ) || this.paneManager.getPaneCount() > 0
-    if (hasSeparatePane && Math.abs(y - this.currentLayout.mainHeight) <= 6) {
-      this.pointerDrag = {
-        mode: 'resize-pane',
-        startX: x,
-        startY: y,
-        viewportStart: null,
-        drawingStartPoint: null,
-        drawingId: null,
-        handleId: null,
-        originalDrawing: null,
-        multiPointIndex: 0,
-      }
-      return
-    }
-
-    const priceAxisW = this.getEffectivePriceAxisWidth()
-    if (priceAxisW > 0 && x >= this.currentLayout.width - priceAxisW) {
-      this.pointerDrag = {
-        mode: 'y-axis-zoom',
-        startX: x,
-        startY: y,
-        viewportStart: null,
-        drawingStartPoint: null,
-        drawingId: null,
-        handleId: null,
-        originalDrawing: null,
-        multiPointIndex: 0,
-      }
-
-      this.yAxisZoom = {
-        active: true,
-        anchorY: y,
-        startRange: this.priceProjection.range,
-      }
-      return
-    }
-
-    if (
-      x < this.getPlotWidth() &&
-      y >= this.getPlotHeight() &&
-      y < this.currentLayout.mainHeight
-    ) {
-      this.pointerDrag = {
-        mode: 'x-axis-zoom',
-        startX: x,
-        startY: y,
-        viewportStart: { ...state.viewport },
-        drawingStartPoint: null,
-        drawingId: null,
-        handleId: null,
-        originalDrawing: null,
-        multiPointIndex: 0,
-      }
-      return
-    }
-
-    // ── Multi-point click progression ──
-    if (
-      this.pointerDrag.mode === 'multi-point-draw' &&
-      this.pointerDrag.drawingId
-    ) {
-      const drawing = this.getDrawingById(this.pointerDrag.drawingId)
-      if (!drawing) return
-      const definition = this.drawingRegistry.get(drawing.type)
-      if (!definition?.onPointAdded) return
-
-      const nextIndex = this.pointerDrag.multiPointIndex
-      const updated = definition.onPointAdded(drawing, point, nextIndex)
-      this.store.setDrawing(updated)
-      this.pointerDrag.multiPointIndex = nextIndex + 1
-
-      const totalNeeded = definition.pointCount ?? 2
-      // For fixed-point tools: finalize when all points placed
-      if (totalNeeded > 0 && nextIndex + 1 >= totalNeeded) {
-        this.finalizeMultiPointDrawing()
-      }
-
-      this.markDirty(DirtyFlags.OVERLAY | DirtyFlags.UI)
-      return
-    }
-
-    if (state.activeTool && state.activeTool !== 'select') {
-      // Remove previous measure drawing (only one at a time)
-      if (state.activeTool === 'measure') {
-        const existing = state.drawings.find((d) => d.type === 'measure')
-        if (existing) this.store.removeDrawing(existing.id)
-      }
-
-      const definition = this.drawingRegistry.get(state.activeTool)
-      const pointCount = definition?.pointCount ?? 2
-      const isMultiPoint = pointCount > 2 || pointCount === 0
-
-      this.beginDrawingDrag()
-      const drawing = this.createDrawing(state.activeTool, point)
-      this.store.addDrawing(drawing)
-      this.store.setSelectedDrawingId(drawing.id)
-
-      if (isMultiPoint) {
-        // Multi-point tool: enter sequential click mode
-        // First point is already placed by createDefault.
-        // multiPointIndex starts at 1 (next point to place).
-        this.pointerDrag = {
-          mode: 'multi-point-draw',
-          startX: x,
-          startY: y,
-          viewportStart: null,
-          drawingStartPoint: point,
-          drawingId: drawing.id,
-          handleId: null,
-          originalDrawing: cloneDrawing(drawing),
-          multiPointIndex: 1,
-        }
-      } else {
-        this.pointerDrag = {
-          mode: 'draw',
-          startX: x,
-          startY: y,
-          viewportStart: null,
-          drawingStartPoint: point,
-          drawingId: drawing.id,
-          handleId: null,
-          originalDrawing: cloneDrawing(drawing),
-          multiPointIndex: 0,
-        }
-      }
-
-      this.markDirty(DirtyFlags.OVERLAY | DirtyFlags.UI)
-      return
-    }
-
-    const hit = this.pickDrawingAt(x, y)
-
-    if (hit) {
-      this.store.setSelectedDrawingId(hit.drawing.id)
-      if (hit.drawing.locked) {
-        return
-      }
-      const originalDrawing = cloneDrawing(hit.drawing)
-
-      this.beginDrawingDrag()
-      this.pointerDrag = {
-        mode: hit.handleId ? 'resize-handle' : 'move-drawing',
-        startX: x,
-        startY: y,
-        viewportStart: null,
-        drawingStartPoint: point,
-        drawingId: hit.drawing.id,
-        handleId: hit.handleId ?? null,
-        originalDrawing,
-        multiPointIndex: 0,
-      }
-
-      this.markDirty(DirtyFlags.OVERLAY | DirtyFlags.UI)
-      return
-    }
-
-    this.store.setSelectedDrawingId(null)
-    this.pointerDrag = {
-      mode: 'pan',
-      startX: x,
-      startY: y,
-      viewportStart: state.viewport,
-      drawingStartPoint: null,
-      drawingId: null,
-      handleId: null,
-      originalDrawing: null,
-      multiPointIndex: 0,
-    }
-  }
-
-  /**
-   * Keep hearing this pointer until it is let go, also where it leaves the
-   * chart: a drag to the edge goes on there.
-   */
-  private holdPointer(pointerId: number): void {
-    try {
-      this.elements.uiCanvas.setPointerCapture(pointerId)
-    } catch {
-      // An event made by a script has no pointer to hold.
-    }
-  }
-
-  private isOnChart(x: number, y: number): boolean {
-    return (
-      x >= 0 &&
-      y >= 0 &&
-      x <= this.currentLayout.width &&
-      y <= this.currentLayout.height
-    )
-  }
-
-  private resetPointerDrag(): void {
-    if (this.isDraggingDrawing) {
-      this.endDrawingDrag()
-    }
-    this.pointerDrag.mode = 'none'
-    this.pointerDrag.startX = 0
-    this.pointerDrag.startY = 0
-    this.pointerDrag.viewportStart = null
-    this.pointerDrag.drawingStartPoint = null
-    this.pointerDrag.drawingId = null
-    this.pointerDrag.handleId = null
-    this.pointerDrag.originalDrawing = null
-    this.pointerDrag.multiPointIndex = 0
-  }
-
-  /**
-   * Begin a drawing drag operation. Pushes the pre-drag snapshot to the
-   * undo stack and suppresses further undo recording until the drag ends.
-   */
-  private beginDrawingDrag(): void {
-    this.isDraggingDrawing = true
-    // Push the current (pre-drag) snapshot so undo restores to before the drag
-    this.drawingUndoStack.push(this.previousDrawingsForHistory)
-    if (this.drawingUndoStack.length > 200) {
-      this.drawingUndoStack.shift()
-    }
-    this.drawingRedoStack.length = 0
-  }
-
-  /**
-   * End a drawing drag operation. Updates the previous-drawings snapshot
-   * to the final post-drag state so the next undo entry is accurate.
-   */
-  private endDrawingDrag(): void {
-    this.isDraggingDrawing = false
-    // Sync the snapshot to the post-drag state
-    this.previousDrawingsForHistory = cloneDrawings(
-      this.store.getStateRef().drawings,
-    )
-  }
-
-  /**
-   * Finalize a multi-point drawing creation. Handles single-use tool
-   * deactivation and resets pointer drag state.
-   */
-  private finalizeMultiPointDrawing(): void {
-    const completedDrawing = this.pointerDrag.drawingId
-      ? this.getDrawingById(this.pointerDrag.drawingId)
-      : null
-
-    // Trim trailing ghost point for tools that use sequential-click creation.
-    // Unlimited-point tools (pointCount=0) and N-point tools both add a ghost
-    // preview point that needs to be removed on finalization.
-    if (
-      completedDrawing &&
-      'points' in completedDrawing &&
-      Array.isArray(completedDrawing.points)
-    ) {
-      const def = this.drawingRegistry.get(completedDrawing.type)
-      const expected = def?.pointCount ?? 2
-      const hasGhost =
-        expected === 0
-          ? completedDrawing.points.length > 2
-          : completedDrawing.points.length > expected
-      if (hasGhost) {
-        this.store.patchDrawing(completedDrawing.id, {
-          points: completedDrawing.points.slice(
-            0,
-            expected === 0 ? -1 : expected,
-          ),
-        } as Partial<DrawingObject>)
-      }
-    }
-
-    const singleUseTools =
-      this.store.interaction.drawingToolMode === 'single-use'
-
-    if (singleUseTools && completedDrawing) {
-      if (this.latestProps.activeTool !== undefined) {
-        this.latestProps.onActiveToolChange?.(null)
-      } else {
-        this.store.setActiveTool(null)
-        this.latestProps.onActiveToolChange?.(null)
-      }
-    }
-
-    this.resetPointerDrag()
-    this.markDirty(DirtyFlags.OVERLAY | DirtyFlags.UI)
-  }
-
-  private readonly onPointerUp = (event: PointerEvent): void => {
-    // ── Double-click detection ──
-    const now = performance.now()
-    const rect = this.getCanvasRect()
-    const x = event.clientX - rect.left
-    const y = event.clientY - rect.top
-    const mouseParams = this.buildMouseEventParams(x, y)
-    // The right button has its own event, and a drag is no click.
-    const isClick =
-      isLeftClick(event) && this.isOnChart(x, y) && !this.press?.moved
-    this.press = null
-    let isDoubleClick = false
-
-    if (
-      isClick &&
-      now - this.lastClickTime < 350 &&
-      isSameSpot(x, y, this.lastClickX, this.lastClickY)
-    ) {
-      isDoubleClick = true
-      // Emit dblclick event
-      this.store.emitEvent({ type: 'dblclick', payload: mouseParams })
-      this.latestProps.onDblClick?.(mouseParams)
-
-      // Double-click on a text-bearing drawing → request text editing
-      const dblClickHit = this.pickDrawingAt(x, y)
-      if (
-        dblClickHit?.drawing.type === 'text' ||
-        dblClickHit?.drawing.type === 'callout'
-      ) {
-        this.latestProps.onRequestTextInput?.(
-          dblClickHit.drawing.id,
-          dblClickHit.drawing.content ?? '',
-        )
-      }
-      // Double-click on price axis → reset Y scale
-      else if (
-        this.getEffectivePriceAxisWidth() > 0 &&
-        x >= this.currentLayout.width - this.getEffectivePriceAxisWidth() &&
-        this.store.interaction.handleScale?.axisDoubleClickReset !== false
-      ) {
-        this.priceRangeOverride = null
-        this.markDirty(DirtyFlags.VIEWPORT)
-      }
-      // Double-click on time axis → reset the zoom to the default preset
-      else if (
-        x < this.getPlotWidth() &&
-        y >= this.getPlotHeight() &&
-        y < this.currentLayout.mainHeight &&
-        this.store.interaction.handleScale?.axisDoubleClickReset !== false
-      ) {
-        this.resetTimeScale()
-      }
-      // Double-click on chart area → fit viewport
-      else {
-        this.store.scrollToLatest()
-      }
-    }
-
-    // Emit click event (single click only, not on double-click)
-    if (isClick && !isDoubleClick) {
-      this.store.emitEvent({ type: 'click', payload: mouseParams })
-      this.latestProps.onClick?.(mouseParams)
-    }
-
-    if (isClick) {
-      this.lastClickTime = now
-      this.lastClickX = x
-      this.lastClickY = y
-    }
-
-    // ── Inertial scrolling ──
-    // Not after the pointer has come to rest: then the chart is where it was put.
-    if (
-      this.pointerDrag.mode === 'pan' &&
-      now - this.lastPanTime < PAN_REST_MS &&
-      Math.abs(this.panVelocity) > 0.5 &&
-      this.store.interaction.kineticScroll?.mouse !== false
-    ) {
-      this.startInertia()
-    }
-
-    // ── Multi-point draw: clicks are handled in onPointerDown, not here ──
-    if (this.pointerDrag.mode === 'multi-point-draw') {
-      // For unlimited-point tools (polyline), double-click finalizes
-      if (isDoubleClick && this.pointerDrag.drawingId) {
-        this.finalizeMultiPointDrawing()
-      }
-      // Otherwise, do nothing on pointer up — the click progression continues
-      return
-    }
-
-    // ── Drawing tool persistence behavior (sticky vs single-use) ──
-    if (this.pointerDrag.mode === 'draw' && this.pointerDrag.drawingId) {
-      const completedDrawingId = this.pointerDrag.drawingId
-      const completedDrawing = this.getDrawingById(completedDrawingId)
-
-      // Remove degenerate freehand drawings (click without drag → single point)
-      if (
-        completedDrawing &&
-        (completedDrawing.type === 'brush' ||
-          completedDrawing.type === 'highlighter') &&
-        'points' in completedDrawing &&
-        Array.isArray(completedDrawing.points) &&
-        completedDrawing.points.length < 2
-      ) {
-        this.store.removeDrawing(completedDrawingId)
-        this.resetPointerDrag()
-        return
-      }
-
-      const singleUseTools =
-        this.store.interaction.drawingToolMode === 'single-use'
-
-      // Measure tool is always sticky (stays active for repeated measurements)
-      if (singleUseTools && completedDrawing?.type !== 'measure') {
-        // Support both controlled and uncontrolled activeTool usage.
-        if (this.latestProps.activeTool !== undefined) {
-          this.latestProps.onActiveToolChange?.(null)
-        } else {
-          this.store.setActiveTool(null)
-          this.latestProps.onActiveToolChange?.(null)
-        }
-      }
-
-      // For text drawings, request text input from the consumer
-      if (completedDrawing?.type === 'text') {
-        // Defer to next microtask so the drawing is fully committed
-        queueMicrotask(() => {
-          this.latestProps.onRequestTextInput?.(
-            completedDrawingId,
-            completedDrawing.content ?? 'Text',
-          )
-        })
-      }
-    }
-
-    this.yAxisZoom.active = false
-    this.resetPointerDrag()
-  }
-
-  private readonly onPointerLeave = (): void => {
-    this.crosshair.visible = false
-    this.yAxisZoom.active = false
-    // Don't cancel multi-point drawings on mouse leave — user may re-enter
-    if (this.pointerDrag.mode !== 'multi-point-draw') {
-      this.resetPointerDrag()
-    }
-    this.markDirty(DirtyFlags.UI)
-  }
-
-  private startInertia(): void {
-    if (this.inertiaRaf) cancelAnimationFrame(this.inertiaRaf)
-    let last = performance.now()
-    const step = (now: number): void => {
-      // Fractional bars per frame: the tail eases out instead of stepping.
-      if (Math.abs(this.panVelocity) < 0.05) {
-        this.panVelocity = 0
-        this.inertiaRaf = null
-        return
-      }
-      // By time and not by frame, or a 120 Hz screen would throw twice as fast.
-      const frames = Math.min(4, Math.max(0, now - last) / 16)
-      last = now
-      this.panVelocity *= Math.pow(0.92, frames)
-      const { viewport } = this.store.getStateRef()
-      const shift = this.panVelocity * frames
-      this.store.setViewport({
-        startIndex: viewport.startIndex + shift,
-        endIndex: viewport.endIndex + shift,
-      })
-      this.inertiaRaf = requestAnimationFrame(step)
-    }
-    this.inertiaRaf = requestAnimationFrame(step)
-  }
-
-  /** Stop every viewport motion: pan, wheel-zoom glide and scrollToPosition. */
-  private stopInertia(): void {
-    this.stopPanInertia()
-    this.cancelZoomGlide()
-    this.cancelViewportAnimation()
-  }
-
-  private stopPanInertia(): void {
-    if (this.inertiaRaf) {
-      cancelAnimationFrame(this.inertiaRaf)
-      this.inertiaRaf = null
-    }
-    this.panVelocity = 0
-  }
-
-  private cancelZoomGlide(): void {
-    if (this.zoomGlide) {
-      cancelAnimationFrame(this.zoomGlide.rafId)
-      this.zoomGlide = null
-    }
-  }
-
-  private spanLimits(): SpanLimits {
-    const ts = this.latestProps.timeScale
-    return {
-      minBars: this.store.performance.viewportMinBars,
-      plotWidth: this.getPlotWidth(),
-      minBarSpacing: ts?.minBarSpacing,
-      maxBarSpacing: ts?.maxBarSpacing,
-    }
-  }
-
-  /** One frame of the wheel-zoom glide: ease the span, keep the anchor. */
-  private readonly stepZoomGlide = (now: number): void => {
-    const glide = this.zoomGlide
-    if (!glide) return
-    const dt = Math.min(64, Math.max(0, now - glide.lastTime))
-    glide.lastTime = now
-
-    const span = viewportSpan(this.store.getStateRef().viewport)
-    let next = easeTowards(span, glide.targetSpan, dt, glide.tau)
-    // Under a hundredth of a bar is under a pixel at any zoom worth having.
-    const settled = Math.abs(glide.targetSpan - next) < 0.01
-    if (settled) next = glide.targetSpan
-
-    this.store.setViewport(
-      spanAroundAnchor(next, glide.anchorIndex, glide.anchorRatio),
-      'here',
-    )
-
-    if (settled) {
-      this.zoomGlide = null
-      return
-    }
-    glide.rafId = requestAnimationFrame(this.stepZoomGlide)
-  }
-
-  /** Put the time axis back on the default preset, at the latest bar. */
-  private resetTimeScale(): void {
-    const barsLength =
-      this.store.seriesStore.getPrimarySeriesRef()?.bars.length ?? 0
-    if (barsLength === 0) return
-    this.stopInertia()
-    const preset = this.latestProps.defaultViewport ?? {
-      type: 'last-bars' as const,
-      bars: 120,
-    }
-    this.store.setViewport(
-      viewportFromPreset(
-        barsLength,
-        preset,
-        this.latestProps.timeScale?.rightOffset ?? 0,
-      ),
-    )
-  }
-
-  // ── Touch / pinch handlers ──
-
-  private readonly onTouchStart = (event: TouchEvent): void => {
-    this.stopInertia()
-    for (const touch of event.changedTouches) {
-      this.activeTouches.set(touch.identifier, {
-        x: touch.clientX,
-        y: touch.clientY,
-      })
-    }
-
-    if (this.activeTouches.size === 2) {
-      event.preventDefault()
-      this.beginPinch()
-    }
-  }
-
-  private beginPinch(): void {
-    const [a, b] = Array.from(this.activeTouches.values())
-    const rect = this.getCanvasRect()
-    const viewport = this.store.getStateRef().viewport
-    const midX = (a.x + b.x) / 2 - rect.left
-    const ratio = Math.max(0, Math.min(1, midX / this.getPlotWidth()))
-    this.pinch = {
-      startDist: Math.hypot(b.x - a.x, b.y - a.y),
-      startSpan: viewportSpan(viewport),
-      anchorIndex: anchorIndexAt(viewport, ratio),
-    }
-    // The first finger's pointer events already opened a pan; the pinch owns
-    // the viewport from here, and its release must not fling it.
-    if (this.pointerDrag.mode === 'pan') {
-      this.resetPointerDrag()
-    }
-    this.panVelocity = 0
-  }
-
-  private readonly onTouchMove = (event: TouchEvent): void => {
-    for (const touch of event.changedTouches) {
-      this.activeTouches.set(touch.identifier, {
-        x: touch.clientX,
-        y: touch.clientY,
-      })
-    }
-
-    if (this.activeTouches.size !== 2 || !this.pinch) return
-    event.preventDefault()
-    if (this.store.interaction.handleScale?.pinch === false) return
-
-    const [a, b] = Array.from(this.activeTouches.values())
-    const dist = Math.hypot(b.x - a.x, b.y - a.y)
-    if (this.pinch.startDist < 1 || dist < 1) return
-
-    const nextSpan = clampSpan(
-      this.pinch.startSpan * (this.pinch.startDist / dist),
-      this.spanLimits(),
-    )
-    const rect = this.getCanvasRect()
-    const midX = (a.x + b.x) / 2 - rect.left
-    const ratio = Math.max(0, Math.min(1, midX / this.getPlotWidth()))
-    this.store.setViewport(
-      spanAroundAnchor(nextSpan, this.pinch.anchorIndex, ratio),
-      'here',
-    )
-  }
-
-  private readonly onTouchEnd = (event: TouchEvent): void => {
-    for (const touch of event.changedTouches) {
-      this.activeTouches.delete(touch.identifier)
-    }
-    if (this.activeTouches.size === 2) {
-      // Three fingers down to two: restart the pinch from the pair that stays.
-      this.beginPinch()
-    } else {
-      this.pinch = null
-    }
-  }
-
-  /**
-   * Wheel input, normalised and classified in `zoom-math.ts`:
-   *
-   * - plain wheel zooms time, proportional to the delta and capped at one
-   *   notch, so a trackpad tick is a fraction of a mouse notch rather than a
-   *   full one;
-   * - a horizontal delta (two-finger swipe) or Shift+wheel pans;
-   * - Ctrl+wheel is a trackpad pinch (browsers synthesise it as one) and zooms
-   *   time about the fingers, never the price axis;
-   * - the price axis scales only with the cursor over its gutter, or with
-   *   Alt/Option (or Cmd) held, anchored at the price under the cursor.
-   */
-  private readonly onWheel = (event: WheelEvent): void => {
-    const interaction = this.store.interaction
-    const scaleEnabled =
-      interaction.wheelZoom && interaction.handleScale?.mouseWheel !== false
-    const scrollEnabled = interaction.handleScroll?.mouseWheel !== false
-    if (!scaleEnabled && !scrollEnabled) return
-
-    const rect = this.getCanvasRect()
-    const x = event.clientX - rect.left
-    const y = event.clientY - rect.top
-    const plotWidth = this.getPlotWidth()
-
-    const gesture = classifyWheel({
-      delta: normalizeWheelDelta(event),
-      ctrlKey: event.ctrlKey,
-      metaKey: event.metaKey,
-      altKey: event.altKey,
-      shiftKey: event.shiftKey,
-      overPriceAxis: this.getEffectivePriceAxisWidth() > 0 && x >= plotWidth,
-    })
-    if (gesture.kind === 'none') return
-
-    if (gesture.kind === 'pan') {
-      if (!scrollEnabled) return
-      event.preventDefault()
-      this.stopInertia()
-      const viewport = this.store.getStateRef().viewport
-      // Pixels to bars at the current bar spacing: the chart moves with the
-      // fingers 1:1.
-      const shift = gesture.pixels / (plotWidth / viewportSpan(viewport))
-      this.store.setViewport({
-        startIndex: viewport.startIndex + shift,
-        endIndex: viewport.endIndex + shift,
-      })
-      return
-    }
-
-    if (!scaleEnabled) return
-    event.preventDefault()
-
-    if (gesture.kind === 'zoom-price') {
-      this.stopInertia()
-      // The price under the cursor stays where it is.
-      this.priceRangeOverride = zoomPriceRange(
-        this.priceRangeOverride ?? this.priceProjection.range,
-        Math.exp(gesture.logRange),
-        1 - y / this.getPlotHeight(),
-        this.priceProjection.mode,
-      )
-      this.markDirty(DirtyFlags.VIEWPORT | DirtyFlags.OVERLAY | DirtyFlags.UI)
-      return
-    }
-
-    this.stopPanInertia()
-    this.cancelViewportAnimation()
-    const viewport = this.store.getStateRef().viewport
-    const ratio = Math.max(0, Math.min(1, x / plotWidth))
-    // Anchor on what is under the cursor NOW, mid-glide included, so moving
-    // the mouse between notches zooms about the new spot.
-    const anchorIndex = anchorIndexAt(viewport, ratio)
-    const baseSpan = this.zoomGlide?.targetSpan ?? viewportSpan(viewport)
-    const targetSpan = clampSpan(
-      baseSpan * Math.exp(gesture.logSpan),
-      this.spanLimits(),
-    )
-
-    if (interaction.handleScale?.smoothWheel === false) {
-      this.store.setViewport(
-        spanAroundAnchor(targetSpan, anchorIndex, ratio),
-        'here',
-      )
-      return
-    }
-
-    const tau = gesture.discrete ? NOTCH_EASE_TAU_MS : STREAM_EASE_TAU_MS
-    if (this.zoomGlide) {
-      this.zoomGlide.targetSpan = targetSpan
-      this.zoomGlide.anchorIndex = anchorIndex
-      this.zoomGlide.anchorRatio = ratio
-      this.zoomGlide.tau = tau
-      return
-    }
-    this.zoomGlide = {
-      targetSpan,
-      anchorIndex,
-      anchorRatio: ratio,
-      tau,
-      lastTime: performance.now(),
-      rafId: requestAnimationFrame(this.stepZoomGlide),
-    }
-  }
-
-  private readonly onContextMenu = (event: MouseEvent): void => {
-    event.preventDefault()
-
-    const rect = this.getCanvasRect()
-    const x = event.clientX - rect.left
-    const y = event.clientY - rect.top
-    const nearestBar = this.getBarAtX(x)
-    const nearestDrawing = this.pickDrawingAt(x, y)?.drawing ?? null
-
-    const payload: ChartContextMenuPayload = {
-      x,
-      y,
-      clientX: event.clientX,
-      clientY: event.clientY,
-      nearestBar,
-      nearestDrawing,
-      selectedDrawingId: this.store.getStateRef().selectedDrawingId,
-    }
-
-    this.store.emitEvent({
-      type: 'contextmenu',
-      payload,
-    })
-  }
-
-  private readonly onKeyDown = (event: KeyboardEvent): void => {
-    if (!this.store.interaction.keyboardShortcuts || !hasKeyboard(this)) {
-      return
-    }
-
-    // Do not run chart shortcuts while user is typing in a form field.
-    // This prevents collisions like "h" toggling drawing visibility in text inputs.
-    const target = (event.composedPath?.()[0] ??
-      event.target) as EventTarget | null
-    if (isEditableTarget(target)) {
-      return
-    }
-
-    const isMeta = event.metaKey || event.ctrlKey
-
-    if (isMeta && event.key.toLowerCase() === 'z' && !event.shiftKey) {
-      event.preventDefault()
-      this.undoDrawings()
-      return
-    }
-
-    if (
-      (isMeta && event.key.toLowerCase() === 'y') ||
-      (isMeta && event.shiftKey && event.key.toLowerCase() === 'z')
-    ) {
-      event.preventDefault()
-      this.redoDrawings()
-      return
-    }
-
-    if (event.key.toLowerCase() === 'l') {
-      this.toggleSelectedDrawingLocked()
-      return
-    }
-
-    if (event.key.toLowerCase() === 'h') {
-      this.toggleSelectedDrawingVisibility()
-      return
-    }
-
-    if (event.key.toLowerCase() === 'f') {
-      this.fitPriceScale()
-      return
-    }
-
-    if (event.key === 'Delete' || event.key === 'Backspace') {
-      const selected = this.store.getStateRef().selectedDrawingId
-      if (selected) {
-        this.store.removeDrawing(selected)
-      }
-      return
-    }
-
-    if (event.key === 'Escape') {
-      this.store.setSelectedDrawingId(null)
-      if (
-        (this.pointerDrag.mode === 'draw' ||
-          this.pointerDrag.mode === 'multi-point-draw') &&
-        this.pointerDrag.drawingId
-      ) {
-        this.store.removeDrawing(this.pointerDrag.drawingId)
-      }
-      this.pointerDrag = {
-        mode: 'none',
-        startX: 0,
-        startY: 0,
-        viewportStart: null,
-        drawingStartPoint: null,
-        drawingId: null,
-        handleId: null,
-        originalDrawing: null,
-        multiPointIndex: 0,
-      }
-      this.markDirty(DirtyFlags.OVERLAY | DirtyFlags.UI)
-    }
-  }
-
-  private undoDrawings(): void {
-    const previous = this.drawingUndoStack.pop()
-    if (!previous) {
-      return
-    }
-
-    this.drawingRedoStack.push(cloneDrawings(this.store.getStateRef().drawings))
-    this.isApplyingDrawingHistory = true
-    this.store.setDrawings(previous)
-    this.isApplyingDrawingHistory = false
-  }
-
-  private redoDrawings(): void {
-    const next = this.drawingRedoStack.pop()
-    if (!next) {
-      return
-    }
-
-    this.drawingUndoStack.push(cloneDrawings(this.store.getStateRef().drawings))
-    this.isApplyingDrawingHistory = true
-    this.store.setDrawings(next)
-    this.isApplyingDrawingHistory = false
-  }
-
-  /**
-   * Drop all drawing undo/redo history and re-baseline on the current state.
-   * Used when the drawing set is replaced wholesale (persistence restore on
-   * symbol switch) — undo must not cross that boundary and resurrect the
-   * previous symbol's drawings.
-   */
-  private resetDrawingHistory(): void {
-    this.drawingUndoStack.length = 0
-    this.drawingRedoStack.length = 0
-    this.previousDrawingsForHistory = cloneDrawings(
-      this.store.getStateRef().drawings,
-    )
-  }
-
-  private toggleSelectedDrawingLocked(): void {
-    const selected = this.store.getStateRef().selectedDrawingId
-    if (!selected) {
-      return
-    }
-    const drawing = this.getDrawingById(selected)
-    if (!drawing) {
-      return
-    }
-    this.store.patchDrawing(selected, {
-      locked: !drawing.locked,
-    })
-  }
-
-  private toggleSelectedDrawingVisibility(): void {
-    const selected = this.store.getStateRef().selectedDrawingId
-    if (!selected) {
-      return
-    }
-    const drawing = this.getDrawingById(selected)
-    if (!drawing) {
-      return
-    }
-    this.store.patchDrawing(selected, {
-      visible: drawing.visible === false ? true : false,
-    })
-  }
-
-  private syncTimeScaleToStore(): void {
-    const ts = this.latestProps.timeScale
-    this.store.updateViewportClampOptions({
-      rightOffset: ts?.rightOffset,
-      fixLeftEdge: ts?.fixLeftEdge,
-      fixRightEdge: ts?.fixRightEdge,
-    })
-  }
-
-  private getEffectivePriceAxisWidth(): number {
-    if (this.latestProps.priceScale?.visible === false) return 0
-    return Math.max(
-      this.latestProps.priceScale?.minimumWidth ?? 0,
-      this.store.theme.layout.priceAxisWidth,
-    )
-  }
-
-  /**
-   * Width of the plot area — the container minus the price-axis gutter.
-   *
-   * Every bar-index ↔ x mapping must go through this: the GL viewport, the
-   * indicator presenters, drawings, and all pointer math. Mapping a bar across
-   * the full container width instead pushes the newest bars underneath the
-   * opaque price-axis panel, where they are unreachable without scrolling, and
-   * puts the series in a different coordinate space than the grid, the axis
-   * labels, and the crosshair.
-   */
-  private getPlotWidth(): number {
-    return Math.max(
-      1,
-      this.currentLayout.width - this.getEffectivePriceAxisWidth(),
-    )
-  }
-
-  /**
-   * Height of the plot area — the main pane minus the time-axis gutter.
-   * The price ↔ y counterpart of {@link getPlotWidth}.
-   */
-  private getPlotHeight(): number {
-    return Math.max(
-      1,
-      this.currentLayout.mainHeight - this.store.theme.layout.timeAxisHeight,
-    )
-  }
-
-  /** Whether there is a plot to convert to: a chart without a size has none. */
-  private hasPlot(): boolean {
-    return (
-      this.currentLayout.mainHeight > this.store.theme.layout.timeAxisHeight
-    )
-  }
-
-  /** The window on screen, counted in the bars of one series. */
-  private getSeriesViewport(bars: Array<ChartBar>): ChartViewport {
-    return viewportInSeries(
-      this.store.getStateRef().viewport,
-      this.store.seriesStore.getPrimarySeriesRef()?.bars ?? bars,
-      bars,
-    )
-  }
-
-  /** The projection of one series: its own when several are compared. */
-  private projectionOf(seriesId: string): PriceProjection {
-    return this.seriesProjections.get(seriesId) ?? this.priceProjection
-  }
-
-  // ── Coordinate conversion APIs ──
-
-  /**
-   * Convert a price value to a Y pixel coordinate. A price outside the visible
-   * range is outside the plot: below 0, or past its height.
-   */
-  priceToCoordinate(price: number): number | null {
-    return this.hasPlot() ? this.priceProjection.toY(price) : null
-  }
-
-  /**
-   * Convert a Y pixel coordinate to a price value.
-   */
-  coordinateToPrice(y: number): number | null {
-    return this.hasPlot() ? this.priceProjection.toPrice(y) : null
-  }
-
-  /**
-   * Convert a timestamp to an X pixel coordinate: the middle of the bar that
-   * holds it. A time after the last bar is where that bar will be.
-   */
-  timeToCoordinate(ts: number): number | null {
-    const primary = this.store.seriesStore.getPrimarySeriesRef()
-    if (!primary || primary.bars.length === 0) return null
-
-    return toXFromTs(ts, this.getDrawingTransform())
-  }
-
-  /**
-   * Convert an X pixel coordinate to a timestamp: when the bar there opens, or
-   * will open where there is none yet.
-   */
-  coordinateToTime(x: number): number | null {
-    const primary = this.store.seriesStore.getPrimarySeriesRef()
-    if (!primary || primary.bars.length === 0) return null
-    return timeAtSlot(primary.bars, this.getSlotAtX(x))
-  }
-
-  /**
-   * Scroll the viewport so that `barIndex` is centered, with optional animation.
-   */
-  scrollToPosition(barIndex: number, animated = false): void {
-    const state = this.store.getStateRef()
-    const span = Math.max(
-      1,
-      state.viewport.endIndex - state.viewport.startIndex,
-    )
-    const half = Math.floor(span / 2)
-    const endViewport: ChartViewport = {
-      startIndex: barIndex - half,
-      endIndex: barIndex - half + span,
-    }
-
-    this.stopInertia()
-    if (!animated) {
-      this.store.setViewport(endViewport)
-      return
-    }
-
-    const from = { ...state.viewport }
-    const startTime = performance.now()
-    const duration = 300 // ms
-
-    const step = (): void => {
-      const t = Math.min(1, (performance.now() - startTime) / duration)
-      // Ease-out cubic
-      const eased = 1 - Math.pow(1 - t, 3)
-      this.store.setViewport({
-        startIndex:
-          from.startIndex + (endViewport.startIndex - from.startIndex) * eased,
-        endIndex:
-          from.endIndex + (endViewport.endIndex - from.endIndex) * eased,
-      })
-      this.viewportAnimation = t < 1 ? requestAnimationFrame(step) : null
-    }
-
-    this.viewportAnimation = requestAnimationFrame(step)
-  }
-
-  private cancelViewportAnimation(): void {
-    if (this.viewportAnimation !== null) {
-      cancelAnimationFrame(this.viewportAnimation)
-      this.viewportAnimation = null
-    }
-  }
-
-  private fitPriceScale(): void {
-    this.priceRangeOverride = null
-    this.markDirty(DirtyFlags.VIEWPORT | DirtyFlags.OVERLAY | DirtyFlags.UI)
-  }
-
   private markDirty(flags: number): void {
     this.dirtyFlags |= flags
     this.scheduler.requestFrame()
   }
 
-  private getDrawingTransform(): DrawingTransformContext {
-    return {
-      bars: this.store.seriesStore.getPrimarySeriesRef()?.bars ?? [],
-      viewport: this.store.getStateRef().viewport,
-      width: this.getPlotWidth(),
-      projection: this.priceProjection,
+  private renderFrame(): void {
+    if (
+      this.dirtyFlags === DirtyFlags.NONE ||
+      this.layers.webgl.isContextLost
+    ) {
+      return
     }
+
+    const { crosshair, hoveredDrawingId } = this.input.pointer
+    this.painter.paint(this.dirtyFlags, {
+      crosshair,
+      hoveredDrawing: this.drawingEditor.find(hoveredDrawingId),
+      quoteLines: this.quoteLines,
+    })
+    // Before the host hears of it: what it changes then is for the next frame.
+    this.dirtyFlags = DirtyFlags.NONE
+    this.snapshots.notify()
   }
 
-  private toDrawingPoint(x: number, y: number): DrawingPoint {
-    return toDrawingPoint(
-      x,
-      y,
-      this.getDrawingTransform(),
-      this.store.interaction.drawingSnap,
-    )
-  }
-
-  private getDrawingById(id: string): DrawingObject | null {
-    return findDrawingById(this.store.getStateRef().drawings, id)
-  }
-
-  /** The slot of the time axis at an x, also where there is no bar yet. */
-  private getSlotAtX(x: number): number {
-    return Math.max(
-      0,
-      slotAtRatio(this.store.getStateRef().viewport, x / this.getPlotWidth()),
-    )
-  }
-
-  /** The bar at an x. After the last one it is the last one. */
-  private getBarAtX(x: number): ChartBar | null {
-    const bars = this.store.seriesStore.getPrimarySeriesRef()?.bars
-    if (!bars || bars.length === 0) return null
-    return bars[Math.min(this.getSlotAtX(x), bars.length - 1)]
-  }
-
-  private buildMouseEventParams(x: number, y: number): MouseEventParams {
-    const bar = this.getBarAtX(x)
-    return {
-      time: bar?.ts ?? null,
-      point: { x, y },
-      price: bar?.close ?? null,
-      seriesData: bar,
+  /** Sizes the layers to the container and shares the height with the panes. */
+  private resize(): void {
+    this.input.place.forget()
+    const { webgl } = this.layers
+    // The window may be on another screen now, with other pixels.
+    if (this.store.performance.enableHiDpi && typeof window !== 'undefined') {
+      webgl.dpr = window.devicePixelRatio || 1
     }
+
+    const { container } = this.elements
+    const width = Math.max(1, Math.floor(container.clientWidth))
+    const height = Math.max(1, Math.floor(container.clientHeight))
+    this.paneManager.grows = this.store.theme.layout.indicatorPanes === 'grow'
+    const { mainHeight, indicatorHeight, hasIndicatorPane } =
+      computeMultiPaneLayout(
+        height,
+        this.store.getStateRef().indicators,
+        this.paneManager,
+      )
+
+    // A canvas that is sized is empty until the next frame, also when the size
+    // is the one it had. So nothing happens unless something did change.
+    const before = this.plot.layout
+    if (
+      before.width === width &&
+      before.height === height &&
+      before.mainHeight === mainHeight &&
+      before.indicatorHeight === indicatorHeight &&
+      this.sizedForDpr === webgl.dpr
+    ) {
+      return
+    }
+    this.sizedForDpr = webgl.dpr
+    this.plot.layout = { width, height, mainHeight, indicatorHeight }
+    this.layers.resize(this.plot.layout, hasIndicatorPane)
+
+    const size = { width, height }
+    this.store.emitEvent({ type: 'sizeChange', payload: size })
+    this.latestProps.onSizeChange?.(size)
+
+    this.markDirty(DirtyFlags.ALL)
   }
 
   private emitVisibleTimeRangeChange(viewport: ChartViewport): void {
-    const primary = this.store.seriesStore.getPrimarySeriesRef()
-    const bars = primary?.bars ?? []
+    const { bars } = this.plot
     const visible = visibleBarRange(viewport, bars.length)
-    const fromBar = bars[visible.start]
-    const toBar = bars[visible.end]
-
     const payload = {
       viewport,
-      from: fromBar?.ts ?? null,
-      to: toBar?.ts ?? null,
+      from: bars[visible.start]?.ts ?? null,
+      to: bars[visible.end]?.ts ?? null,
     }
-
     this.store.emitEvent({ type: 'visibleTimeRangeChange', payload })
     this.latestProps.onVisibleTimeRangeChange?.(payload)
   }
 
-  private pickDrawingAt(
-    x: number,
-    y: number,
-  ): { drawing: DrawingObject; handleId?: string } | null {
-    const state = this.store.getStateRef()
-    const primary = this.store.seriesStore.getPrimarySeriesRef()
-    if (!primary) {
-      return null
-    }
-
-    const transform = this.getDrawingTransform()
-
-    const toX = (ts: number) => toXFromTs(ts, transform)
-    const toY = (price: number) => toYFromPrice(price, transform)
-
-    const selected = state.selectedDrawingId
-    if (selected) {
-      const selectedDrawing = state.drawings.find(
-        (drawing) => drawing.id === selected,
-      )
-      if (selectedDrawing) {
-        const definition = this.drawingRegistry.get(selectedDrawing.type)
-        if (definition) {
-          const handles = definition.getHandles(selectedDrawing, toX, toY)
-          for (const handle of handles) {
-            const distance = Math.hypot(x - handle.x, y - handle.y)
-            if (distance <= 8) {
-              return {
-                drawing: selectedDrawing,
-                handleId: handle.id,
-              }
-            }
-          }
-        }
-      }
-    }
-
-    let best: { drawing: DrawingObject; distance: number } | null = null
-
-    for (const drawing of state.drawings) {
-      const definition = this.drawingRegistry.get(drawing.type)
-      if (!definition) {
-        continue
-      }
-
-      let hit: ReturnType<typeof definition.hitTest>
-      try {
-        hit = definition.hitTest({
-          drawing,
-          x,
-          y,
-          bars: primary.bars,
-          toX,
-          toY,
-        })
-      } catch {
-        // It cannot be drawn either, and there the console hears about it.
-        continue
-      }
-
-      if (!hit) {
-        if (drawing.type === 'hline') {
-          const distance = Math.abs(y - toY(drawing.price))
-          if (distance <= 6 && (!best || distance < best.distance)) {
-            best = { drawing, distance }
-          }
-        }
-
-        if (drawing.type === 'vline') {
-          const distance = Math.abs(x - toX(drawing.ts))
-          if (distance <= 6 && (!best || distance < best.distance)) {
-            best = { drawing, distance }
-          }
-        }
-
-        continue
-      }
-
-      if (!best || hit.distance < best.distance) {
-        best = {
-          drawing,
-          distance: hit.distance,
-        }
-      }
-    }
-
-    if (!best) {
-      return null
-    }
-
-    return { drawing: best.drawing }
-  }
-
-  private createDrawing(
-    tool: DrawingToolType,
-    point: DrawingPoint,
-  ): DrawingObject {
-    if (tool === 'select') {
-      throw new Error('Select tool does not create drawings')
-    }
-
-    const definition = this.drawingRegistry.get(tool)
-    if (!definition) {
-      throw new Error(`Unsupported drawing tool: ${tool}`)
-    }
-
-    const drawing = definition.createDefault({
-      id: `draw_${Math.random().toString(36).slice(2, 10)}`,
-      point,
-      seriesId: this.store.seriesStore.getPrimarySeriesRef()?.id,
-      meta: this.store.getStateRef().activeToolMeta ?? undefined,
-    })
-
-    // Apply the host's per-tool style defaults (last-used color/width/style)
-    // over the registry's built-in defaults.
-    const styleDefaults = this.store.drawingStyleDefaults[tool]
-    if (styleDefaults) {
-      if (styleDefaults.color !== undefined) drawing.color = styleDefaults.color
-      if (styleDefaults.lineWidth !== undefined) {
-        drawing.lineWidth = styleDefaults.lineWidth
-      }
-      if (styleDefaults.lineStyle !== undefined) {
-        drawing.lineStyle = styleDefaults.lineStyle
-      }
-    }
-    return drawing
-  }
-
-  private updateDraftDrawing(
-    drawing: DrawingObject,
-    point: DrawingPoint,
-  ): void {
-    const definition = this.drawingRegistry.get(drawing.type)
-    if (!definition?.onDrag) {
-      return
-    }
-    this.store.setDrawing(definition.onDrag(drawing, point))
-  }
-
-  private resizeDrawing(
-    drawing: DrawingObject,
-    handleId: string,
-    point: DrawingPoint,
-  ): DrawingObject {
-    const definition = this.drawingRegistry.get(drawing.type)
-    if (!definition?.onHandleResize) {
-      return drawing
-    }
-    return definition.onHandleResize(drawing, handleId, point)
-  }
-
-  private shiftDrawing(
-    drawing: DrawingObject,
-    from: DrawingPoint,
-    to: DrawingPoint,
-  ): DrawingObject {
-    const definition = this.drawingRegistry.get(drawing.type)
-    if (!definition?.onShift) {
-      return drawing
-    }
-    const moved = definition.onShift(
-      drawing,
-      to.ts - from.ts,
-      to.price - from.price,
-    )
-    const bars = this.store.seriesStore.getPrimarySeriesRef()?.bars ?? []
-    return keepShape(drawing, moved, from, to, bars)
-  }
-
-  /**
-   * Built-in indicators are computed in the worker, those of the host (whose
-   * compute may be async, a round-trip to Python for example) here.
-   */
-  private async computeIndicator(
-    indicator: IndicatorInstance,
-  ): Promise<Array<IndicatorValuePoint> | null> {
-    const series = this.store.seriesStore.getSeriesById(indicator.seriesId, {
-      clone: false,
-    })
-    if (!series) return null
-
-    const request = {
-      requestId: buildIndicatorRequestId(),
-      indicator,
-      bars: series.bars,
-      timeframeMs: this.store.getTimeframeMs(),
-    }
-    const response = isCustomIndicatorType(indicator.type)
-      ? await computeCustomIndicator(
-          this.store.indicatorRegistry.get(indicator.type),
-          // Ticks go on while the host computes; what it was given stays.
-          { ...request, bars: series.bars.slice() },
-        )
-      : await this.indicatorWorker.compute(request)
-
-    if (response.error) throw new Error(response.error)
-    return response.values
-  }
-
-  private showIndicatorValues(computations: Array<IndicatorComputation>): void {
-    this.store.addIndicatorComputations(computations)
-    for (const computation of computations) {
-      this.store.emitEvent({
-        type: 'indicatorComputeComplete',
-        payload: {
-          indicatorId: computation.indicator.id,
-          valuesCount: computation.values.length,
-        },
-      })
-    }
-  }
-
-  private getVisibleData(snapshot: ChartSnapshot, limit?: number): unknown {
-    const viewport = snapshot.viewport
-
-    const series = snapshot.series.map((item) => {
-      const visibleBars = getVisibleBars(item.bars, viewport)
-      if (!limit) {
-        return {
-          id: item.id,
-          bars: visibleBars,
-        }
-      }
-
-      return {
-        id: item.id,
-        bars: visibleBars.slice(-limit),
-      }
-    })
-
-    return {
-      timeframe: snapshot.timeframe,
-      viewport,
-      series,
-    }
-  }
-
-  private captureScreenshot(options?: ScreenshotOptions): { dataUrl: string } {
-    // The WebGL context is created with preserveDrawingBuffer:false (for
-    // performance), so its drawing buffer is cleared once the browser
-    // composites the frame. By the time a user triggers a screenshot, the
-    // price-chart layer (mainCanvas, WebGL) has already been composited and
-    // discarded — only the Canvas2D layers (grid/overlay/ui/indicator) retain
-    // their pixels, which is why indicators appear but the price chart does
-    // not. Force a fresh synchronous render and read the buffer back in the
-    // same task (before the next compositing step) so mainCanvas holds the
-    // price chart at capture time.
-    if (!this.webgl.isContextLost) {
-      this.dirtyFlags = DirtyFlags.ALL
-      this.renderFrame()
-    }
-
-    const width = this.currentLayout.width
-    const height =
-      this.currentLayout.mainHeight + this.currentLayout.indicatorHeight
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.floor(width * this.webgl.dpr))
-    canvas.height = Math.max(1, Math.floor(height * this.webgl.dpr))
-    const context = canvas.getContext('2d')
-
-    if (!context) {
-      return {
-        dataUrl: '',
-      }
-    }
-
-    context.drawImage(this.elements.gridCanvas, 0, 0)
-    context.drawImage(this.elements.mainCanvas, 0, 0)
-
-    if (options?.includeOverlays !== false) {
-      context.drawImage(this.elements.overlayCanvas, 0, 0)
-    }
-
-    if (options?.includeCrosshair !== false) {
-      context.drawImage(this.elements.uiCanvas, 0, 0)
-    }
-
-    if (
-      this.currentLayout.indicatorHeight > 0 &&
-      options?.includeOverlays !== false
-    ) {
-      context.drawImage(
-        this.elements.indicatorCanvas,
-        0,
-        Math.floor(this.currentLayout.mainHeight * this.webgl.dpr),
-      )
-    }
-
-    return {
-      dataUrl: canvas.toDataURL('image/png'),
-    }
-  }
-
-  // ── Data read-back APIs ──
-
-  /**
-   * Get all bars for a series (or primary series if no id provided).
-   */
-  data(seriesId?: string): Array<ChartBar> {
-    if (seriesId) {
-      return (
-        this.store.seriesStore.getSeriesById(seriesId, { clone: true })?.bars ??
-        []
-      )
-    }
-    return this.store.seriesStore.getPrimarySeries({ clone: true })?.bars ?? []
-  }
-
-  /**
-   * Get a specific bar by index.
-   */
-  dataByIndex(index: number, seriesId?: string): ChartBar | null {
-    const series = seriesId
-      ? this.store.seriesStore.getSeriesById(seriesId, { clone: false })
-      : this.store.seriesStore.getPrimarySeriesRef()
-    if (!series || index < 0 || index >= series.bars.length) return null
-    return { ...series.bars[index] }
-  }
-
-  /**
-   * Remove the last `count` bars from a series.
-   */
-  pop(count: number, seriesId?: string): number {
-    const id = seriesId ?? this.store.seriesStore.getPrimarySeriesRef()?.id
-    if (!id) return 0
-    const removed = this.store.seriesStore.popBars(id, count)
-    if (removed > 0) {
-      this.store.markDataChanged()
-    }
-    return removed
-  }
-
-  /**
-   * Get the current series rendering order.
-   */
-  seriesOrder(): Array<string> {
-    return this.store.seriesStore.getSeriesOrder()
-  }
-
-  /**
-   * Set the series rendering order.
-   */
-  setSeriesOrder(orderedIds: Array<string>): void {
-    this.store.seriesStore.setSeriesOrder(orderedIds)
-    this.markDirty(DirtyFlags.GEOMETRY | DirtyFlags.OVERLAY)
-  }
-
-  /**
-   * Take a screenshot with configurable options.
-   */
-  takeScreenshot(options?: ScreenshotOptions): { dataUrl: string } {
-    return this.captureScreenshot(options)
-  }
-
-  /**
-   * `plotWidth`/`plotHeight` are plot-area dimensions (gutters already
-   * subtracted) — presenters map bar index → x and price → y with them, so
-   * they must match the space the series is rendered in.
-   */
-  private renderOverlayIndicators(
-    plotWidth: number,
-    plotHeight: number,
-    indicators: Array<IndicatorInstance>,
-  ): void {
-    const state = this.store.getStateRef()
-    const results = state.indicatorResults
-
-    // Render overlay indicators on the main chart canvas.
-    //
-    // Clipped to the plot area: mapping bars into plot space keeps a
-    // presenter's *anchors* inside the chart, but not the ink around them —
-    // a marker glyph or a centre-aligned label on one of the last bars still
-    // spills past the last bar's x and paints over the price-axis panel.
-    // renderMarkersPass clips for the same reason.
-    this.overlayContext.save()
-    this.overlayContext.beginPath()
-    this.overlayContext.rect(0, 0, plotWidth, plotHeight)
-    this.overlayContext.clip()
-
-    for (const indicator of indicators) {
-      if (!indicator.visible || indicator.pane !== 'overlay') {
-        continue
-      }
-
-      const computation = results.get(indicator.id)
-      if (!computation) {
-        continue
-      }
-
-      const definition = this.store.indicatorRegistry.get(indicator.type)
-      if (!definition) {
-        continue
-      }
-      const series = this.store.seriesStore.getSeriesById(
-        indicator.seriesId,
-        { clone: false },
-      )
-      if (!series) {
-        continue
-      }
-
-      this.drawApart(this.overlayContext, `Indicator ${indicator.type}`, () => {
-        definition.presenter({
-          ctx: this.overlayContext,
-          width: plotWidth,
-          height: plotHeight,
-          viewport: this.getSeriesViewport(series.bars),
-          bars: series.bars,
-          values: computation.values,
-          indicator,
-          compareMode: state.compareMode,
-          theme: this.store.theme,
-          priceToY: this.projectionOf(series.id).toY,
-        })
-      })
-    }
-
-    this.overlayContext.restore()
-  }
-
-  /** The indicators that have a pane of their own below the chart. */
-  private renderIndicatorPanes(indicators: Array<IndicatorInstance>): void {
-    const { width, indicatorHeight } = this.currentLayout
-    if (indicatorHeight <= 0) return
-
-    this.indicatorContext.clearRect(0, 0, width, indicatorHeight)
-    const nonOverlayIndicators = indicators.filter(
-      (indicator) => indicator.visible && indicator.pane !== 'overlay',
-    )
-    if (nonOverlayIndicators.length === 0) return
-
-    this.indicatorContext.fillStyle = this.store.theme.background
-    this.indicatorContext.fillRect(0, 0, width, indicatorHeight)
-
-    const multiLayout = this.paneManager.getLayout()
-    if (
-      multiLayout &&
-      multiLayout.hasUserPanes &&
-      multiLayout.userPanes.length > 0
-    ) {
-      // Multi-pane rendering: route indicators to their assigned pane
-      for (const paneState of multiLayout.userPanes) {
-        // Indicators assigned to this pane (by paneId or legacy 'separate' if it's the first pane)
-        const paneIndicators = nonOverlayIndicators.filter((ind) => {
-          if (ind.paneId === paneState.id) return true
-          // Legacy: indicators with pane === 'separate' go to the first pane
-          if (
-            ind.pane === 'separate' &&
-            !ind.paneId &&
-            paneState === multiLayout.userPanes[0]
-          )
-            return true
-          // Indicators with pane matching the paneId
-          if (ind.pane === paneState.id) return true
-          return false
-        })
-
-        if (paneIndicators.length === 0) continue
-
-        const rowHeight = paneState.height / paneIndicators.length
-
-        for (let i = 0; i < paneIndicators.length; i++) {
-          this.renderIndicatorInRegion(
-            paneIndicators[i],
-            paneState.top + i * rowHeight,
-            rowHeight,
-            i > 0 || paneState.top > 0,
-          )
-        }
-      }
-    } else {
-      // Legacy: equal-height rows for all 'separate' indicators
-      const rowHeight =
-        this.currentLayout.indicatorHeight / nonOverlayIndicators.length
-
-      for (let index = 0; index < nonOverlayIndicators.length; index += 1) {
-        this.renderIndicatorInRegion(
-          nonOverlayIndicators[index],
-          index * rowHeight,
-          rowHeight,
-          index > 0,
-        )
-      }
-    }
-  }
-
-  /**
-   * Draw a vertical crosshair line across all indicator panes,
-   * synchronized with the main chart crosshair x-position.
-   */
-  private renderIndicatorPaneCrosshair(): void {
-    this.indicatorUiContext.clearRect(
-      0,
-      0,
-      this.currentLayout.width,
-      this.currentLayout.indicatorHeight,
-    )
-
-    if (!this.crosshair.visible || this.currentLayout.indicatorHeight <= 0) {
-      return
-    }
-
-    const vertLine = this.latestProps.crosshairConfig?.vertLine
-    if (vertLine?.visible === false) {
-      return
-    }
-
-    this.indicatorUiContext.save()
-    this.indicatorUiContext.strokeStyle =
-      vertLine?.color ?? fade(this.store.theme.crosshair, 0.4)
-    this.indicatorUiContext.lineWidth = vertLine?.width ?? 1
-
-    const dash =
-      vertLine?.style === 'dotted'
-        ? [2, 2]
-        : vertLine?.style === 'solid'
-          ? []
-          : [4, 4] // default: dashed
-    this.indicatorUiContext.setLineDash(dash)
-
-    this.indicatorUiContext.beginPath()
-    this.indicatorUiContext.moveTo(this.crosshair.x, 0)
-    this.indicatorUiContext.lineTo(
-      this.crosshair.x,
-      this.currentLayout.indicatorHeight,
-    )
-    this.indicatorUiContext.stroke()
-    this.indicatorUiContext.setLineDash([])
-    this.indicatorUiContext.restore()
-  }
-
-  /**
-   * Render a single indicator in a clipped region of the indicator canvas.
-   */
-  private renderIndicatorInRegion(
-    indicator: IndicatorInstance,
-    top: number,
-    height: number,
-    drawSeparator: boolean,
-  ): void {
-    const results = this.store.getStateRef().indicatorResults
-    const computation = results.get(indicator.id)
-    if (!computation) return
-
-    const definition = this.store.indicatorRegistry.get(indicator.type)
-    if (!definition) return
-
-    const series = this.store.seriesStore.getSeriesById(indicator.seriesId, {
-      clone: false,
-    })
-    if (!series) return
-    const seriesViewport = this.getSeriesViewport(series.bars)
-
-    this.indicatorContext.save()
-    this.indicatorContext.translate(0, top)
-    this.indicatorContext.beginPath()
-    this.indicatorContext.rect(0, 0, this.currentLayout.width, height)
-    this.indicatorContext.clip()
-
-    if (drawSeparator) {
-      this.indicatorContext.strokeStyle = this.store.theme.grid
-      this.indicatorContext.lineWidth = 1
-      this.indicatorContext.beginPath()
-      this.indicatorContext.moveTo(0, 0)
-      this.indicatorContext.lineTo(this.currentLayout.width, 0)
-      this.indicatorContext.stroke()
-    }
-
-    // Narrow the clip to the plot area for the presenter itself — the pane
-    // separator above spans the full canvas, but indicator ink must stop at
-    // the price-axis gutter like it does on the main pane.
-    this.indicatorContext.save()
-    this.indicatorContext.beginPath()
-    this.indicatorContext.rect(0, 0, this.getPlotWidth(), height)
-    this.indicatorContext.clip()
-
-    this.drawApart(this.indicatorContext, `Indicator ${indicator.type}`, () => {
-      definition.presenter({
-        ctx: this.indicatorContext,
-        // Plot width, not canvas width: pane indicators must sit on the same
-        // bar-index → x mapping as the main chart, otherwise the shared
-        // crosshair points at a different bar in each pane.
-        width: this.getPlotWidth(),
-        height,
-        viewport: seriesViewport,
-        bars: series.bars,
-        values: computation.values,
-        indicator,
-        compareMode: this.store.getStateRef().compareMode,
-        theme: this.store.theme,
-        // A pane of its own has no price axis: prices fill its height.
-        priceToY: createPriceProjection(
-          {
-            range: computePriceRange(getVisibleBars(series.bars, seriesViewport)),
-            mode: 'normal',
-            basePrice: 0,
-          },
-          height,
-        ).toY,
-      })
-    })
-
-    this.indicatorContext.restore() // plot-area clip
-    this.indicatorContext.restore() // pane clip + translate
-  }
-
-  /**
-   * Render all visible custom series instances.
-   * Custom series render as Canvas2D overlays in parallel with the main WebGL series.
-   */
-  private renderCustomSeries(
-    viewport: ChartViewport,
-    plotWidth: number,
-    plotHeight: number,
-  ): void {
-    const visibleSeries = this.customSeriesStore.visible()
-    const primaryBars = this.store.seriesStore.getPrimarySeriesRef()?.bars ?? []
-    if (visibleSeries.length === 0 || primaryBars.length === 0) return
-
-    // By time and not by position: a series with a gap, or with less history,
-    // has other bars at the same positions. It may go on after the last candle.
-    const from = timeAtSlot(primaryBars, Math.floor(viewport.startIndex))
-    const to = timeAtSlot(primaryBars, Math.ceil(viewport.endIndex) + 1) - 1
-
-    // Same reason as the overlay indicators: keep custom ink out of the gutter.
-    this.overlayContext.save()
-    this.overlayContext.beginPath()
-    this.overlayContext.rect(0, 0, plotWidth, plotHeight)
-    this.overlayContext.clip()
-
-    for (const instance of visibleSeries) {
-      const definition = this.customSeriesRegistry.get(instance.type)
-      if (!definition) continue
-
-      // Skip non-main pane instances (they render in indicator panes)
-      if (instance.paneId && instance.paneId !== 'main') continue
-
-      const bars = instance.computedBars
-      const onScreen = betweenTimes(bars, from, to)
-      const visibleBars = bars.slice(onScreen.start, onScreen.end + 1)
-
-      if (visibleBars.length === 0) continue
-
-      this.drawApart(this.overlayContext, `Series ${instance.type}`, () => {
-        // On the chart's scale, unless the definition brings a range of its own.
-        const ownRange = definition.priceRange?.(visibleBars)
-        const mode = this.priceProjection.mode
-        const projection = ownRange
-          ? createPriceProjection(
-              {
-                range: ownRange,
-                mode: mode === 'logarithmic' ? mode : 'normal',
-                basePrice: 0,
-              },
-              plotHeight,
-            )
-          : this.priceProjection
-
-        const coords = createSeriesCoordinateHelpers(
-          viewport,
-          projection,
-          plotWidth,
-          primaryBars,
-          bars,
-        )
-
-        definition.renderer({
-          ctx: this.overlayContext,
-          width: plotWidth,
-          height: plotHeight,
-          viewport,
-          bars,
-          visibleBars,
-          visibleStartIndex: onScreen.start,
-          priceRange: projection.range,
-          priceScaleMode: projection.mode,
-          theme: this.store.theme,
-          coords,
-          color: instance.color ?? definition.defaultColor ?? '#2196F3',
-        })
-      })
-    }
-
-    this.overlayContext.restore()
-  }
-
-  /**
-   * Draw the pane part of the visible primitives of one layer, on the canvas
-   * that layer is on.
-   */
-  private renderPrimitivesForZOrder(
-    ctx: CanvasRenderingContext2D,
-    zOrder: PrimitiveZOrder,
-    viewport: ChartViewport,
-    plotWidth: number,
-    plotHeight: number,
-    bars: Array<ChartBar>,
-  ): void {
-    const primitives = this.primitiveRegistry.byZOrder(zOrder)
-    if (primitives.length === 0) return
-
-    // All primitives of a layer share the same viewport and range.
-    const projection = this.priceProjection
-    const coords = createCoordinateHelpers(
-      viewport,
-      projection,
-      plotWidth,
-      bars,
-    )
-
-    for (const primitive of primitives) {
-      const { paneRenderer } = primitive
-      if (!paneRenderer || !this.hasSeries(primitive.seriesId)) continue
-
-      this.drawApart(ctx, `Primitive ${primitive.id}`, () =>
-        paneRenderer({
-          ctx,
-          width: plotWidth,
-          height: plotHeight,
-          viewport,
-          bars,
-          priceRange: projection.range,
-          priceScaleMode: projection.mode,
-          theme: this.store.theme,
-          coords,
-        }),
-      )
-    }
-  }
-
-  /** Draw what the primitives of one layer have on the axes, each from its corner. */
-  private renderPrimitiveAxes(
-    zOrder: PrimitiveZOrder,
-    viewport: ChartViewport,
-    plotWidth: number,
-    plotHeight: number,
-    bars: Array<ChartBar>,
-  ): void {
-    const ctx = this.overlayContext
-    const theme = this.store.theme
-    const priceAxisWidth = this.getEffectivePriceAxisWidth()
-    const projection = this.priceProjection
-
-    for (const primitive of this.primitiveRegistry.byZOrder(zOrder)) {
-      const { priceAxisRenderer, timeAxisRenderer } = primitive
-      if (!priceAxisRenderer && !timeAxisRenderer) continue
-      if (!this.hasSeries(primitive.seriesId)) continue
-
-      const coords = createCoordinateHelpers(
-        viewport,
-        projection,
-        plotWidth,
-        bars,
-      )
-
-      if (priceAxisRenderer && priceAxisWidth > 0) {
-        this.drawApart(ctx, `Primitive ${primitive.id}`, () => {
-          ctx.translate(plotWidth, 0)
-          priceAxisRenderer({
-            ctx,
-            width: priceAxisWidth,
-            height: plotHeight,
-            priceRange: projection.range,
-            priceScaleMode: projection.mode,
-            theme,
-            coords,
-          })
-        })
-      }
-
-      if (timeAxisRenderer) {
-        this.drawApart(ctx, `Primitive ${primitive.id}`, () => {
-          ctx.translate(0, plotHeight)
-          timeAxisRenderer({
-            ctx,
-            width: plotWidth,
-            height: theme.layout.timeAxisHeight,
-            viewport,
-            bars,
-            theme,
-            coords,
-          })
-        })
-      }
-    }
-  }
-
-  private hasSeries(id: string): boolean {
-    return this.store.seriesStore.getSeriesById(id, { clone: false }) != null
-  }
-
-  private renderFrame(): void {
-    if (this.dirtyFlags === DirtyFlags.NONE || this.webgl.isContextLost) {
-      return
-    }
-
-    const state = this.store.getStateRef()
-    const series = this.store.seriesStore.getSeriesRefs()
-    const primarySeries = this.store.seriesStore.getPrimarySeriesRef()
-
-    if (!primarySeries) {
-      this.clearAllLayers()
-      this.emitSnapshotIfNeeded()
-      this.dirtyFlags = DirtyFlags.NONE
-      return
-    }
-
-    const width = this.currentLayout.width
-    const mainHeight = this.currentLayout.mainHeight
-    // Plot area = canvas minus the axis gutters. Passes that draw *series
-    // data* (WebGL, indicators, custom series, primitives, drawings) map into
-    // this space; passes that draw the chrome itself (grid, axes, crosshair)
-    // take the full canvas and subtract the gutters themselves.
-    const plotWidth = this.getPlotWidth()
-    const plotHeight = this.getPlotHeight()
-
-    // Each layer is drawn again only for what it shows. A canvas that nobody
-    // touches costs nothing, one that is painted has to go to the screen whole.
-    const moved = hasDirtyFlag(
-      this.dirtyFlags,
-      DirtyFlags.GEOMETRY | DirtyFlags.VIEWPORT,
-    )
-    const ticked = hasDirtyFlag(this.dirtyFlags, DirtyFlags.LAST_BAR)
-
-    if (moved) {
-      // The grid lines and the labels of the time axis come from one plan, so
-      // they stand at the same bars. A tick cannot move them.
-      this.timeAxisTicks = computeTimeAxisTicks({
-        bars: primarySeries.bars,
-        viewport: state.viewport,
-        chartWidth: plotWidth,
-        measureText: createTextMeasurer(
-          this.overlayContext,
-          timeAxisFont(this.store.theme),
-        ),
-        tickMarkFormatter: this.latestProps.timeScale?.tickMarkFormatter,
-        locale: this.latestProps.localization?.locale,
-      })
-    }
-
-    if (moved || ticked) {
-      // Clear WebGL to transparent so grid canvas shows through behind candles
-      clearWebGL(this.webgl, [0, 0, 0, 0])
-
-      // Clip the GL viewport to the plot area (exclude the time axis at the
-      // bottom and the price axis on the right) so WebGL bar positions align
-      // with the Canvas2D grid, axis labels, and crosshair. Canvas2D maps bars
-      // to chartWidth = width - priceAxisWidth and prices to
-      // chartHeight = mainHeight - timeAxisHeight, so the GL viewport must
-      // match that coordinate space — spanning the full canvas instead hides
-      // the newest bars beneath the opaque price-axis panel.
-      const timeAxisH = this.store.theme.layout.timeAxisHeight
-      const chartPixelH = Math.max(
-        1,
-        Math.floor((mainHeight - timeAxisH) * this.webgl.dpr),
-      )
-      const chartPixelW = Math.max(
-        1,
-        Math.floor(this.getPlotWidth() * this.webgl.dpr),
-      )
-      this.webgl.gl.viewport(
-        0,
-        Math.floor(timeAxisH * this.webgl.dpr),
-        chartPixelW,
-        chartPixelH,
-      )
-
-      this.forgetRangeOfOtherScale()
-
-      const pricePassResult: PricePassResult = renderPricePass({
-        series,
-        viewport: state.viewport,
-        compareMode: state.compareMode,
-        chartType: state.chartType,
-        priceScaleMode: state.priceScaleMode,
-        theme: this.store.theme,
-        candleProgram: this.candleProgram,
-        barProgram: this.barProgram,
-        lineProgram: this.lineProgram,
-        areaProgram: this.areaProgram,
-        thickLineProgram: this.thickLineProgram,
-        yRangeOverride: this.priceRangeOverride,
-        scaleMargins: this.latestProps.priceScale?.scaleMargins,
-        inverted: this.latestProps.priceScale?.inverted,
-        histogramBaseValue: this.latestProps.histogramConfig?.baseValue,
-        changed: hasDirtyFlag(this.dirtyFlags, DirtyFlags.GEOMETRY)
-          ? 'bars'
-          : ticked
-            ? 'last bar'
-            : 'view',
-        canvasPixelWidth: chartPixelW,
-        canvasPixelHeight: chartPixelH,
-        dpr: this.webgl.dpr,
-        state: this.pricePassState,
-      })
-
-      this.priceProjection = createPriceProjection(
-        pricePassResult.frame,
-        plotHeight,
-      )
-      this.seriesProjections.clear()
-      pricePassResult.seriesFrames?.forEach((frame, seriesId) => {
-        this.seriesProjections.set(
-          seriesId,
-          createPriceProjection(frame, plotHeight),
-        )
-      })
-
-      // Volume pass renders behind price data in the lower portion of the WebGL canvas
-      // renderVolumePass handles maxVol <= 0 early-exit internally, no O(n) guard needed
-      // Skipped for price-transform types (renko/lineBreak/kagi/pointFigure):
-      // their synthetic bars don't map 1:1 to source bars, so per-index
-      // source volume would render misaligned with the bricks.
-      if (!isPriceTransformChartType(state.chartType)) {
-        renderVolumePass({
-          bars: primarySeries.bars,
-          viewport: state.viewport,
-          theme: this.store.theme,
-          lineProgram: this.lineProgram,
-        })
-      }
-    }
-
-    // It has the last price on it, so it goes along with every tick.
-    const overlaid =
-      moved ||
-      ticked ||
-      hasDirtyFlag(this.dirtyFlags, DirtyFlags.OVERLAY | DirtyFlags.INDICATORS)
-
-    // The layer below the candles. On its own a grid moves with the view only;
-    // what primitives draw there can change whenever the overlay does.
-    const hasPrimitivesBehind =
-      this.primitiveRegistry.byZOrder('behindGrid').length > 0 ||
-      this.primitiveRegistry.byZOrder('behindSeries').length > 0
-    if (
-      moved ||
-      (overlaid && (hasPrimitivesBehind || this.arePrimitivesOnGrid))
-    ) {
-      const renderBehind = (zOrder: 'behindGrid' | 'behindSeries'): void =>
-        this.renderPrimitivesForZOrder(
-          this.gridContext,
-          zOrder,
-          state.viewport,
-          plotWidth,
-          plotHeight,
-          primarySeries.bars,
-        )
-      renderGridPass({
-        ctx: this.gridContext,
-        width,
-        height: mainHeight,
-        theme: this.store.theme,
-        priceAxisWidth: this.getEffectivePriceAxisWidth(),
-        timeTicks: this.timeAxisTicks,
-        behindLines: () => renderBehind('behindGrid'),
-      })
-      renderBehind('behindSeries')
-      this.arePrimitivesOnGrid = hasPrimitivesBehind
-    }
-
-    if (overlaid) {
-      const renderAbove = (zOrder: 'afterSeries' | 'topmost'): void => {
-        const place = [
-          state.viewport,
-          plotWidth,
-          plotHeight,
-          primarySeries.bars,
-        ] as const
-        this.renderPrimitivesForZOrder(this.overlayContext, zOrder, ...place)
-        this.renderPrimitiveAxes(zOrder, ...place)
-      }
-
-      this.overlayContext.clearRect(0, 0, width, mainHeight)
-
-      const lastBar = primarySeries.bars[primarySeries.bars.length - 1]
-      renderTextOverlayPass({
-        ctx: this.overlayContext,
-        width,
-        height: mainHeight,
-        bars: primarySeries.bars,
-        viewport: state.viewport,
-        projection: this.priceProjection,
-        theme: this.store.theme,
-        lastClose: lastBar?.close ?? null,
-        lastBar: lastBar ?? null,
-        pricePrecision: primarySeries.pricePrecision,
-        priceScale: this.latestProps.priceScale,
-        tickMarkFormatter: this.latestProps.timeScale?.tickMarkFormatter,
-        priceLines: primarySeries.priceLines,
-        quoteLines: this.quoteLines,
-        watermark: this.latestProps.watermark,
-        priceFormatter: this.latestProps.localization?.priceFormatter,
-        locale: this.latestProps.localization?.locale,
-        timeTicks: this.timeAxisTicks,
-      })
-
-      // The axes are on this layer, for the primitives behind the candles too.
-      for (const zOrder of ['behindGrid', 'behindSeries'] as const) {
-        this.renderPrimitiveAxes(
-          zOrder,
-          state.viewport,
-          plotWidth,
-          plotHeight,
-          primarySeries.bars,
-        )
-      }
-
-      // Baseline series rendering (Canvas2D, after text overlay, before drawings)
-      if (state.chartType === 'baseline') {
-        renderBaselinePass({
-          ctx: this.overlayContext,
-          width,
-          bars: primarySeries.bars,
-          viewport: state.viewport,
-          projection: this.priceProjection,
-          baseline: this.latestProps.baselineConfig,
-          priceAxisWidth: this.getEffectivePriceAxisWidth(),
-        })
-      }
-
-      this.renderOverlayIndicators(
-        plotWidth,
-        plotHeight,
-        state.indicators,
-      )
-
-      // Custom series rendering (Canvas2D overlays)
-      this.renderCustomSeries(state.viewport, plotWidth, plotHeight)
-
-      // Z-order: afterSeries (default) — renders after overlay indicators
-      renderAbove('afterSeries')
-
-      // Series markers
-      if (primarySeries.markers && primarySeries.markers.length > 0) {
-        renderMarkersPass({
-          ctx: this.overlayContext,
-          width,
-          bars: primarySeries.bars,
-          viewport: state.viewport,
-          projection: this.priceProjection,
-          theme: this.store.theme,
-          markers: primarySeries.markers,
-          priceAxisWidth: this.getEffectivePriceAxisWidth(),
-        })
-      }
-
-      renderDrawingsPass({
-        ctx: this.overlayContext,
-        width: plotWidth,
-        canvasWidth: width,
-        bars: primarySeries.bars,
-        viewport: state.viewport,
-        drawings: state.drawings,
-        selectedDrawingId: state.selectedDrawingId,
-        drawingRegistry: this.drawingRegistry,
-        theme: this.store.theme,
-        projection: this.priceProjection,
-        drawApart: this.drawApart,
-      })
-
-      // Z-order: topmost — renders above everything including drawings
-      renderAbove('topmost')
-    }
-
-    // A tick reaches the panes with the values it is computed into, shortly.
-    if (moved || hasDirtyFlag(this.dirtyFlags, DirtyFlags.INDICATORS)) {
-      this.renderIndicatorPanes(state.indicators)
-    }
-
-    if (
-      (moved || hasDirtyFlag(this.dirtyFlags, DirtyFlags.UI)) &&
-      (this.crosshair.visible || this.isCrosshairDrawn)
-    ) {
-      renderUiOverlayPass({
-        ctx: this.uiContext,
-        width,
-        height: mainHeight,
-        bars: primarySeries.bars,
-        viewport: state.viewport,
-        projection: this.priceProjection,
-        pricePrecision: primarySeries.pricePrecision,
-        theme: this.store.theme,
-        crosshair: this.crosshair,
-        hoveredDrawing: this.hoveredDrawingId
-          ? this.getDrawingById(this.hoveredDrawingId)
-          : null,
-        crosshairConfig: this.latestProps.crosshairConfig,
-        priceFormatter: this.latestProps.localization?.priceFormatter,
-        seriesColor: primarySeries.color,
-        timeAxisHeight: this.store.theme.layout.timeAxisHeight,
-        priceAxisWidth: this.getEffectivePriceAxisWidth(),
-        tickMarkFormatter: this.latestProps.timeScale?.tickMarkFormatter,
-        timeFormatter: this.latestProps.localization?.timeFormatter,
-      })
-      this.renderIndicatorPaneCrosshair()
-      this.isCrosshairDrawn = this.crosshair.visible
-    }
-
-    this.emitSnapshotIfNeeded()
-    this.dirtyFlags = DirtyFlags.NONE
-  }
-
-  /** Without a series there is nothing to show, the last picture included. */
-  private clearAllLayers(): void {
-    const { width, mainHeight, indicatorHeight } = this.currentLayout
-    clearWebGL(this.webgl, [0, 0, 0, 0])
-    this.gridContext.clearRect(0, 0, width, mainHeight)
-    this.overlayContext.clearRect(0, 0, width, mainHeight)
-    this.uiContext.clearRect(0, 0, width, mainHeight)
-    this.indicatorContext.clearRect(0, 0, width, indicatorHeight)
-    this.indicatorUiContext.clearRect(0, 0, width, indicatorHeight)
-  }
-
-  /**
-   * A range somebody dragged the axis to counts in the units of its scale.
-   * After a change from prices to percent, or to an inverted axis, it would
-   * show nothing that makes sense, so the axis fits itself again.
-   */
-  private forgetRangeOfOtherScale(): void {
-    const state = this.store.getStateRef()
-    const compared =
-      this.store.seriesStore
-        .getSeriesRefs()
-        .filter((item) => item.visible !== false).length > 1
-    const kind = [
-      state.priceScaleMode,
-      compared && state.compareMode,
-      this.latestProps.priceScale?.inverted === true,
-    ].join()
-    if (this.priceScaleKind !== kind) {
-      if (this.priceScaleKind !== '') this.priceRangeOverride = null
-      this.priceScaleKind = kind
-    }
-  }
-
-  private emitSnapshotIfNeeded(force = false): void {
-    if (!this.callbacks?.onSnapshot && !this.latestProps.onSnapshot) {
-      return
-    }
-
-    const now =
-      typeof performance !== 'undefined' ? performance.now() : Date.now()
-    const wait = this.lastSnapshotNotifyAt + this.snapshotThrottleMs - now
-    if (!force && wait > 0) {
-      // The last change of a burst has to arrive too.
-      this.snapshotTimer ??= setTimeout(
-        () => this.emitSnapshotIfNeeded(true),
-        wait,
-      )
-      return
-    }
-
-    if (this.snapshotTimer !== null) clearTimeout(this.snapshotTimer)
-    this.snapshotTimer = null
-    this.lastSnapshotNotifyAt = now
-    const snapshot = this.store.getSnapshotLite()
-    this.callbacks?.onSnapshot?.(snapshot)
-    this.latestProps.onSnapshot?.(snapshot)
-  }
+  // ── Props ──
 
   updateProps(nextProps: Partial<FastFinancialChartProps>): void {
     const previousProps = this.latestProps
@@ -3481,11 +451,8 @@ export class ChartEngine {
       ...this.latestProps,
       ...nextProps,
     }
-    this.controlledState = {
-      ...defaultControlledState,
-      ...(this.latestProps.controlled ?? {}),
-    }
-    this.snapshotThrottleMs = this.latestProps.snapshotThrottleMs ?? 100
+    const { controlled } = this.latestProps
+    this.snapshots.throttleMs = this.latestProps.snapshotThrottleMs ?? 100
 
     if (nextProps.theme && nextProps.theme !== previousProps.theme) {
       this.store.updateTheme(this.latestProps.theme)
@@ -3522,16 +489,16 @@ export class ChartEngine {
     }
 
     if (
-      this.controlledState.indicators &&
+      controlled?.indicators &&
       nextProps.indicators &&
       nextProps.indicators !== previousProps.indicators
     ) {
       this.store.setIndicators(nextProps.indicators)
-      this.indicatorRunner.run()
+      this.indicators.run()
     }
 
     if (
-      this.controlledState.drawings &&
+      controlled?.drawings &&
       nextProps.drawings &&
       nextProps.drawings !== previousProps.drawings
     ) {
@@ -3547,10 +514,7 @@ export class ChartEngine {
         previousProps.activeTool === 'measure' &&
         nextProps.activeTool !== 'measure'
       ) {
-        const measure = this.store
-          .getStateRef()
-          .drawings.find((d) => d.type === 'measure')
-        if (measure) this.store.removeDrawing(measure.id)
+        this.drawingEditor.removeMeasurement()
       }
       // Reconcile against the store, not just the previous props: hosts that
       // activate tools through the setActiveTool command (which carries meta,
@@ -3604,12 +568,17 @@ export class ChartEngine {
       nextProps.timeScale &&
       nextProps.timeScale !== previousProps.timeScale
     ) {
-      this.syncTimeScaleToStore()
+      const { rightOffset, fixLeftEdge, fixRightEdge } = nextProps.timeScale
+      this.store.updateViewportClampOptions({
+        rightOffset,
+        fixLeftEdge,
+        fixRightEdge,
+      })
       this.markDirty(DirtyFlags.GEOMETRY | DirtyFlags.OVERLAY | DirtyFlags.UI)
     }
 
     if (
-      this.controlledState.viewport &&
+      controlled?.viewport &&
       nextProps.viewport &&
       nextProps.viewport !== previousProps.viewport
     ) {
@@ -3617,7 +586,7 @@ export class ChartEngine {
     }
 
     if (
-      !this.controlledState.viewport &&
+      !controlled?.viewport &&
       nextProps.defaultViewport &&
       !isSameDefaultViewport(
         nextProps.defaultViewport,
@@ -3625,15 +594,7 @@ export class ChartEngine {
       ) &&
       !nextProps.viewport
     ) {
-      const barsLength =
-        this.store.seriesStore.getPrimarySeriesRef()?.bars.length ?? 0
-      this.store.setViewport(
-        viewportFromPreset(
-          barsLength,
-          nextProps.defaultViewport,
-          this.latestProps.timeScale?.rightOffset ?? 0,
-        ),
-      )
+      this.store.setViewport(this.motion.opening(this.plot.bars.length))
     }
 
     // Sync pane configurations from props
@@ -3642,6 +603,8 @@ export class ChartEngine {
       this.store.emitStateChange('panes')
     }
   }
+
+  // ── Data ──
 
   /**
    * Show, move, or hide (null) the best bid/ask quote lines. Imperative like
@@ -3672,10 +635,8 @@ export class ChartEngine {
   }
 
   private followsNewBars(): boolean {
-    return (
-      this.latestProps.timeScale?.shiftVisibleRangeOnNewBar !== false &&
-      !this.controlledState.viewport
-    )
+    const { timeScale, controlled } = this.latestProps
+    return timeScale?.shiftVisibleRangeOnNewBar !== false && !controlled?.viewport
   }
 
   appendBar(update: { seriesId: string; bar: ChartBar }): void {
@@ -3684,61 +645,91 @@ export class ChartEngine {
 
   setSeries(update: SeriesReplaceUpdate): void {
     const oldViewport = this.store.getStateRef().viewport
-    const oldPrimaryId = this.store.seriesStore.getPrimarySeriesRef()?.id
-    const oldBarsLength =
-      this.store.seriesStore.getPrimarySeriesRef()?.bars.length ?? 0
-    const rightOffset = this.latestProps.timeScale?.rightOffset ?? 0
-    const oldMaxIndex = oldBarsLength > 0 ? oldBarsLength - 1 + rightOffset : 0
-    const wasEmpty = oldBarsLength === 0
-    const wasRightAnchored =
-      oldBarsLength > 0 && oldViewport.endIndex >= oldMaxIndex
+    const oldId = this.store.seriesStore.getPrimarySeriesRef()?.id
+    const oldLength = this.plot.bars.length
+    if (!this.store.replaceSeries(update)) return
 
-    const replaced = this.store.replaceSeries(update)
-    if (!replaced) {
-      return
-    }
-    const newPrimaryId = this.store.seriesStore.getPrimarySeriesRef()?.id
-    if (oldPrimaryId !== undefined && oldPrimaryId !== newPrimaryId) {
-      this.priceRangeOverride = null
-    }
-    const primaryBars = this.store.seriesStore.getPrimarySeriesRef()?.bars ?? []
-    if (!this.controlledState.viewport) {
-      if (wasEmpty && primaryBars.length > 0) {
-        // Transitioning from empty → populated data (e.g. WebSocket snapshot arriving).
-        // Compute a fresh viewport from the default preset so rightOffset is applied.
-        const preset = this.latestProps.defaultViewport ?? {
-          type: 'last-bars' as const,
-          bars: 120,
-        }
+    const newId = this.store.seriesStore.getPrimarySeriesRef()?.id
+    if (oldId !== undefined && oldId !== newId) this.plot.draggedRange = null
+
+    if (!this.latestProps.controlled?.viewport) {
+      const { length } = this.plot.bars
+      const rightOffset = this.latestProps.timeScale?.rightOffset ?? 0
+      const wasAtTheEnd =
+        oldLength > 0 && oldViewport.endIndex >= oldLength - 1 + rightOffset
+
+      if (oldLength === 0 && length > 0) {
+        // The first bars of a chart that was opened empty.
+        this.store.setViewport(this.motion.opening(length))
+      } else if (wasAtTheEnd && length > 0 && length !== oldLength) {
+        // Who looks at the latest bar goes on looking at it, or as far past it.
         this.store.setViewport(
-          viewportFromPreset(primaryBars.length, preset, rightOffset),
-        )
-      } else if (
-        wasRightAnchored &&
-        primaryBars.length > 0 &&
-        primaryBars.length !== oldBarsLength
-      ) {
-        // Keep the viewport anchored to the latest bar when replacing a full
-        // series payload (e.g. backend snapshot refresh) while the user is at
-        // the right edge, or past it.
-        this.store.setViewport(
-          reanchorViewportToRight(
-            oldViewport,
-            primaryBars.length,
-            oldBarsLength,
-            rightOffset,
-          ),
+          reanchorViewportToRight(oldViewport, length, oldLength, rightOffset),
         )
       } else {
         this.store.setViewport(this.store.getStateRef().viewport, 'here')
       }
     }
-    this.indicatorRunner.run()
+    this.indicators.run()
   }
+
+  /**
+   * Get all bars for a series (or primary series if no id provided).
+   */
+  data(seriesId?: string): Array<ChartBar> {
+    if (seriesId) {
+      return (
+        this.store.seriesStore.getSeriesById(seriesId, { clone: true })?.bars ??
+        []
+      )
+    }
+    return this.store.seriesStore.getPrimarySeries({ clone: true })?.bars ?? []
+  }
+
+  /**
+   * Get a specific bar by index.
+   */
+  dataByIndex(index: number, seriesId?: string): ChartBar | null {
+    const series = seriesId
+      ? this.store.seriesStore.getSeriesById(seriesId, { clone: false })
+      : this.store.seriesStore.getPrimarySeriesRef()
+    if (!series || index < 0 || index >= series.bars.length) return null
+    return { ...series.bars[index] }
+  }
+
+  /**
+   * Remove the last `count` bars from a series.
+   */
+  pop(count: number, seriesId?: string): number {
+    const id = seriesId ?? this.store.seriesStore.getPrimarySeriesRef()?.id
+    if (!id) return 0
+    const removed = this.store.seriesStore.popBars(id, count)
+    if (removed > 0) {
+      this.store.markDataChanged()
+    }
+    return removed
+  }
+
+  /**
+   * Get the current series rendering order.
+   */
+  seriesOrder(): Array<string> {
+    return this.store.seriesStore.getSeriesOrder()
+  }
+
+  /**
+   * Set the series rendering order.
+   */
+  setSeriesOrder(orderedIds: Array<string>): void {
+    this.store.seriesStore.setSeriesOrder(orderedIds)
+    this.markDirty(DirtyFlags.GEOMETRY | DirtyFlags.OVERLAY)
+  }
+
+  // ── Indicators and drawings ──
 
   setIndicators(indicators: Array<IndicatorInstanceInput>): void {
     this.store.setIndicators(indicators)
-    this.indicatorRunner.run()
+    this.indicators.run()
   }
 
   /**
@@ -3747,9 +738,7 @@ export class ChartEngine {
    * whose definition arrived late pick it up.
    */
   registerIndicatorDefinition(definition: IndicatorDefinition): void {
-    this.store.indicatorRegistry.register(definition)
-    this.indicatorRunner.forgetType(definition.type)
-    this.indicatorRunner.schedule()
+    this.indicators.register(definition)
   }
 
   /**
@@ -3758,17 +747,7 @@ export class ChartEngine {
    * values (unsupported-type error) and no longer render.
    */
   unregisterIndicatorDefinition(type: IndicatorType): boolean {
-    const removed = this.store.indicatorRegistry.remove(type)
-    if (removed) {
-      this.indicatorRunner.forgetType(type)
-      this.store.dropIndicatorComputations(
-        this.store
-          .getStateRef()
-          .indicators.filter((indicator) => indicator.type === type)
-          .map((indicator) => indicator.id),
-      )
-    }
-    return removed
+    return this.indicators.unregister(type)
   }
 
   setDrawings(drawings: Array<DrawingObject>): void {
@@ -3776,210 +755,95 @@ export class ChartEngine {
   }
 
   setActiveTool(tool: DrawingToolType | null): void {
-    const prev = this.store.getStateRef().activeTool
-    if (prev === 'measure' && tool !== 'measure') {
-      const measure = this.store
-        .getStateRef()
-        .drawings.find((d) => d.type === 'measure')
-      if (measure) this.store.removeDrawing(measure.id)
+    const { activeTool } = this.store.getStateRef()
+    if (activeTool === 'measure' && tool !== 'measure') {
+      this.drawingEditor.removeMeasurement()
     }
     this.store.setActiveTool(tool)
   }
 
+  // ── Where things are ──
+
+  /** Shows all bars, with a little room before the first. */
   fitContent(): void {
-    const barsLength =
-      this.store.seriesStore.getPrimarySeriesRef()?.bars.length ?? 0
+    const barsLength = this.plot.bars.length
     if (barsLength === 0) return
     const rightOffset = this.latestProps.timeScale?.rightOffset ?? 0
-    // Add left padding proportional to the visible bars (min 3 bars of whitespace)
-    const totalBars = barsLength + rightOffset
-    const leftPad = Math.max(3, Math.round(totalBars * 0.02))
+    const room = Math.max(3, Math.round((barsLength + rightOffset) * 0.02))
     this.store.setViewport({
-      startIndex: -leftPad,
+      startIndex: -room,
       endIndex: barsLength - 1 + rightOffset,
     })
   }
 
+  /**
+   * Scroll the viewport so that `barIndex` is centered, with optional animation.
+   */
+  scrollToPosition(barIndex: number, animated = false): void {
+    this.motion.scrollTo(barIndex, animated)
+  }
+
+  /**
+   * Convert a price value to a Y pixel coordinate. A price outside the visible
+   * range is outside the plot: below 0, or past its height.
+   */
+  priceToCoordinate(price: number): number | null {
+    return this.plot.priceToY(price)
+  }
+
+  /**
+   * Convert a Y pixel coordinate to a price value.
+   */
+  coordinateToPrice(y: number): number | null {
+    return this.plot.yToPrice(y)
+  }
+
+  /**
+   * Convert a timestamp to an X pixel coordinate: the middle of the bar that
+   * holds it. A time after the last bar is where that bar will be.
+   */
+  timeToCoordinate(ts: number): number | null {
+    return this.plot.timeToX(ts)
+  }
+
+  /**
+   * Convert an X pixel coordinate to a timestamp: when the bar there opens, or
+   * will open where there is none yet.
+   */
+  coordinateToTime(x: number): number | null {
+    return this.plot.xToTime(x)
+  }
+
+  /**
+   * Take a screenshot with configurable options.
+   */
+  takeScreenshot(options?: ScreenshotOptions): { dataUrl: string } {
+    // The candles are gone from their canvas once they were on screen: drawn
+    // again here, they are still there when it is read.
+    if (!this.layers.webgl.isContextLost) {
+      this.dirtyFlags = DirtyFlags.ALL
+      this.renderFrame()
+    }
+    return { dataUrl: this.layers.picture(this.plot.layout, options) }
+  }
+
+  // ── Commands, events, snapshots ──
+
   executeCommand(command: ChartCommand): ChartCommandResult {
-    if (command.type === 'applyTick') {
-      this.applyTick(command.payload)
-      return { ok: true, result: { applied: 1 } }
-    }
+    return runEngineCommand(this, command) ?? this.commandBus.execute(command)
+  }
 
-    if (command.type === 'setQuoteLines') {
-      this.setQuoteLines(command.payload)
-      return { ok: true, result: { visible: command.payload !== null } }
+  subscribe(listener: (event: ChartEvent) => void): () => void {
+    this.eventListeners.add(listener)
+    return () => {
+      this.eventListeners.delete(listener)
     }
-
-    if (command.type === 'applyTicks') {
-      this.applyTicks(command.payload.updates)
-      return { ok: true, result: { applied: command.payload.updates.length } }
-    }
-
-    if (command.type === 'appendBar') {
-      this.appendBar(command.payload)
-      return { ok: true, result: { appended: true } }
-    }
-
-    if (command.type === 'replaceSeries') {
-      this.setSeries(command.payload)
-      return { ok: true, result: { replaced: command.payload.series.length } }
-    }
-
-    if (command.type === 'fitContent') {
-      this.fitContent()
-      return { ok: true, result: { fitted: true } }
-    }
-
-    if (command.type === 'scrollToPosition') {
-      this.scrollToPosition(command.payload.barIndex, command.payload.animated)
-      return { ok: true, result: { scrolledTo: command.payload.barIndex } }
-    }
-
-    if (command.type === 'priceToCoordinate') {
-      const y = this.priceToCoordinate(command.payload.price)
-      return { ok: true, result: { price: command.payload.price, y } }
-    }
-
-    if (command.type === 'coordinateToPrice') {
-      const price = this.coordinateToPrice(command.payload.y)
-      return { ok: true, result: { y: command.payload.y, price } }
-    }
-
-    if (command.type === 'timeToCoordinate') {
-      const x = this.timeToCoordinate(command.payload.ts)
-      return { ok: true, result: { ts: command.payload.ts, x } }
-    }
-
-    if (command.type === 'coordinateToTime') {
-      const ts = this.coordinateToTime(command.payload.x)
-      return { ok: true, result: { x: command.payload.x, ts } }
-    }
-
-    if (command.type === 'getData') {
-      const allBars = this.data(command.payload?.seriesId)
-      const total = allBars.length
-      const offset = command.payload?.offset ?? 0
-      const limit = command.payload?.limit
-      const bars =
-        offset > 0 || limit !== undefined
-          ? allBars.slice(
-              offset,
-              limit !== undefined ? offset + limit : undefined,
-            )
-          : allBars
-      return { ok: true, result: { bars, total, count: bars.length, offset } }
-    }
-
-    if (command.type === 'getDataByIndex') {
-      const bar = this.dataByIndex(
-        command.payload.index,
-        command.payload.seriesId,
-      )
-      return { ok: true, result: { bar } }
-    }
-
-    if (command.type === 'popBars') {
-      const removed = this.pop(command.payload.count, command.payload.seriesId)
-      return { ok: true, result: { removed } }
-    }
-
-    if (command.type === 'getSeriesOrder') {
-      const order = this.seriesOrder()
-      return { ok: true, result: { order } }
-    }
-
-    if (command.type === 'setSeriesOrder') {
-      this.setSeriesOrder(command.payload.orderedIds)
-      return { ok: true, result: { order: command.payload.orderedIds } }
-    }
-
-    if (command.type === 'takeScreenshot') {
-      const screenshot = this.takeScreenshot(command.payload)
-      return { ok: true, result: screenshot }
-    }
-
-    if (command.type === 'addPane') {
-      const paneId = this.addPane(command.payload)
-      return { ok: true, result: { paneId } }
-    }
-
-    if (command.type === 'removePane') {
-      const removed = this.removePane(command.payload.id)
-      return { ok: true, result: { removed } }
-    }
-
-    if (command.type === 'swapPanes') {
-      const swapped = this.swapPanes(
-        command.payload.paneId1,
-        command.payload.paneId2,
-      )
-      return { ok: true, result: { swapped } }
-    }
-
-    if (command.type === 'updatePane') {
-      const updated = this.paneManager.updatePane(
-        command.payload.id,
-        command.payload.patch,
-      )
-      if (updated) {
-        this.store.emitStateChange('panes')
-      }
-      return { ok: true, result: { updated } }
-    }
-
-    if (command.type === 'getPaneLayout') {
-      const layout = this.paneManager.getLayout()
-      const panes = this.paneManager.getPanes()
-      return { ok: true, result: { panes, layout } }
-    }
-
-    if (command.type === 'addPrimitive') {
-      const id = this.addPrimitive(command.payload)
-      return { ok: true, result: { id } }
-    }
-
-    if (command.type === 'removePrimitive') {
-      const removed = this.removePrimitive(command.payload.id)
-      return { ok: true, result: { removed } }
-    }
-
-    if (command.type === 'listPrimitives') {
-      const primitives = this.listPrimitives()
-      return { ok: true, result: { primitives } }
-    }
-
-    if (command.type === 'addCustomSeries') {
-      const id = this.addCustomSeries(command.payload)
-      return { ok: true, result: { id } }
-    }
-
-    if (command.type === 'removeCustomSeries') {
-      const removed = this.removeCustomSeries(command.payload.id)
-      return { ok: true, result: { removed } }
-    }
-
-    if (command.type === 'updateCustomSeriesData') {
-      const updated = this.updateCustomSeriesData(
-        command.payload.id,
-        command.payload.bars,
-      )
-      return { ok: true, result: { updated } }
-    }
-
-    if (command.type === 'listCustomSeries') {
-      const series = this.listCustomSeries()
-      return { ok: true, result: { series } }
-    }
-
-    return this.commandBus.execute(command)
   }
 
   getSnapshot(options?: SnapshotOptions): ChartSnapshot | ChartSnapshotLite {
     const snapshot = this.store.getSnapshot(options)
-    // Undo/redo stacks live on the engine, not the store — annotate here.
-    snapshot.canUndo = this.drawingUndoStack.length > 0
-    snapshot.canRedo = this.drawingRedoStack.length > 0
+    snapshot.canUndo = this.drawingHistory.canUndo
+    snapshot.canRedo = this.drawingHistory.canRedo
     return snapshot
   }
 
@@ -3987,15 +851,24 @@ export class ChartEngine {
     return this.mcpSchema.slice()
   }
 
-  subscribe(listener: (event: ChartEvent) => void): () => void {
-    this.externalEventListeners.add(listener)
-    return () => {
-      this.externalEventListeners.delete(listener)
-    }
+  getCapabilities(): ChartCapabilities {
+    return describeCapabilities(
+      this.drawingRegistry,
+      this.store.indicatorRegistry,
+      this.mcpSchema,
+    )
   }
 
-  getCapabilities(): ChartCapabilities {
-    return this.buildCapabilities()
+  private getVisibleData(snapshot: ChartSnapshot, limit?: number): unknown {
+    const { viewport, timeframe, series } = snapshot
+    return {
+      timeframe,
+      viewport,
+      series: series.map(({ id, bars }) => {
+        const visible = getVisibleBars(bars, viewport)
+        return { id, bars: limit ? visible.slice(-limit) : visible }
+      }),
+    }
   }
 
   // ── Pane Management API ──
@@ -4010,8 +883,7 @@ export class ChartEngine {
     const removed = this.paneManager.removePane(paneId)
     if (removed) {
       // Reassign indicators that were in the removed pane back to 'separate'
-      const state = this.store.getStateRef()
-      for (const indicator of state.indicators) {
+      for (const indicator of this.store.getStateRef().indicators) {
         if (indicator.paneId === paneId || indicator.pane === paneId) {
           this.store.updateIndicator(indicator.id, {
             pane: 'separate',
@@ -4030,6 +902,14 @@ export class ChartEngine {
       this.store.emitStateChange('panes')
     }
     return swapped
+  }
+
+  updatePane(paneId: PaneId, patch: Partial<Omit<PaneConfig, 'id'>>): boolean {
+    const updated = this.paneManager.updatePane(paneId, patch)
+    if (updated) {
+      this.store.emitStateChange('panes')
+    }
+    return updated
   }
 
   getPaneLayout() {
@@ -4105,27 +985,17 @@ export class ChartEngine {
   }
 
   dispose(): void {
-    this.detachDomListeners()
-
-    if (this.resizeObserver) {
-      this.resizeObserver.disconnect()
-      this.resizeObserver = null
-    }
-
-    this.indicatorRunner.dispose()
-    if (this.snapshotTimer !== null) clearTimeout(this.snapshotTimer)
-    this.stopInertia()
+    this.input.dispose()
+    this.resizeObserver.disconnect()
+    this.indicators.dispose()
+    this.snapshots.dispose()
+    this.motion.stop()
     this.contextLossHandler.detach()
     this.scheduler.dispose()
-    this.indicatorWorker.dispose()
     this.primitiveRegistry.clear()
     this.customSeriesStore.clear()
     this.customSeriesRegistry.clear()
-    this.candleProgram.dispose()
-    this.barProgram.dispose()
-    this.lineProgram.dispose()
-    this.areaProgram.dispose()
-    this.thickLineProgram.dispose()
-    releaseWebGLContext(this.webgl)
+    this.painter.dispose()
+    this.layers.dispose()
   }
 }
