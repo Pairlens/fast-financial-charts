@@ -25,6 +25,7 @@ import {
 } from '../indicators/custom-compute'
 import { IndicatorRunner } from '../indicators/indicator-runner'
 import { createIndicatorWorkerClient } from '../indicators/worker/worker-client'
+import { EventLog } from '../mcp/event-log'
 import { createMcpToolSchemas } from '../mcp/schema'
 import { renderBaselinePass } from '../render/canvas2d/baseline-pass'
 import { createDrawApart } from '../render/canvas2d/draw-apart'
@@ -216,6 +217,10 @@ const PAN_REST_MS = 60
 
 const isLeftClick = (event: PointerEvent): boolean => event.button === 0
 
+/** A hand is never quite still while it clicks. */
+const isSameSpot = (x: number, y: number, toX: number, toY: number): boolean =>
+  Math.abs(x - toX) < 8 && Math.abs(y - toY) < 8
+
 const isEditableTarget = (target: EventTarget | null): boolean => {
   if (!(target instanceof HTMLElement)) {
     return false
@@ -323,10 +328,7 @@ export class ChartEngine {
     (event: ChartEvent) => void
   >()
 
-  private readonly mcpEventSubscriptions = new Map<
-    string,
-    Set<ChartEvent['type']>
-  >()
+  private readonly eventLog = new EventLog()
 
   private readonly drawingUndoStack: Array<Array<DrawingObject>> = []
 
@@ -490,6 +492,9 @@ export class ChartEngine {
 
   private lastClickTime = 0
 
+  /** The press that is going on. Once it has moved it is a drag. */
+  private press: { x: number; y: number; moved: boolean } | null = null
+
   private lastClickX = 0
 
   private lastClickY = 0
@@ -606,8 +611,9 @@ export class ChartEngine {
       getVisibleData: (snapshot, limit) => this.getVisibleData(snapshot, limit),
       screenshot: () => this.captureScreenshot(),
       getCapabilities: () => this.buildCapabilities(),
-      subscribeEvents: (events) => this.subscribeMcpEvents(events),
-      unsubscribeEvents: (events) => this.unsubscribeMcpEvents(events),
+      subscribeEvents: (events) => this.eventLog.subscribe(events),
+      unsubscribeEvents: (events, id) => this.eventLog.unsubscribe(events, id),
+      getEvents: (id) => this.eventLog.read(id),
       undo: () => this.undoDrawings(),
       redo: () => this.redoDrawings(),
       resetDrawingHistory: () => this.resetDrawingHistory(),
@@ -627,6 +633,7 @@ export class ChartEngine {
         this.handleStoreStateChange(reason, onlyLastBars)
       },
       onEvent: (event) => {
+        this.eventLog.write(event)
         this.broadcastExternalEvent(event)
         this.callbacks?.onEvent?.(event)
       },
@@ -725,33 +732,6 @@ export class ChartEngine {
     for (const listener of this.externalEventListeners) {
       listener(event)
     }
-  }
-
-  private subscribeMcpEvents(events: Array<ChartEvent['type']>): {
-    subscriptionId: string
-  } {
-    const subscriptionId = `sub_${Math.random().toString(36).slice(2, 9)}`
-    this.mcpEventSubscriptions.set(subscriptionId, new Set(events))
-    return { subscriptionId }
-  }
-
-  private unsubscribeMcpEvents(events: Array<ChartEvent['type']>): {
-    removed: number
-  } {
-    let removed = 0
-
-    for (const [id, eventSet] of this.mcpEventSubscriptions) {
-      for (const event of events) {
-        if (eventSet.delete(event)) {
-          removed += 1
-        }
-      }
-      if (eventSet.size === 0) {
-        this.mcpEventSubscriptions.delete(id)
-      }
-    }
-
-    return { removed }
   }
 
   private buildCapabilities(): ChartCapabilities {
@@ -989,6 +969,9 @@ export class ChartEngine {
     const rect = this.getCanvasRect()
     const x = event.clientX - rect.left
     let y = event.clientY - rect.top
+    if (this.press && !isSameSpot(x, y, this.press.x, this.press.y)) {
+      this.press.moved = true
+    }
 
     const crosshairMode = this.latestProps.crosshairConfig?.mode ?? 'normal'
     const crosshairVisible = crosshairMode !== 'hidden'
@@ -1219,6 +1202,7 @@ export class ChartEngine {
 
     const state = this.store.getStateRef()
     const point = this.toDrawingPoint(x, y)
+    this.press = { x, y, moved: false }
 
     const hasSeparatePane =
       state.indicators.some(
@@ -1512,16 +1496,16 @@ export class ChartEngine {
     const x = event.clientX - rect.left
     const y = event.clientY - rect.top
     const mouseParams = this.buildMouseEventParams(x, y)
-    // The right button has its own event, and a drag that ends next to the
-    // chart is no click on it.
-    const isClick = isLeftClick(event) && this.isOnChart(x, y)
+    // The right button has its own event, and a drag is no click.
+    const isClick =
+      isLeftClick(event) && this.isOnChart(x, y) && !this.press?.moved
+    this.press = null
     let isDoubleClick = false
 
     if (
       isClick &&
       now - this.lastClickTime < 350 &&
-      Math.abs(x - this.lastClickX) < 8 &&
-      Math.abs(y - this.lastClickY) < 8
+      isSameSpot(x, y, this.lastClickX, this.lastClickY)
     ) {
       isDoubleClick = true
       // Emit dblclick event
@@ -3339,7 +3323,7 @@ export class ChartEngine {
       }
 
       // Baseline series rendering (Canvas2D, after text overlay, before drawings)
-      if (state.chartType === 'baseline' && this.latestProps.baselineConfig) {
+      if (state.chartType === 'baseline') {
         renderBaselinePass({
           ctx: this.overlayContext,
           width,

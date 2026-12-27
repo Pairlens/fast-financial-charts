@@ -54,7 +54,6 @@ describe('computeCustomIndicator', () => {
         return bars.map((bar) => ({ ts: bar.ts, value: bar.close * period }))
       },
       presenter: noopPresenter,
-      supportsIncremental: false,
     }
 
     const request = makeRequest('custom:py-momentum')
@@ -73,7 +72,6 @@ describe('computeCustomIndicator', () => {
       pane: 'overlay',
       compute: ({ bars }) => bars.map((bar) => ({ ts: bar.ts, value: 1 })),
       presenter: noopPresenter,
-      supportsIncremental: false,
     }
 
     const response = await computeCustomIndicator(
@@ -104,7 +102,6 @@ describe('computeCustomIndicator', () => {
         throw new Error('python runtime unavailable')
       },
       presenter: noopPresenter,
-      supportsIncremental: false,
     }
 
     const response = await computeCustomIndicator(
@@ -124,7 +121,6 @@ describe('computeCustomIndicator', () => {
         throw new Error('bad params')
       },
       presenter: noopPresenter,
-      supportsIncremental: false,
     }
 
     const response = await computeCustomIndicator(
@@ -145,7 +141,6 @@ describe('indicator registry (un)registration', () => {
       pane: 'separate',
       compute: () => [],
       presenter: noopPresenter,
-      supportsIncremental: false,
     }
 
     expect(registry.get('custom:py-momentum')).toBeUndefined()

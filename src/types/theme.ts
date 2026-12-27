@@ -307,3 +307,18 @@ export type ChartEvent =
         valuesCount: number
       }
     }
+
+/** An event as `getEvents` tells it. */
+export type ChartEventLogEntry = ChartEvent & {
+  /** When it last happened, in ms. */
+  at: number
+  /** How often since the last read. Presses are told one by one, so 1. */
+  count: number
+}
+
+export type ChartEventLog = {
+  /** Oldest first. */
+  events: Array<ChartEventLogEntry>
+  /** Presses that were too many to keep. The oldest go first. */
+  missed: number
+}

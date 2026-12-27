@@ -62,7 +62,7 @@ Sixteen chart types, all GPU-accelerated:
 | `stepLine`      | WebGL2 thick line             | Each close held flat until the next bar                                 |
 | `area`          | WebGL2 thick line + gradient  | Filled area under close-price line                                      |
 | `hlcArea`       | WebGL2 thick lines + band     | High, low and close lines with a translucent high-low band              |
-| `baseline`      | Canvas2D clipped              | Two-tone area split at configurable base value (green above, red below) |
+| `baseline`      | Canvas2D clipped              | Two-tone area split at `baselineConfig.baseValue`, or mid-plot          |
 | `histogram`     | WebGL2 instanced              | Vertical bars from configurable base level                              |
 | `column`        | WebGL2 instanced              | Body from the base level to close, colored against the prior close      |
 | `renko`         | Price transform → candle path | Fixed-size bricks stacked by close moves, ATR(14) brick by default      |
@@ -573,8 +573,6 @@ import type { IndicatorDefinition } from '@pairlens/fast-financial-charts/types'
 const myIndicator: IndicatorDefinition = {
   type: 'custom:my-indicator',
   pane: 'overlay',
-  supportsIncremental: false,
-  backend: 'canvas2d',
   compute: ({ bars }) => bars.map((b) => ({ ts: b.ts, value: b.close })),
   presenter: (context) => {
     const { ctx, theme, priceToY } = context
@@ -742,7 +740,7 @@ await mcp.execute('addIndicator', {
 })
 ```
 
-52 MCP tools organized by category:
+53 MCP tools organized by category:
 
 - **Indicator commands**: `addIndicator`, `removeIndicator`, `removeAllIndicators`, `updateIndicator`.
 - **Drawing commands**: `addDrawing`, `updateDrawing`, `removeDrawing`, `clearDrawings`.
@@ -755,24 +753,36 @@ await mcp.execute('addIndicator', {
 - **Custom series**: `addCustomSeries`, `removeCustomSeries`, `updateCustomSeriesData`, `listCustomSeries`.
 - **Theme**: `setTheme` applies a partial theme at runtime.
 - **History**: `undo`, `redo`.
-- **Agent ops**: `getChartState`, `getVisibleData`, `getIndicatorValue`, `getDrawingState`, `getCapabilities`, `subscribeEvents`, `unsubscribeEvents`, `screenshot`, `takeScreenshot` (with `includeCrosshair`/`includeOverlays` options).
+- **Agent ops**: `getChartState`, `getVisibleData`, `getIndicatorValue`, `getDrawingState`, `getCapabilities`, `subscribeEvents`, `getEvents`, `unsubscribeEvents`, `screenshot`, `takeScreenshot` (with `includeCrosshair`/`includeOverlays` options).
 
 ### Event subscriptions for agents
 
-Subscribe to chart events for reactive AI workflows:
+An agent has no callback, so the chart writes down what it subscribes to and
+tells it when asked:
 
 ```ts
-await mcp.execute('subscribeEvents', {
-  events: [
-    'indicatorsChange',
-    'indicatorComputeComplete',
-    'drawingsChange',
-    'stateChange',
-  ],
+mcp.execute('subscribeEvents', {
+  events: ['click', 'drawingsChange', 'indicatorComputeComplete'],
 })
+// { ok: true, result: { subscriptionId: 'sub_4k2j9xa' } }
+
+// Later, as often as it likes:
+mcp.execute('getEvents', {})
+// { ok: true, result: { events: [{ type, payload, at, count }, ...], missed: 0 } }
 ```
 
-`indicatorComputeComplete` fires after each indicator finishes computing, giving AI agents a signal that values are ready to query.
+`getEvents` returns what happened since the last call, oldest first, and forgets
+it. Every press (`click`, `dblclick`, `contextmenu`) is told on its own, up to
+the last 100; `missed` says how many older ones were dropped. Everything else is
+told once per kind with its latest payload, and `count` says how often it
+happened, so a drawing that was dragged is one `drawingsChange` and not two
+hundred. `at` is the time in milliseconds.
+
+A second agent subscribes for itself and passes its `subscriptionId`. Without
+one, `getEvents` reads all subscriptions and `unsubscribeEvents` ends the named
+events in all of them. Any event of `onEvent` can be subscribed to.
+`indicatorComputeComplete` says that the values of an indicator are ready for
+`getIndicatorValue`.
 
 Runtime validation rejects malformed payloads for deterministic tool execution.
 
@@ -910,7 +920,7 @@ Included:
 - Multi-pane management API (N-pane system with resizable separators and per-pane price scales).
 - Series primitives plugin (custom Canvas2D rendering at 4 z-order layers on pane, price axis, time axis).
 - Custom series plugin (developer-defined series types with custom data formats and Canvas2D rendering).
-- MCP schema + executor with 52 AI-native tools.
+- MCP schema + executor with 53 AI-native tools.
 
 Planned for next iterations:
 

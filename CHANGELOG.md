@@ -18,6 +18,11 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Dragging there used to squeeze the window, which zoomed in. `rightOffset` is
   where the chart rests, and `fixRightEdge` keeps it there.
 
+- **Agents can read what happened.** `subscribeEvents` kept a list that nothing
+  read. Now the chart writes those events down and the new tool `getEvents` tells
+  what came in since the last call: every press on its own, everything else once
+  per kind with its latest payload and how often it happened. That makes 53 tools.
+
 ### Changed
 
 - **New bars no longer pull the chart back.** Whoever looks at the past stays
@@ -36,6 +41,11 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   drawn over them, so a heatmap covered the candles it was meant to be the ground
   of. Use `afterSeries` for something that belongs on top.
 
+- **Pivot Points show every day its own levels,** over its own bars. The levels of
+  the last day used to run across the whole chart, also over days that never
+  traded near them. Where a bar is a day or more, the ones of the last bar on
+  screen go across.
+
 ### Fixed
 
 - **Axis renderers of a primitive draw on their axis.** Their 0, 0 was the corner
@@ -45,6 +55,17 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   not by time, so a series with a gap or a shorter history was drawn at the wrong
   place, and `coords.timeToX` answered `null` for every time. Bars after the last
   candle are drawn too, for a forecast.
+
+- **A drag is no click.** Letting go after moving the chart sent `click`, and two
+  quick drags could count as a double click.
+
+- **A baseline chart without a `baselineConfig` is not empty.** Its base is the
+  middle of the plot until you set `baseValue`.
+
+### Deprecated
+
+- **`supportsIncremental` and `backend` of an indicator definition.** Nothing ever
+  read them. Both are optional now, so leave them out.
 
 ## 2.3.0
 

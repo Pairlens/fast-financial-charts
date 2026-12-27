@@ -1,3 +1,4 @@
+import { CHART_EVENT_TYPES } from './event-log'
 import { createMcpToolSchemas } from './schema'
 import type {
   BarAppendUpdate,
@@ -92,6 +93,18 @@ const asTick = (value: unknown, toolName: string): TickUpdate => {
     volume: asNumber(payload.volume, 'volume', toolName),
   }
 }
+
+const asEventTypes = (
+  value: unknown,
+  toolName: string,
+): Array<ChartEvent['type']> =>
+  asArray(value, 'events', toolName, (entry) => {
+    const known = CHART_EVENT_TYPES.find((type) => type === entry)
+    if (!known) {
+      throw new Error(`${toolName}: invalid event name ${String(entry)}`)
+    }
+    return known
+  })
 
 export class ChartMcpExecutor implements ChartMCP {
   private controller: FastFinancialChartRef | null = null
@@ -293,60 +306,34 @@ export class ChartMcpExecutor implements ChartMCP {
             type: 'getCapabilities',
             payload: {},
           })
-        case 'subscribeEvents': {
-          const events = asArray(
-            payload.events,
-            'events',
-            toolName,
-            (entry) => {
-              const eventName = asString(entry, 'events[]', toolName, {
-                required: true,
-              })
-              const allowed: Array<ChartEvent['type']> = [
-                'contextmenu',
-                'hover',
-                'hudUpdate',
-                'drawingsChange',
-                'indicatorsChange',
-                'stateChange',
-                'indicatorComputeComplete',
-              ]
-              if (
-                !eventName ||
-                !allowed.includes(eventName as ChartEvent['type'])
-              ) {
-                throw new Error(
-                  `${toolName}: invalid event name ${String(entry)}`,
-                )
-              }
-              return eventName as ChartEvent['type']
-            },
-          )
+        case 'subscribeEvents':
           return this.controller?.executeCommand({
             type: 'subscribeEvents',
-            payload: { events },
+            payload: { events: asEventTypes(payload.events, toolName) },
           })
-        }
-        case 'unsubscribeEvents': {
-          const events = asArray(
-            payload.events,
-            'events',
-            toolName,
-            (entry) => {
-              const eventName = asString(entry, 'events[]', toolName, {
-                required: true,
-              })
-              if (!eventName) {
-                throw new Error(`${toolName}: invalid event name`)
-              }
-              return eventName as ChartEvent['type']
-            },
-          )
+        case 'unsubscribeEvents':
           return this.controller?.executeCommand({
             type: 'unsubscribeEvents',
-            payload: { events },
+            payload: {
+              events: asEventTypes(payload.events, toolName),
+              subscriptionId: asString(
+                payload.subscriptionId,
+                'subscriptionId',
+                toolName,
+              ),
+            },
           })
-        }
+        case 'getEvents':
+          return this.controller?.executeCommand({
+            type: 'getEvents',
+            payload: {
+              subscriptionId: asString(
+                payload.subscriptionId,
+                'subscriptionId',
+                toolName,
+              ),
+            },
+          })
         case 'screenshot':
           return this.controller?.executeCommand({
             type: 'screenshot',

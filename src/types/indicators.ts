@@ -192,7 +192,9 @@ export type IndicatorDefinition = {
   pane: IndicatorPane
   compute: IndicatorComputeFn
   presenter: IndicatorPresenter
-  supportsIncremental: boolean
+  /** @deprecated Nothing reads it. Leave it out. */
+  supportsIncremental?: boolean
+  /** @deprecated Nothing reads it. Leave it out. */
   backend?: 'canvas2d' | 'webgl'
 }
 
