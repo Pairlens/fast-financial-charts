@@ -37,7 +37,7 @@ describe('diffOptions', () => {
       series: [{ id: 'BTC', bars, priceLines: [{ price: 1, color: '#fff' }] }],
       timeframe: '1h' as const,
       indicators: [
-        { type: 'EMA' as const, seriesId: 'BTC', params: { length: 20 } },
+        { type: 'EMA' as const, seriesId: 'BTC', params: { period: 20 } },
       ],
       theme: { background: '#000' },
     })

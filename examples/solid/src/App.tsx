@@ -67,7 +67,7 @@ export const App = () => {
           chartType={chartType()}
           indicators={
             hasAverage()
-              ? [{ type: 'EMA', seriesId: PAIR, params: { length: 20 } }]
+              ? [{ type: 'EMA', seriesId: PAIR, params: { period: 20 } }]
               : []
           }
           interaction={{ drawingToolMode: 'single-use' }}

@@ -170,7 +170,7 @@ describe('setOptions', () => {
     chart.setOptions({ indicators: [ema(50)] })
     const { indicators } = chart.getSnapshot()
     expect(indicators).toHaveLength(1)
-    expect(indicators[0]).toMatchObject({ id, params: { length: 50 } })
+    expect(indicators[0]).toMatchObject({ id, params: { period: 50 } })
   })
 
   test('custom series come, change and go', () => {

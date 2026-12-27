@@ -1,8 +1,10 @@
 # Fast Financial Charts: API Guide
 
-The complete configuration and extension reference for `@pairlens/fast-financial-charts`. For the overview, install, and quick start, see the [README](../README.md). For the full indicator list with parameters, see [INDICATORS.md](../INDICATORS.md).
+Every option of a chart and everything it can be asked. For the overview and a quick start, see the [README](../README.md). For the full indicator list with parameters, see [INDICATORS.md](../INDICATORS.md). What is special about [React](../packages/react), [Svelte](../packages/svelte) and [Solid](../packages/solid) is in the README of each package. Coming from 2.x: [upgrade guide](UPGRADE-3.0.md).
 
-- [Package format](#package-format)
+- [The chart](#the-chart)
+- [Packages](#packages)
+- [Entry points](#entry-points)
 - [Chart types](#chart-types)
 - [Price scale modes](#price-scale-modes)
 - [Time scale configuration](#time-scale-configuration)
@@ -16,36 +18,85 @@ The complete configuration and extension reference for `@pairlens/fast-financial
 - [Interaction model](#interaction-model)
 - [Theming](#theming)
 - [Localization](#localization)
-- [Headless composition](#headless-composition-shadcn-friendly)
-- [Controlled vs uncontrolled state](#controlled-vs-uncontrolled-state)
+- [Headless composition](#headless-composition)
+- [What the chart changes too](#what-the-chart-changes-too)
 - [Extensibility: indicators and drawings](#extensibility-indicators-and-drawings)
 - [Coordinate conversion APIs](#coordinate-conversion-apis)
 - [Data read-back APIs](#data-read-back-apis)
 - [AI / MCP integration](#ai--mcp-integration)
-- [Tree-shakeable entry points](#tree-shakeable-entry-points)
-- [Performance recommendations](#performance-recommendations-for-consumers)
+- [A wrapper for another framework](#a-wrapper-for-another-framework)
+- [Performance recommendations](#performance-recommendations)
 - [Architecture](#architecture)
 - [Rendering model](#rendering-model)
 - [Performance design decisions](#performance-design-decisions)
 - [Current scope](#current-scope)
 
-## Package format
+## The chart
 
-The package ships prebuilt JavaScript and type declarations. No loader, transpiler, or bundler configuration is required. Every entry point resolves to both ESM and CommonJS with matching `.d.ts`:
+```ts
+import { createChart } from '@pairlens/fast-financial-charts'
+import type { ChartOptions } from '@pairlens/fast-financial-charts'
 
-|           | Output              | Notes                                                                           |
-| --------- | ------------------- | ------------------------------------------------------------------------------- |
-| `import`  | `dist/esm`          | ES2022, one module per source file, fully tree-shakeable (`sideEffects: false`) |
-| `require` | `dist/cjs`          | Same tree transpiled to CommonJS                                                |
-| Types     | `.d.ts` beside both | Resolves under `bundler`, `node16`, and legacy `node10` resolution              |
+const options: ChartOptions = {
+  series: [{ id: 'BTC-USD', bars }],
+  timeframe: '1h',
+}
+const chart = createChart(element, options)
+```
 
-Every release is gated on a smoke test that packs the tarball, installs it into a clean project, and checks that all eleven subpaths import under Node ESM, `require` under CommonJS, bundle for the browser with no TypeScript loader configured, and typecheck under both `bundler` and `node16` resolution, alongside [`publint --strict`](https://publint.dev) and [`are-the-types-wrong`](https://arethetypeswrong.github.io), which pass clean. For the 2.0.0 release, production builds against the packed tarball were additionally verified by hand on Next.js 15 (webpack and Turbopack) and Vite 7. Because the shipped worker is real JavaScript, those bundlers code-split the indicator Web Worker (`new Worker(new URL(...), { type: 'module' })`) into its own chunk with no configuration; where a bundler cannot resolve it, the engine falls back to inline indicator compute rather than failing.
+`series` and `timeframe` are required, everything else has a default. The chart fills its element and follows its size, so give that a height. Without WebGL2 `createChart` throws and leaves the element as it was.
 
-Installing straight from GitHub (`bun add github:Pairlens/fast-financial-charts`) also works and yields the same package layout.
+What comes back is the `Chart`. A wrapper hands you the same object.
 
-React is an optional peer dependency. At runtime the core engine (`@pairlens/fast-financial-charts`, `/mcp`, `/indicators`, `/drawings`, `/theme`) never imports React. Only the `@pairlens/fast-financial-charts/react` entry points do, and they need React 19+. At the type level the shipped declarations reference `@types/react` for the React component's prop types (`style`, the `renderHud`/`renderTopBar` slots), so `@types/react` is declared as an optional peer; TypeScript users who never touch React should install it as a dev dependency to typecheck against `/types`.
+| | |
+| --- | --- |
+| `setOptions(some)` | Changes the options you give and leaves the others as they are. One that is `undefined` goes back to its default |
+| `applyTick`, `applyTicks`, `appendBar` | Prices as they come in |
+| `state` | What the chart shows: window, indicators, drawings, tool. `state.get()` and `state.subscribe(listener)` |
+| `hud` | What is under the pointer, new at most once per frame. `hud.get()` and `hud.subscribe(listener)` |
+| `subscribe(listener)` | Every event, as it happens |
+| `destroy()` | Takes the chart off the page and gives everything back |
 
-Node 18 or newer is required for tooling; the runtime itself targets any browser with WebGL2.
+The rest is below. All of them can be taken out of the chart (`const { applyTick } = chart`), and called when it is gone: they do nothing then.
+
+**In React, Svelte and Solid every option is a prop with the same name.** Where this guide says `chart.setOptions({ chartType: 'line' })`, write `chartType="line"`.
+
+`plugins` is the one option that is read once, when the chart is made. For an indicator that comes later there is `chart.registerIndicatorDefinition()`.
+
+### Which bars it takes
+
+A series with the list of bars the chart already has is left alone, so everything that came in with `applyTick` stays. Another array, or the same one with more or fewer bars in it, is new data and replaces what is there.
+
+## Packages
+
+| Package | What is in it | Needs |
+| --- | --- | --- |
+| `@pairlens/fast-financial-charts` | The chart | Nothing |
+| `@pairlens/fast-financial-charts-react` | React components and hooks | React 19 |
+| `@pairlens/fast-financial-charts-svelte` | Svelte components | Svelte 5.40 |
+| `@pairlens/fast-financial-charts-solid` | Solid components | Solid 2 |
+
+They have the same version and come out together. The last three are a few kB of glue and ask you to install the first one next to them, so a page has one copy of the chart and one of its types.
+
+All of them are ES modules (ES2022) with type declarations. Bundlers need no configuration. Node 20.19 and newer can also `require()` them. They run in any browser with WebGL2.
+
+Indicators are computed in a Web Worker, which bundlers that know `new Worker(new URL(…, import.meta.url))` split off by themselves: Vite, webpack, Turbopack, Rspack, Parcel. Where the worker cannot start, because of a content policy for example, the page computes them itself. A policy that allows the worker has `worker-src 'self'`.
+
+Every release is packed, installed into apps outside this repository, and used there with Node, Vite, esbuild and TypeScript 5, 6 and 7. [`publint --strict`](https://publint.dev) and [`are-the-types-wrong`](https://arethetypeswrong.github.io) pass clean.
+
+## Entry points
+
+| `@pairlens/fast-financial-charts` | What is in it |
+| --- | --- |
+| (nothing after it) | `createChart`, the themes, every type |
+| `/types` | Only the types |
+| `/depth-chart` | `createDepthChart`: the depth of an order book, 10 kB |
+| `/indicators` | The formulas and looks of the built-in indicators, for computing them yourself |
+| `/drawings` | The shapes of the drawing tools |
+| `/theme` | Working with themes: resolve, merge, presets |
+| `/mcp` | The 53 tools for an AI agent |
+
+A page with a chart loads about 51 kB (brotli), all indicators and drawing tools included. The formulas are not in there: they come with the worker. The others are only loaded when you import them.
 
 ## Chart Types
 
@@ -79,8 +130,8 @@ configuration is required to get a conventional chart.
 
 Four price scale modes for different analysis contexts:
 
-```tsx
-<FastFinancialChart priceScaleMode="percentage" />
+```ts
+chart.setOptions({ priceScaleMode: 'percentage' })
 ```
 
 | Mode           | Description                                                           |
@@ -92,23 +143,23 @@ Four price scale modes for different analysis contexts:
 
 Additional price scale configuration:
 
-```tsx
-<FastFinancialChart
-  priceScale={{
+```ts
+chart.setOptions({
+  priceScale: {
     mode: 'logarithmic',
     inverted: false,
     scaleMargins: { top: 0.1, bottom: 0.1 },
     borderVisible: true,
     ticksVisible: true,
-  }}
-/>
+  },
+})
 ```
 
 ## Time Scale Configuration
 
-```tsx
-<FastFinancialChart
-  timeScale={{
+```ts
+chart.setOptions({
+  timeScale: {
     rightOffset: 5, // empty bars after last data point, where the chart rests
     barSpacing: 8, // pixels per bar
     minBarSpacing: 2,
@@ -116,8 +167,8 @@ Additional price scale configuration:
     fixLeftEdge: true, // prevent scrolling past first bar
     fixRightEdge: false,
     shiftVisibleRangeOnNewBar: true, // move along while the last bar is on screen
-  }}
-/>
+  },
+})
 ```
 
 ### The time to come
@@ -130,9 +181,9 @@ A moment between two bars is in the bar that opened before it: 13:25 is on the 1
 
 ## Crosshair Modes
 
-```tsx
-<FastFinancialChart
-  crosshairConfig={{
+```ts
+chart.setOptions({
+  crosshairConfig: {
     mode: 'magnet', // 'normal' | 'magnet' | 'hidden'
     vertLine: { color: '#ffffff33', width: 1, style: 'dashed', visible: true },
     horzLine: {
@@ -141,8 +192,8 @@ A moment between two bars is in the bar that opened before it: 13:25 is on the 1
       style: 'dotted',
       labelVisible: true,
     },
-  }}
-/>
+  },
+})
 ```
 
 - **normal**: free-moving crosshair follows pointer.
@@ -151,16 +202,16 @@ A moment between two bars is in the bar that opened before it: 13:25 is on the 1
 
 ## Watermark
 
-```tsx
-<FastFinancialChart
-  watermark={{
+```ts
+chart.setOptions({
+  watermark: {
     text: 'BTC/USD',
     color: '#ffffff11',
     fontSize: 48,
     horzAlign: 'center',
     vertAlign: 'center',
-  }}
-/>
+  },
+})
 ```
 
 ## Series Annotations
@@ -169,7 +220,7 @@ A moment between two bars is in the bar that opened before it: 13:25 is on the 1
 
 Horizontal lines bound to a series at specific prices:
 
-```tsx
+```ts
 const series = [{
   id: 'BTC-USD',
   bars: [...],
@@ -184,7 +235,7 @@ const series = [{
 
 Visual annotations on specific bars for buy/sell signals, pattern detection:
 
-```tsx
+```ts
 const series = [{
   id: 'BTC-USD',
   bars: [...],
@@ -216,13 +267,13 @@ Rules:
 
 N-pane system with resizable separators and independent price scales per pane:
 
-```tsx
-<FastFinancialChart
-  panes={[
+```ts
+chart.setOptions({
+  panes: [
     { id: 'rsi-pane', stretchFactor: 1, minHeight: 80, label: 'RSI' },
     { id: 'volume-pane', stretchFactor: 1, minHeight: 60, label: 'Volume' },
-  ]}
-  indicators={[
+  ],
+  indicators: [
     {
       type: 'RSI',
       seriesId: 'BTC-USD',
@@ -230,19 +281,19 @@ N-pane system with resizable separators and independent price scales per pane:
       pane: 'rsi-pane',
     },
     { type: 'Volume', seriesId: 'BTC-USD', pane: 'volume-pane' },
-  ]}
-/>
+  ],
+})
 ```
 
 Programmatic pane management:
 
-```tsx
-chartRef.current?.addPane({ stretchFactor: 1, minHeight: 60, label: 'Custom' })
-chartRef.current?.removePane('rsi-pane')
-chartRef.current?.swapPanes('rsi-pane', 'volume-pane')
+```ts
+chart.addPane({ stretchFactor: 1, minHeight: 60, label: 'Custom' })
+chart.removePane('rsi-pane')
+chart.swapPanes('rsi-pane', 'volume-pane')
 
 // In CSS pixels: the chart with its axes, and all panes below it.
-const { mainHeight, indicatorHeight } = chartRef.current!.getPaneLayout()
+const { mainHeight, indicatorHeight } = chart.getPaneLayout()
 ```
 
 Heights are computed via stretch factors (responsive to container resize). Dragging a separator adjusts adjacent pane stretch factors. Legacy `'separate'` pane behavior continues to work unchanged.
@@ -388,9 +439,9 @@ After a pan gesture, the chart decelerates using an exponential decay (factor 0.
 
 Disable individual gestures without affecting others:
 
-```tsx
-<FastFinancialChart
-  interaction={{
+```ts
+chart.setOptions({
+  interaction: {
     wheelZoom: true,
     dragPan: true,
     handleScroll: {
@@ -406,15 +457,15 @@ Disable individual gestures without affecting others:
       smoothWheel: true,
     },
     kineticScroll: { touch: true, mouse: true },
-  }}
-/>
+  },
+})
 ```
 
 ### Programmatic navigation
 
-```tsx
-chartRef.current?.fitContent()
-chartRef.current?.scrollToPosition(barIndex, true) // animated scroll
+```ts
+chart.fitContent()
+chart.scrollToPosition(barIndex, true) // animated scroll
 ```
 
 ## Theming
@@ -423,9 +474,9 @@ chartRef.current?.scrollToPosition(barIndex, true) // animated scroll
 
 Provide partial theme input and override only what you need:
 
-```tsx
-<FastFinancialChart
-  theme={{
+```ts
+chart.setOptions({
+  theme: {
     background: '#090b10',
     axisText: '#9aa4b2',
     hudBg: 'rgba(5, 8, 13, 0.88)',
@@ -446,8 +497,8 @@ Provide partial theme input and override only what you need:
         histogramDown: '#ef4444',
       },
     },
-  }}
-/>
+  },
+})
 ```
 
 Theme updates are supported at runtime and trigger only the relevant overlay/UI redraw paths.
@@ -470,39 +521,34 @@ All of these are optional. Without them the chart looks the way it did before th
 
 A price line can carry its title as a solid tag next to the axis: `{ price, color, title: 'Entry', titleChip: true }`.
 
-To lay names of your own over the indicator panes, look for the element with `data-chart-panes`. It is as high as the panes are.
-
 ### Theme presets
 
-```tsx
-import { getThemePreset, DARK_THEME_TOKENS, LIGHT_THEME_TOKENS } from '@pairlens/fast-financial-charts/theme'
+```ts
+import { getThemePreset } from '@pairlens/fast-financial-charts'
 
-// Retrieve a full theme token set by name
-const tokens = getThemePreset('light')  // or 'dark'
-
-<FastFinancialChart theme={tokens} />
+chart.setOptions({ theme: getThemePreset('light') }) // or 'dark'
 ```
 
 ## Localization
 
-```tsx
-<FastFinancialChart
-  localization={{
+```ts
+chart.setOptions({
+  localization: {
     locale: 'de-DE',
     priceFormatter: (price) =>
       price.toLocaleString('de-DE', { minimumFractionDigits: 2 }),
     timeFormatter: (ts) => new Date(ts).toLocaleString('de-DE'),
-  }}
-/>
+  },
+})
 ```
 
 `locale` picks the month names on the time axis, and `timeFormatter` formats the
 crosshair readout. Axis tick labels come from `timeScale.tickMarkFormatter`,
 which gets the timestamp plus the kind of calendar boundary the tick sits on:
 
-```tsx
-<FastFinancialChart
-  timeScale={{
+```ts
+chart.setOptions({
+  timeScale: {
     tickMarkFormatter: (ts, tickType) => {
       const date = new Date(ts)
       if (tickType === 'year') return `FY${date.getFullYear()}`
@@ -514,8 +560,8 @@ which gets the timestamp plus the kind of calendar boundary the tick sits on:
         minute: '2-digit',
       })
     },
-  }}
-/>
+  },
+})
 ```
 
 Ticks land on calendar boundaries (year, month, day, hour, minute) and each
@@ -526,50 +572,59 @@ significant boundary keeps its label and the plainer ones drop out. Custom
 labels go through the same measurement, so a wide formatter just yields fewer
 ticks.
 
-## Headless Composition (ShadCN-Friendly)
+## Headless composition
 
-The package ships no Tailwind classes and has no dependency on any CSS framework. All internal layout uses inline styles. Parent apps can own all UI chrome via event callbacks and render slots:
+The library ships no CSS and draws no buttons. Toolbars, readouts and menus are yours, in whatever your app uses, and the chart feeds them.
 
-- `onContextMenu(payload)`
-- `onHudUpdate(payload)`
-- `onEvent(event)`
-- `onClick(params)`: click with time, price, series data
-- `onDblClick(params)`: double-click with same payload
-- `onCrosshairMove(params)`: pointer move with hovered bar data
-- `onVisibleTimeRangeChange(payload)`: viewport range updates
-- `onSizeChange(payload)`: container resize
-- `renderTopBar(ctx)`
-- `renderHud(ctx)`
-- `renderContextMenu(ctx)`
-- `renderIndicatorPaneHeader(indicators)`: custom header above indicator panes
+What happens on the chart:
 
-This allows your app to use ShadCN or any design system without fighting chart internals.
+| Callback | When |
+| --- | --- |
+| `onClick(params)`, `onDblClick(params)` | A press, with its time, its price and the bar there |
+| `onContextMenu(payload)` | A right-click, with where it was and what is there |
+| `onCrosshairMove(params)`, `onHudUpdate(payload)` | Every move of the pointer |
+| `onVisibleTimeRangeChange(payload)` | The bars on screen are others |
+| `onSizeChange(payload)` | The chart got another size |
+| `onRequestTextInput(id, text)` | A text was placed or double-clicked: ask for its words |
+| `onSnapshot(state)` | What the chart shows has changed, at most every `snapshotThrottleMs` |
+| `onEvent(event)` | All of these and more, in one |
 
-## Controlled vs Uncontrolled State
+What a toolbar or a readout stands on is `chart.state` and `chart.hud`. Both can be asked and listened to, and answer the same object until something is different:
 
-`FastFinancialChart` supports controlled or uncontrolled operation for expensive domains:
-
-```tsx
-<FastFinancialChart
-  controlled={{
-    viewport: false,
-    drawings: false,
-    indicators: false,
-  }}
-/>
+```ts
+const { hud } = chart
+hud.subscribe(() => {
+  const { hoveredBar } = hud.get()
+  readout.textContent = hoveredBar ? `${hoveredBar.close}` : ''
+})
 ```
 
-Guidance:
+The wrappers build on these two: `useChartState` and `useChartHud` render your component when there is something new, and there is a place in the component for a readout, a bar on top and a context menu.
 
-- Use uncontrolled for real-time trading to minimize prop-sync churn.
-- Use controlled when external state manager is source of truth.
-- For controlled mode, pass stable references and update only when value actually changes.
+To lay names of your own over the indicator panes, look for the element with `data-chart-panes`. It is as high as the panes are.
+
+The chart is a stacking context of its own (`isolation: isolate`), so nothing in it can cover your menus.
+
+## What the chart changes too
+
+People draw, scroll and pick tools, and agents add indicators. So four options are not only yours:
+
+| Option | What the chart tells |
+| --- | --- |
+| `drawings` | `onDrawingsChange(next, reason)` |
+| `indicators` | `onIndicatorsChange(next)` |
+| `viewport` | `onViewportChange(next)` |
+| `activeTool` | `onActiveToolChange(tool)` |
+
+Leave them out and the chart keeps them. Setting one says what to show from now on, and does not hold it there: people can go on drawing.
+
+To keep them in your app, store what the callback gives you and pass it back. A callback tells what the chart or its user changed and never what you have just set, so this does not go round in circles. An answer that comes late, while somebody is still dragging, is recognized and does not pull the chart back.
 
 ## Extensibility: Indicators and Drawings
 
 ### Custom indicator
 
-```tsx
+```ts
 import { forEachOnScreen } from '@pairlens/fast-financial-charts/indicators'
 import type { IndicatorDefinition } from '@pairlens/fast-financial-charts/types'
 
@@ -588,7 +643,7 @@ const myIndicator: IndicatorDefinition = {
   },
 }
 
-<FastFinancialChart plugins={{ indicators: [myIndicator] }} />
+createChart(element, { ...options, plugins: { indicators: [myIndicator] } })
 ```
 
 `priceToY` is the scale the candles are drawn on. Use it for anything that is a price, and the indicator stays on the candles on a logarithmic, percentage or inverted axis, with `scaleMargins`, and while somebody drags the axis. A value that is not a price (an oscillator in a pane of its own) needs a range of its own.
@@ -602,7 +657,7 @@ Two helpers from `/indicators` keep a presenter fast on a long history:
 
 The `DrawingShapeDefinition` interface provides full control over creation, hit-testing, handle layout, and drag behavior:
 
-```tsx
+```ts
 import type { DrawingShapeDefinition } from '@pairlens/fast-financial-charts/types'
 
 const rayShape: DrawingShapeDefinition = {
@@ -624,7 +679,7 @@ const rayShape: DrawingShapeDefinition = {
   // onHandleResize(drawing, handleId, point) => DrawingObject
 }
 
-<FastFinancialChart plugins={{ drawings: [rayShape] }} />
+createChart(element, { ...options, plugins: { drawings: [rayShape] } })
 ```
 
 ### Series primitives
@@ -640,7 +695,7 @@ Attach custom Canvas2D rendering to a series, on one of four layers:
 
 Primitives can render in the chart pane, price axis, and/or time axis. An axis renderer has its 0, 0 in the top left corner of that axis, and is drawn over it on every layer.
 
-```tsx
+```ts
 import type { SeriesPrimitiveInput } from '@pairlens/fast-financial-charts/types'
 
 const volumeProfile: SeriesPrimitiveInput = {
@@ -656,10 +711,10 @@ const volumeProfile: SeriesPrimitiveInput = {
   },
 }
 
-<FastFinancialChart plugins={{ primitives: [volumeProfile] }} />
+createChart(element, { ...options, plugins: { primitives: [volumeProfile] } })
 ```
 
-A primitive is drawn with the chart, so it follows every pan, zoom and tick. When only its own data changed, call `chartRef.current?.redraw()`.
+A primitive is drawn with the chart, so it follows every pan, zoom and tick. When only its own data changed, call `chart.redraw()`.
 
 `width` and `height` in a `paneRenderer` are the plot area, with the axis gutters already subtracted, so they share the coordinate space the candles are drawn in. Use `coords` for anything data-driven and treat `width`/`height` as the drawable bounds.
 
@@ -669,7 +724,7 @@ Coordinate helpers available: `priceToY`, `indexToX`, `timeToX`, `yToPrice`, `xT
 
 Define entirely new series types with custom data formats and Canvas2D rendering. Custom series don't modify the WebGL pipeline: they render as Canvas2D overlays.
 
-```tsx
+```ts
 import type { CustomSeriesDefinition } from '@pairlens/fast-financial-charts/types'
 
 const heatmapDef: CustomSeriesDefinition = {
@@ -691,14 +746,15 @@ const heatmapDef: CustomSeriesDefinition = {
   },
 }
 
-<FastFinancialChart
-  plugins={{ customSeries: [heatmapDef] }}
-  customSeries={[{
+createChart(element, {
+  ...options,
+  plugins: { customSeries: [heatmapDef] },
+  customSeries: [{
     id: 'heat-1',
     type: 'custom:heatmap',
     bars: [{ ts: 1700000000000, value: 64000, intensity: 0.8 }],
-  }]}
-/>
+  }],
+})
 ```
 
 The bars of a custom series are placed by their time. They may start later than the candles, have gaps, or go on after the last candle. `visibleBars` are the ones on screen, `coords.timeToX(ts)` answers for every time, and `coords.indexToX(visibleStartIndex + i)` is where `visibleBars[i]` stands.
@@ -709,23 +765,23 @@ Custom series support optional `compute()` preprocessing, custom `priceRange()` 
 
 Convert between data space and pixel coordinates:
 
-```tsx
-const y = chartRef.current?.priceToCoordinate(64000) // price → Y pixel
-const price = chartRef.current?.coordinateToPrice(150) // Y pixel → price
-const x = chartRef.current?.timeToCoordinate(ts) // timestamp → X pixel
-const ts = chartRef.current?.coordinateToTime(300) // X pixel → timestamp
+```ts
+const y = chart.priceToCoordinate(64000) // price → Y pixel
+const price = chart.coordinateToPrice(150) // Y pixel → price
+const x = chart.timeToCoordinate(ts) // timestamp → X pixel
+const ts = chart.coordinateToTime(300) // X pixel → timestamp
 ```
 
 Right of the last bar `coordinateToTime` answers when the bar there will open. `null` means that the chart has no bars.
 
 ## Data Read-Back APIs
 
-```tsx
-const bars = chartRef.current?.data('BTC-USD') // all bars for series
-const bar = chartRef.current?.dataByIndex(42, 'BTC-USD') // specific bar by index
-const removed = chartRef.current?.pop(10, 'BTC-USD') // remove last 10 bars
-const order = chartRef.current?.seriesOrder() // rendering order
-chartRef.current?.setSeriesOrder(['ETH-USD', 'BTC-USD']) // reorder series
+```ts
+const bars = chart.data('BTC-USD') // all bars for series
+const bar = chart.dataByIndex(42, 'BTC-USD') // specific bar by index
+const removed = chart.pop(10, 'BTC-USD') // remove last 10 bars
+const order = chart.seriesOrder() // rendering order
+chart.setSeriesOrder(['ETH-USD', 'BTC-USD']) // reorder series
 ```
 
 ## AI / MCP Integration
@@ -735,7 +791,7 @@ The package exposes an MCP-compatible tools layer:
 ```ts
 import { createChartMcpAdapter } from '@pairlens/fast-financial-charts/mcp'
 
-const mcp = createChartMcpAdapter(chartRef.current)
+const mcp = createChartMcpAdapter(chart)
 const schema = mcp.getSchema()
 
 await mcp.execute('addIndicator', {
@@ -791,33 +847,63 @@ events in all of them. Any event of `onEvent` can be subscribed to.
 
 Runtime validation rejects malformed payloads for deterministic tool execution.
 
-## Tree-Shakeable Entry Points
+## A wrapper for another framework
 
-Use targeted imports to reduce bundle size:
+What the packages for React, Svelte and Solid do is little, and the core has what it takes: `createChart`, `setOptions`, and `diffOptions`, which compares two sets of options and answers only what is different (or nothing). This is the whole of it for Vue 3:
 
-- `@pairlens/fast-financial-charts`: core engine (no React)
-- `@pairlens/fast-financial-charts/react`: `<FastFinancialChart />`, `<DepthChart />`, hooks
-- `@pairlens/fast-financial-charts/types`
-- `@pairlens/fast-financial-charts/mcp`
-- `@pairlens/fast-financial-charts/indicators`
-- `@pairlens/fast-financial-charts/drawings`
-- `@pairlens/fast-financial-charts/theme`
-- `@pairlens/fast-financial-charts/financial-chart`
-- `@pairlens/fast-financial-charts/depth-chart`
-- `@pairlens/fast-financial-charts/react/financial-chart`
-- `@pairlens/fast-financial-charts/react/depth-chart`
+```vue
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, shallowRef, toRaw, useTemplateRef, watch } from 'vue'
+import { createChart, diffOptions } from '@pairlens/fast-financial-charts'
+import type { Chart, ChartOptions } from '@pairlens/fast-financial-charts'
 
-Every entry point is emitted per-source-file rather than pre-bundled, so all of them share one copy of the module graph no matter how many you import, and `sideEffects: false` lets your bundler drop what you do not touch. Importing all eleven at once produces a ~576 kB unminified browser bundle; a React candlestick chart with indicators lands far below that.
+const { options } = defineProps<{ options: ChartOptions }>()
 
-## Performance Recommendations for Consumers
+const host = useTemplateRef<HTMLDivElement>('host')
+const chart = shallowRef<Chart>()
+defineExpose({ chart })
 
-- Prefer imperative update methods (`applyTick`, `applyTicks`, `appendBar`) for live feeds.
-- Keep `series` prop reference stable after initial mount.
-- Avoid controlling `drawings`/`viewport` unless required by product architecture.
-- Batch incoming ticks before dispatch when possible.
-- Keep `enableHiDpi` enabled only when visual requirements need it on very high-density canvases.
-- Use `snapshotThrottleMs` and consume `onSnapshot` only where needed.
-- Offload non-chart UI work from pointer-move events.
+let given: ChartOptions
+onMounted(() => {
+  given = toRaw(options)
+  chart.value = createChart(host.value!, given)
+})
+watch(
+  () => options,
+  (now) => {
+    const patch = diffOptions(given, toRaw(now))
+    given = toRaw(now)
+    if (patch) chart.value?.setOptions(patch)
+  },
+)
+onBeforeUnmount(() => chart.value?.destroy())
+</script>
+
+<template>
+  <div ref="host"></div>
+</template>
+```
+
+```vue
+<PairChart :options="{ series: [{ id: 'BTC-USD', bars }], timeframe: '1h' }" style="height: 420px" />
+```
+
+Three things to get right in any framework:
+
+- **Give the chart plain data.** Bars inside a deep proxy work, but every read of a price goes through it. Keep them in `shallowRef`, `$state.raw`, a signal, or whatever yours has for that.
+- **Make it where the page is.** `createChart` needs an element, so it belongs in the hook that runs in the browser after mounting, never in one that runs on the server.
+- **Let `chart.state` and `chart.hud` drive what you draw on top.** They are `{ get, subscribe }`, the shape that `useSyncExternalStore`, stores and signals can follow.
+
+Built one that others could use? Open an issue. More packages can join this repository.
+
+## Performance recommendations
+
+- Send prices with `applyTick` and `applyTicks`, never through `series`.
+- Batch ticks that arrive together.
+- Keep the same `bars` array until there are other bars.
+- Read `chart.hud` and `chart.state` only in the small components that show them.
+- Leave out `onHudUpdate` and `onCrosshairMove` when `chart.hud` will do: it tells once per frame, they tell with every move.
+- `performance.enableHiDpi: false` draws a quarter of the pixels on a screen with a density of 2, and looks like it.
 
 ## Architecture
 
@@ -831,15 +917,17 @@ Core goals:
 
 The library is split into three layers:
 
-- Core engine (no React): data stores, render pipeline, interaction model, command bus.
+- Core engine: data stores, render pipeline, interaction model, command bus.
 - Feature modules: indicators, drawings, MCP tooling, theme resolution.
-- React adapter: `<FastFinancialChart />`, imperative ref API, hooks, render slots.
+- `createChart`: puts the canvases on the page, starts the engine, and answers with what may be used of it.
 
-The engine itself is a conductor. Each of its parts does one thing and knows only what it is given, so it can be read, and tested, by itself (`src/core/engine/`):
+React, Svelte and Solid are packages of their own around `createChart`.
+
+The engine itself is a conductor. Each of its parts does one thing and knows only what it is given, so it can be read, and tested, by itself (`packages/core/src/core/engine/`):
 
 | Part | What it does |
 | --- | --- |
-| `chart-engine.ts` | Holds the parts together. Props, data, commands and events come in here |
+| `chart-engine.ts` | Holds the parts together. Options, data, commands and events come in here |
 | `plot.ts` | Where things are: pixels to bars and prices, and back |
 | `viewport-motion.ts` | Pan, throw, zoom and scroll along the time axis |
 | `drawing-editor.ts`, `drawing-history.ts` | Making and moving drawings, undo and redo |
@@ -854,7 +942,7 @@ High-level pipeline:
 1. Parent provides initial `series[]` and config.
 2. Engine builds WebGL2 + Canvas overlay stack.
 3. A frame draws the layers that changed and leaves the others as they are.
-4. Tick/bar updates flow through imperative ref for O(1) hot path updates.
+4. Ticks and bars go straight to the engine, which changes one bar and draws two layers.
 5. Indicators compute in a worker (or inline as a fallback) while the chart goes on drawing.
 6. Parent receives chart events and renders custom UI around chart state.
 
@@ -901,7 +989,7 @@ Why this split:
 - `getBoundingClientRect` is asked once per visit of the pointer: moving it performs no layout recalculation.
 - WebGL context loss recovery: `webglcontextlost` / `webglcontextrestored` handlers re-initialize programs and re-upload buffers.
 - `preserveDrawingBuffer: false` for lower GPU overhead.
-- Shallow-compare guard on React `updateProps`: rest-spread props reference is compared by key before calling engine, eliminating unnecessary work on parent re-renders.
+- Options are compared with the ones before, each the way it needs it: bars by their array, the small ones by what is in them. A render of the page that changes nothing costs the chart nothing.
 - MCP `getData` pagination: `limit`/`offset` params avoid cloning full bar arrays for large datasets.
 - GPU-side viewport transform: NDC conversions moved to vertex shader uniforms. Viewport pan/zoom is O(1) uniform update with no buffer refill. All bars buffered once, and only the ones on screen are drawn.
 - Pre-bucketed z-order cache in PrimitiveRegistry: O(1) render-time lookup per z-order layer, rebuilt lazily on mutation only.

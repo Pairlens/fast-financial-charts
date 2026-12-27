@@ -40,7 +40,7 @@ export const firstDrawings = (): Array<DrawingObject> => [
 ]
 
 export const firstIndicators = (): Array<IndicatorInstanceInput> => [
-  { id: 'average', type: 'EMA', seriesId: 'A', params: { length: 5 } },
+  { id: 'average', type: 'EMA', seriesId: 'A', params: { period: 5 } },
 ]
 
 export const depthAt = (price: number): DepthChartData => ({

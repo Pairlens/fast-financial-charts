@@ -4,15 +4,25 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { CORE, ROOT } from './lib/packages.mjs'
+import { CORE, ROOT, readJson } from './lib/packages.mjs'
 
 const isCore = path.resolve('.') === CORE.dir
 const DOCUMENTS = isCore
   ? ['LICENSE', 'README.md', 'CHANGELOG.md', 'INDICATORS.md']
   : ['LICENSE']
 
+// npm shows them far from their pictures and from each other, so they link to
+// where those are on GitHub.
+const { homepage } = readJson(path.join(ROOT, 'package.json'))
+const withFullLinks = (text) =>
+  text.replace(
+    /(\]\(|(?:href|src)=")(?!https?:|#)(?:\.\/)?([^)"]+)/g,
+    (_, start, link) =>
+      `${start}${homepage}/${start.startsWith('src') ? 'raw' : 'blob'}/main/${link}`,
+  )
 for (const name of DOCUMENTS) {
-  fs.copyFileSync(path.join(ROOT, name), path.resolve(name))
+  const text = fs.readFileSync(path.join(ROOT, name), 'utf8')
+  fs.writeFileSync(path.resolve(name), withFullLinks(text))
 }
 
 // A wrapper is built against the types of the core.

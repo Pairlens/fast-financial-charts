@@ -1,11 +1,11 @@
 # Fast Financial Charts
 
-**A WebGL2 financial charting library for the web.** Candlesticks, 91 built-in indicators, 42 drawing tools, multi-pane layouts, live tick streaming, and an AI control surface. Free and MIT licensed.
+**A WebGL2 financial charting library for the web.** Candlesticks, 91 built-in indicators, 42 drawing tools, multi-pane layouts, live tick streaming, and an AI control surface. In plain TypeScript, React, Svelte or Solid. Free and MIT licensed.
 
 <a href="https://pairlens.finance/charts#play"><img src="docs/assets/open-demo.svg" alt="Open the live demo" height="40" /></a>&nbsp;
 <a href="https://pairlens.finance/charts#style"><img src="docs/assets/open-style.svg" alt="Customize the look" height="40" /></a>
 
-[API guide](docs/API.md) · [Indicators](INDICATORS.md) · [Changelog](CHANGELOG.md) · [Pairlens terminal](https://github.com/Pairlens/trading-terminal)
+[API guide](docs/API.md) · [React](packages/react) · [Svelte](packages/svelte) · [Solid](packages/solid) · [Indicators](INDICATORS.md) · [Changelog](CHANGELOG.md) · [Pairlens terminal](https://github.com/Pairlens/trading-terminal)
 
 [![npm version](https://img.shields.io/npm/v/%40pairlens%2Ffast-financial-charts?label=npm&style=flat-square&labelColor=14110d&color=ddb049)](https://www.npmjs.com/package/@pairlens/fast-financial-charts)
 [![npm downloads](https://img.shields.io/npm/dm/%40pairlens%2Ffast-financial-charts?label=downloads&style=flat-square&labelColor=14110d&color=ddb049)](https://www.npmjs.com/package/@pairlens/fast-financial-charts)
@@ -20,8 +20,9 @@ The [live demo](https://pairlens.finance/charts#play) is this package streaming 
 Reasons you might pick it over the alternatives:
 
 - **You get a lot of chart.** [91 technical indicators](./INDICATORS.md) out of the box, sixteen chart types, 42 trader drawing tools with magnet snapping, price lines and buy/sell markers, multi-pane layouts with resizable separators, log/percent/indexed price scales, localization, and touch support. Most libraries make you build or buy half of this.
-- **It is fast where it matters.** The main series renders as WebGL2 geometry, live ticks flow through an imperative O(1) hot path that bypasses React entirely, and indicators compute in a Web Worker off the main thread. Pan and zoom are single uniform updates on the GPU. It stays smooth with large histories and high-frequency feeds.
-- **It is headless.** The engine owns the canvases and the hot path; your app owns every pixel of UI chrome (toolbars, HUDs, context menus, modals) through events and render slots. No CSS framework dependency, no styles to fight. It drops into ShadCN, Tailwind, or whatever your design system is.
+- **It is fast where it matters.** The main series renders as WebGL2 geometry, live ticks go straight to the chart without a render of your framework, and indicators compute in a Web Worker off the main thread. Pan and zoom are single uniform updates on the GPU. It stays smooth with large histories and high-frequency feeds.
+- **It fits what you build with.** The core is plain TypeScript with no dependencies. React, Svelte 5 and Solid 2 each have a package of their own that works the way that framework does: hooks, `bind:` and snippets, signals.
+- **It is headless.** The engine owns the canvases and the hot path; your app owns every pixel of UI chrome (toolbars, HUDs, context menus, modals) through events and components of your own. No CSS framework dependency, no styles to fight. It drops into ShadCN, Tailwind, or whatever your design system is.
 - **An AI can drive it.** A deterministic, MCP-compatible schema exposes 53 tools (add indicators, draw, navigate, read data back, take screenshots), so an agent or your automation can operate the chart the same way a user does.
 - **No licensing drama.** MIT, for real. No license tiers, no watermark, no attribution requirement, no "contact sales" features, no repo you can read but not ship. Fork it, extend it, sell with it.
 
@@ -31,87 +32,147 @@ The library draws the chart and ships no CSS at all. The frame, the buttons and 
 
 ## Installation
 
-```bash
-bun add @pairlens/fast-financial-charts
-# or
-pnpm add @pairlens/fast-financial-charts
-# or
-npm i @pairlens/fast-financial-charts
+| You build with | Install |
+| --- | --- |
+| TypeScript or JavaScript | `npm i @pairlens/fast-financial-charts` |
+| React 19 | `npm i @pairlens/fast-financial-charts @pairlens/fast-financial-charts-react` |
+| Svelte 5 | `npm i @pairlens/fast-financial-charts @pairlens/fast-financial-charts-svelte` |
+| Solid 2 | `npm i @pairlens/fast-financial-charts @pairlens/fast-financial-charts-solid` |
+
+`bun add`, `pnpm add` and `yarn add` work the same way. The packages have the same version and come out together.
+
+They are ready to use: ES modules with type declarations, no loader and no bundler configuration. Coming from 2.x, where React was part of this package? The [upgrade guide](docs/UPGRADE-3.0.md) is short.
+
+## Quick start
+
+The same chart in each of them: candles with an EMA over them and an RSI in a pane below, and trades that move the last candle. `bars` is a list of `{ ts, open, high, low, close, volume }`, with `ts` in milliseconds. `listenToTrades` stands for your own feed: it calls the chart for every trade and returns how to stop that.
+
+### TypeScript
+
+```ts
+import { createChart } from '@pairlens/fast-financial-charts'
+
+// The chart fills its element, so give that a height.
+const chart = createChart(document.querySelector('#chart')!, {
+  series: [{ id: 'BTC-USD', bars }],
+  timeframe: '1h',
+  indicators: [
+    { type: 'EMA', seriesId: 'BTC-USD', params: { period: 21 } },
+    { type: 'RSI', seriesId: 'BTC-USD', params: { period: 14 } },
+  ],
+})
+
+const stop = listenToTrades('BTC-USD', chart.applyTick)
+
+chart.setOptions({ chartType: 'line' }) // any option, at any time
+
+// When the page moves on:
+stop()
+chart.destroy()
 ```
 
-The package ships prebuilt ESM and CommonJS with type declarations beside both, so it needs no loader, transpiler, or bundler configuration. Every release is gated on a smoke test that packs the tarball, installs it into a clean project, and verifies all eleven subpaths import, require, bundle, and typecheck, alongside `publint --strict` and `are-the-types-wrong`. React is an optional peer dependency: the core engine never imports it, only the `/react` entry points do (React 19+). Details in the [API guide](docs/API.md#package-format).
-
-## Quick start (React)
-
-A candlestick chart with an EMA overlay and an RSI pane:
+### React
 
 ```tsx
-import { useMemo, useRef } from 'react'
-import { FastFinancialChart } from '@pairlens/fast-financial-charts/react'
-import type {
-  FastFinancialChartRef,
-  ChartSeriesInput,
-} from '@pairlens/fast-financial-charts/types'
+import { useEffect, useState } from 'react'
+import { FastFinancialChart } from '@pairlens/fast-financial-charts-react'
+import type { Chart, ChartBar } from '@pairlens/fast-financial-charts'
 
-export function PairChart() {
-  const chartRef = useRef<FastFinancialChartRef>(null)
+export function PairChart({ bars }: { bars: Array<ChartBar> }) {
+  const [chart, setChart] = useState<Chart | null>(null)
 
-  const series = useMemo<ChartSeriesInput[]>(
-    () => [
-      {
-        id: 'BTC-USD',
-        label: 'BTC/USD',
-        bars: [],
-        color: '#22c55e',
-        pricePrecision: 2, // decimal places shown on price axis and crosshair
-      },
-    ],
-    [],
-  )
+  // Trades go straight to the chart: nothing renders for a price.
+  useEffect(() => {
+    if (chart) return listenToTrades('BTC-USD', chart.applyTick)
+  }, [chart])
 
   return (
     <FastFinancialChart
-      ref={chartRef}
-      series={series}
-      style={{ height: 420 }} // the chart fills its box, so give it a height
-      timeframe="1m"
-      defaultViewport={{ type: 'last-bars', bars: 200 }}
+      ref={setChart}
+      style={{ height: 420 }}
+      series={[{ id: 'BTC-USD', bars }]}
+      timeframe="1h"
       indicators={[
-        {
-          type: 'EMA',
-          seriesId: 'BTC-USD',
-          params: { period: 21 },
-          pane: 'overlay',
-        },
-        {
-          type: 'RSI',
-          seriesId: 'BTC-USD',
-          params: { period: 14 },
-          pane: 'separate',
-        },
+        { type: 'EMA', seriesId: 'BTC-USD', params: { period: 21 } },
+        { type: 'RSI', seriesId: 'BTC-USD', params: { period: 14 } },
       ]}
     />
   )
 }
 ```
 
-Prefer no framework? The core engine (`@pairlens/fast-financial-charts`) has zero React imports and drives the same chart imperatively.
+[More about React](packages/react): hooks, overlays, server rendering.
 
-## Live tick streaming
+### Svelte
 
-Use ref methods for high-frequency updates to avoid React rerender churn. Same-bucket ticks mutate the last bar in place; the render path is a single GPU uniform update:
+```svelte
+<script lang="ts">
+  import { FastFinancialChart } from '@pairlens/fast-financial-charts-svelte'
+  import type { Chart, ChartBar } from '@pairlens/fast-financial-charts'
+
+  let { bars }: { bars: Array<ChartBar> } = $props()
+  let chart = $state.raw<Chart | null>(null)
+
+  // Trades go straight to the chart: nothing on the page runs for a price.
+  $effect(() => {
+    if (chart) return listenToTrades('BTC-USD', chart.applyTick)
+  })
+</script>
+
+<FastFinancialChart
+  bind:chart
+  style="height: 420px"
+  series={[{ id: 'BTC-USD', bars }]}
+  timeframe="1h"
+  indicators={[
+    { type: 'EMA', seriesId: 'BTC-USD', params: { period: 21 } },
+    { type: 'RSI', seriesId: 'BTC-USD', params: { period: 14 } },
+  ]}
+/>
+```
+
+[More about Svelte](packages/svelte): what can be bound, snippets, server rendering.
+
+### Solid
 
 ```tsx
-chartRef.current?.applyTick({
+import { FastFinancialChart } from '@pairlens/fast-financial-charts-solid'
+import type { ChartBar } from '@pairlens/fast-financial-charts'
+
+export const PairChart = (props: { bars: Array<ChartBar> }) => (
+  <FastFinancialChart
+    style={{ height: '420px' }}
+    series={[{ id: 'BTC-USD', bars: props.bars }]}
+    timeframe="1h"
+    indicators={[
+      { type: 'EMA', seriesId: 'BTC-USD', params: { period: 21 } },
+      { type: 'RSI', seriesId: 'BTC-USD', params: { period: 14 } },
+    ]}
+    // Trades go straight to the chart. What this returns is the clean-up.
+    onReady={(chart) => listenToTrades('BTC-USD', chart.applyTick)}
+  />
+)
+```
+
+[More about Solid](packages/solid): signals, overlays, server rendering.
+
+Every option of the [API guide](docs/API.md) is a property of the object in plain TypeScript and a prop in the others, with the same name. A small app written in all four is in [`examples`](examples). Something else, such as Vue or Angular? [A wrapper is about forty lines](docs/API.md#a-wrapper-for-another-framework).
+
+## Live prices
+
+Prices do not go through props. They go to the chart itself, which is what `createChart` returns and what a wrapper hands you. A trade within the last candle rewrites that one candle on the graphics card:
+
+```ts
+chart.applyTick({
   seriesId: 'BTC-USD',
   ts: Date.now(),
   price: 64020.5,
   volume: 0.12,
 })
 
-chartRef.current?.applyTicks(batchOfTicks) // burst ingestion for busy feeds
+chart.applyTicks(batchOfTicks) // many at once, for busy feeds
 
-chartRef.current?.appendBar({
+chart.appendBar({
   seriesId: 'BTC-USD',
   bar: {
     ts: 1739990400000,
@@ -131,7 +192,7 @@ The `/mcp` entry point exposes the whole chart as 53 deterministic, schema-valid
 ```ts
 import { createChartMcpAdapter } from '@pairlens/fast-financial-charts/mcp'
 
-const mcp = createChartMcpAdapter(chartRef.current)
+const mcp = createChartMcpAdapter(chart)
 
 await mcp.execute('addIndicator', {
   type: 'RSI',
@@ -146,7 +207,7 @@ Agents can also subscribe to chart events (`indicatorComputeComplete`, `drawings
 
 <a href="docs/API.md"><img src="docs/assets/box.webp" alt="91 indicators built in, 42 drawing tools, 16 chart types, 53 tools for an AI agent, 4 price scale modes and 0 CSS classes to fight" width="100%" /></a>
 
-Everything below is configured through props on one component (or the equivalent imperative API). The [API guide](docs/API.md) covers each with code:
+Everything below is an option of the chart, or something you can ask it. The [API guide](docs/API.md) covers each with code:
 
 | Area                                                                     | Highlights                                                                                                            |
 | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
@@ -157,41 +218,43 @@ Everything below is configured through props on one component (or the equivalent
 | [Price & time scales](docs/API.md#price-scale-modes)                     | Normal, log, percentage, indexed-to-100; full time-scale and crosshair control                                        |
 | [Multi-series compare](docs/API.md#multi-series-and-compare-modes)       | Indexed, price, and dual-axis comparison of multiple instruments                                                      |
 | [Theming & localization](docs/API.md#theming)                            | Runtime partial theme overrides, light/dark presets, locale-aware axes and formatters                                 |
-| [Headless composition](docs/API.md#headless-composition-shadcn-friendly) | Events and render slots for your own toolbars, HUDs, and context menus                                                |
+| [Headless composition](docs/API.md#headless-composition)                 | Your own toolbars, HUDs, and context menus, fed by the chart                                                          |
 | [Extensibility](docs/API.md#extensibility-indicators-and-drawings)       | Custom indicators, drawing shapes, series primitives, and custom series types                                         |
-| [Depth chart](docs/API.md#tree-shakeable-entry-points)                   | `<DepthChart />` ships alongside the financial chart                                                                  |
+| [Depth chart](docs/API.md#entry-points)                                  | The depth of an order book, in 10 kB of its own                                                                       |
 
-Eleven tree-shakeable entry points (`/react`, `/mcp`, `/indicators`, `/drawings`, `/theme`, ...) share one module graph; a React candlestick chart with indicators lands well under the ~576 kB unminified full bundle. [Entry point list](docs/API.md#tree-shakeable-entry-points).
+A page with a chart loads about 51 kB (brotli) of JavaScript, all 91 indicators and 42 drawing tools included. The formulas of the indicators come with the worker that computes them. [What is in which entry point](docs/API.md#entry-points).
 
 ## Documentation
 
-- [API guide](docs/API.md): every configuration surface, with code
+- [API guide](docs/API.md): every option and everything a chart can be asked, with code
+- [React](packages/react), [Svelte](packages/svelte), [Solid](packages/solid): what is special about each
+- [Upgrade from 2.x](docs/UPGRADE-3.0.md)
 - [Indicator reference](INDICATORS.md): all 91 indicators with parameters and pane types
 - [Live demo](https://pairlens.finance/charts): the package running in your browser
 - [Changelog](CHANGELOG.md)
 
 ## Development
 
-From package root:
+One repository, four packages, one version:
+
+| Folder | Package |
+| --- | --- |
+| [`packages/core`](packages/core) | `@pairlens/fast-financial-charts` |
+| [`packages/react`](packages/react) | `@pairlens/fast-financial-charts-react` |
+| [`packages/svelte`](packages/svelte) | `@pairlens/fast-financial-charts-svelte` |
+| [`packages/solid`](packages/solid) | `@pairlens/fast-financial-charts-solid` |
 
 ```bash
-bun run typecheck        # tsc over src and its tests
-bun run test             # unit + benchmark tests
-bun run build            # emit dist/esm + dist/cjs into ./dist
+bun install
+bun run build            # the core, then the others against its types
+bun run typecheck        # needs a build
+bun run test             # the core
+bun run test:browser     # every framework in a real Chrome (CHROME=<path> for another one)
 bun run lint:package     # publint --strict + are-the-types-wrong
-bun run smoke            # pack, install into a clean project, import/require/bundle/typecheck it
+bun run smoke            # pack, install somewhere else, use it with Node, Vite, esbuild and TypeScript 5, 6 and 7
 ```
 
-`build` runs `scripts/build.mjs`: `tsc` emits per-file ESM plus declarations into `dist/esm`, every relative specifier is rewritten to an explicit `./x.js` (the build fails if one cannot be resolved on disk), and the result is transpiled to `dist/cjs`. It also runs automatically on `prepack`, so `npm pack` and `npm publish` can never ship a stale or missing `dist`.
-
-## Releasing (maintainers)
-
-Releases are published to NPM by CI (`.github/workflows/publish.yml`) whenever a `v*` tag is pushed. The workflow re-runs typecheck, tests, the package lint and the consumer smoke test, verifies the tag matches `package.json`, and publishes with [provenance](https://docs.npmjs.com/generating-provenance-statements). It authenticates via [trusted publishing](https://docs.npmjs.com/trusted-publishers) (OIDC, no token secret): the trusted publisher is configured on the package's npm access page (GitHub org `Pairlens`, repo `@pairlens/fast-financial-charts`, workflow `publish.yml`).
-
-```bash
-npm version minor        # bumps package.json and creates the vX.Y.Z tag
-git push origin main --follow-tags
-```
+To see one while you work on it: `cd examples/react && bun run dev`. How a release goes out is in [docs/RELEASING.md](docs/RELEASING.md).
 
 ## License
 

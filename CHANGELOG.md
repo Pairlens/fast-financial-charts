@@ -1,7 +1,71 @@
 # Changelog
 
-All notable changes to `@pairlens/fast-financial-charts` are documented here.
+All notable changes to `@pairlens/fast-financial-charts` and its packages for
+React, Svelte and Solid are documented here. They have the same version.
 This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 3.0.0
+
+The chart and React are two packages now, and Svelte 5 and Solid 2 have one each.
+There is an [upgrade guide](docs/UPGRADE-3.0.md).
+
+### Added
+
+- **`createChart(element, options)`.** A chart in plain TypeScript, without a
+  framework and without canvases to set up. `setOptions` changes any part of it at
+  any time and `destroy` takes it off the page. `createDepthChart` works the same.
+
+- **[`@pairlens/fast-financial-charts-react`](packages/react)** for React 19.
+  Components inside the chart can ask it: `useChart`, `useChartState`, which
+  renders when the part you select has changed, and `useChartHud`.
+
+- **[`@pairlens/fast-financial-charts-svelte`](packages/svelte)** for Svelte 5,
+  with runes and snippets. `bind:chart`, `bind:drawings`, `bind:indicators`,
+  `bind:viewport` and `bind:activeTool` go both ways.
+
+- **[`@pairlens/fast-financial-charts-solid`](packages/solid)** for Solid 2, with
+  signals and stores. It renders on a server too.
+
+- **`chart.state` and `chart.hud`** can be asked and listened to: what the chart
+  shows, and what is under the pointer. That and `diffOptions` is what a wrapper
+  for another framework needs. The API guide has one for Vue in 40 lines.
+
+- **`onIndicatorsChange`** tells which indicators there are when an agent or a
+  command has changed them.
+
+### Changed
+
+- **A fifth less to load.** A page with a chart takes 203 kB of JavaScript, 51 kB
+  with brotli. It was 251 kB, and 257 kB with React. The formulas of the 91
+  indicators come with the worker that computes them, and the schemas of the 53
+  tools for agents with `/mcp`.
+
+- **Options do what they say.** A changed `indicators`, `drawings`, `viewport` or
+  `activeTool` is shown. In 2.x three of them were ignored unless `controlled` was
+  on. The callbacks tell what the chart or its user changed, and not what the host
+  has just set.
+
+- **An answer that comes late does not pull the chart back.** An app that keeps
+  the drawings hands them back a moment after it was told. While somebody drags,
+  that is an older state, and the chart knows it.
+
+- **Only what is different reaches the chart.** Options are compared with the ones
+  before, bars by their array and the small ones by what is in them. A render of
+  the page that changes nothing costs the chart nothing, also with lists and
+  objects written in place.
+
+- **ES modules only.** Node 20.19 and newer can `require()` them.
+
+### Removed
+
+- The entry points `/react`, `/react/financial-chart`, `/react/depth-chart` and
+  `/financial-chart`.
+- `ChartEngine` and `DepthChartEngine` as something to make yourself. `createChart`
+  and `createDepthChart` do it.
+- `controlled`, `<FastFinancialChartCanvas>`, `useFastChartController`,
+  `useFastChartMcp`, `useFastChartTheme` and `useFastChartDrawings`.
+- `renderIndicatorPaneHeader`, and `supportsIncremental` and `backend` of
+  `IndicatorDefinition`. None of them did anything.
 
 ## 2.4.0
 
