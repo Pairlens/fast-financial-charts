@@ -4,6 +4,7 @@ import type {
   ChartCommand,
   ChartCommandResult,
   ChartEvent,
+  ChartEventLog,
   ChartSnapshot,
   DrawingObject,
   IndicatorComputation,
@@ -16,7 +17,11 @@ export type CommandBusAdapters = {
   subscribeEvents: (events: Array<ChartEvent['type']>) => {
     subscriptionId: string
   }
-  unsubscribeEvents: (events: Array<ChartEvent['type']>) => { removed: number }
+  unsubscribeEvents: (
+    events: Array<ChartEvent['type']>,
+    subscriptionId?: string,
+  ) => { removed: number }
+  getEvents: (subscriptionId?: string) => ChartEventLog
   undo: () => void
   redo: () => void
   resetDrawingHistory: () => void
@@ -187,7 +192,15 @@ export class CommandBus {
         }
         case 'unsubscribeEvents': {
           return this.store.executeResult(
-            this.adapters.unsubscribeEvents(command.payload.events),
+            this.adapters.unsubscribeEvents(
+              command.payload.events,
+              command.payload.subscriptionId,
+            ),
+          )
+        }
+        case 'getEvents': {
+          return this.store.executeResult(
+            this.adapters.getEvents(command.payload?.subscriptionId),
           )
         }
         case 'screenshot': {

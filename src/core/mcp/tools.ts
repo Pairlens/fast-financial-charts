@@ -1,3 +1,4 @@
+import { CHART_EVENT_TYPES } from './event-log'
 import type { MCPToolSchema } from '../../types'
 
 export const CHART_MCP_TOOLS: Array<MCPToolSchema> = [
@@ -263,7 +264,8 @@ export const CHART_MCP_TOOLS: Array<MCPToolSchema> = [
   },
   {
     name: 'subscribeEvents',
-    description: 'Subscribe to chart events for AI workflows.',
+    description:
+      'Start writing down these chart events. Read them with getEvents.',
     parameters: {
       type: 'object',
       properties: {
@@ -271,15 +273,7 @@ export const CHART_MCP_TOOLS: Array<MCPToolSchema> = [
           type: 'array',
           items: {
             type: 'string',
-            enum: [
-              'contextmenu',
-              'hover',
-              'hudUpdate',
-              'drawingsChange',
-              'indicatorsChange',
-              'stateChange',
-              'indicatorComputeComplete',
-            ],
+            enum: CHART_EVENT_TYPES,
           },
         },
       },
@@ -289,7 +283,8 @@ export const CHART_MCP_TOOLS: Array<MCPToolSchema> = [
   },
   {
     name: 'unsubscribeEvents',
-    description: 'Unsubscribe event types from existing subscriptions.',
+    description:
+      'Stop writing down these event types, in every subscription or in one.',
     parameters: {
       type: 'object',
       properties: {
@@ -297,19 +292,22 @@ export const CHART_MCP_TOOLS: Array<MCPToolSchema> = [
           type: 'array',
           items: {
             type: 'string',
-            enum: [
-              'contextmenu',
-              'hover',
-              'hudUpdate',
-              'drawingsChange',
-              'indicatorsChange',
-              'stateChange',
-              'indicatorComputeComplete',
-            ],
+            enum: CHART_EVENT_TYPES,
           },
         },
+        subscriptionId: { type: 'string' },
       },
       required: ['events'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'getEvents',
+    description:
+      'What happened on the chart since the last call, of the events subscribed to.',
+    parameters: {
+      type: 'object',
+      properties: { subscriptionId: { type: 'string' } },
       additionalProperties: false,
     },
   },

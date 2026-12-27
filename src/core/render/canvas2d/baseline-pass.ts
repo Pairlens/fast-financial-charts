@@ -13,7 +13,7 @@ export type BaselinePassInput = {
   bars: Array<ChartBar>
   viewport: ChartViewport
   projection: PriceProjection
-  baseline: BaselineConfig
+  baseline?: BaselineConfig
   priceAxisWidth: number
 }
 
@@ -29,7 +29,7 @@ export const renderBaselinePass = (input: BaselinePassInput): void => {
     bars,
     viewport,
     projection,
-    baseline,
+    baseline = {},
     priceAxisWidth,
   } = input
 
@@ -45,10 +45,11 @@ export const renderBaselinePass = (input: BaselinePassInput): void => {
 
   // Kept on the plot: the two halves are clipped to it, and a base outside the
   // visible range leaves the whole plot to one of them.
-  const baselineY = Math.max(
-    0,
-    Math.min(chartHeight, projection.toY(baseline.baseValue)),
-  )
+  const { baseValue } = baseline
+  const baselineY =
+    baseValue === undefined
+      ? chartHeight / 2
+      : Math.max(0, Math.min(chartHeight, projection.toY(baseValue)))
 
   // Build points array
   const points: Array<{ x: number; y: number }> = []

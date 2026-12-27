@@ -72,7 +72,8 @@ export type ChartPluginConfig = {
 }
 
 export type BaselineConfig = {
-  baseValue: number
+  /** Left out, the base is the middle of the plot. */
+  baseValue?: number
   topFillColor?: string
   bottomFillColor?: string
   topLineColor?: string

@@ -101,8 +101,10 @@ export type ChartCommand =
   | { type: 'subscribeEvents'; payload: { events: Array<ChartEvent['type']> } }
   | {
       type: 'unsubscribeEvents'
-      payload: { events: Array<ChartEvent['type']> }
+      payload: { events: Array<ChartEvent['type']>; subscriptionId?: string }
     }
+  /** What happened since the last time this was asked, of what was subscribed to. */
+  | { type: 'getEvents'; payload?: { subscriptionId?: string } }
   | { type: 'screenshot'; payload?: Record<string, never> }
   | { type: 'undo'; payload?: Record<string, never> }
   | { type: 'redo'; payload?: Record<string, never> }

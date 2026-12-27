@@ -106,7 +106,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.EMA,
       presenter: emaPresenter,
-      supportsIncremental: true,
     })
 
     add({
@@ -114,7 +113,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.SMA,
       presenter: smaPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -122,7 +120,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.VWAP,
       presenter: vwapPresenter,
-      supportsIncremental: true,
     })
 
     add({
@@ -130,7 +127,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.BollingerBands,
       presenter: bandPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -138,7 +134,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.RSI,
       presenter: rsiPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -146,7 +141,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.MACD,
       presenter: macdPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -154,7 +148,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.ATR,
       presenter: atrPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -162,7 +155,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.Volume,
       presenter: volumePresenter,
-      supportsIncremental: true,
     })
 
     // Tier 1
@@ -171,7 +163,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.Stochastic,
       presenter: stochasticPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -179,7 +170,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.StochRSI,
       presenter: stochRsiPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -187,7 +177,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.SuperTrend,
       presenter: supertrendPresenter,
-      supportsIncremental: true,
     })
 
     add({
@@ -195,7 +184,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.Ichimoku,
       presenter: ichimokuPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -203,7 +191,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.ADX,
       presenter: adxPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -211,7 +198,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.OBV,
       presenter: obvPresenter,
-      supportsIncremental: true,
     })
 
     add({
@@ -219,7 +205,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.DonchianChannels,
       presenter: bandPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -227,7 +212,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.KeltnerChannels,
       presenter: bandPresenter,
-      supportsIncremental: false,
     })
 
     // Tier 2
@@ -236,7 +220,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.WilliamsR,
       presenter: williamsRPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -244,7 +227,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.ParabolicSAR,
       presenter: parabolicSarPresenter,
-      supportsIncremental: true,
     })
 
     add({
@@ -252,7 +234,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.MFI,
       presenter: mfiPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -260,7 +241,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.CMF,
       presenter: cmfPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -268,7 +248,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.AD,
       presenter: adPresenter,
-      supportsIncremental: true,
     })
 
     add({
@@ -276,7 +255,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.ROC,
       presenter: rocPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -284,7 +262,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.WMA,
       presenter: smaPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -292,7 +269,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.DEMA,
       presenter: emaPresenter,
-      supportsIncremental: true,
     })
 
     add({
@@ -300,7 +276,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.TEMA,
       presenter: emaPresenter,
-      supportsIncremental: true,
     })
 
     // Tier 3
@@ -309,7 +284,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.Aroon,
       presenter: aroonPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -317,7 +291,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.Momentum,
       presenter: momentumPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -325,7 +298,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.CCI,
       presenter: cciPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -333,7 +305,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.Alligator,
       presenter: alligatorPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -341,7 +312,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.BBPercent,
       presenter: bbPercentPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -349,7 +319,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.TRIX,
       presenter: trixPresenter,
-      supportsIncremental: false,
     })
 
     // Tier 4
@@ -358,7 +327,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.HMA,
       presenter: smaPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -366,7 +334,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.VWMA,
       presenter: smaPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -374,7 +341,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.ALMA,
       presenter: smaPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -382,7 +348,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.KAMA,
       presenter: emaPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -390,7 +355,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.AwesomeOscillator,
       presenter: awesomeOscillatorPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -398,7 +362,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.ChoppinessIndex,
       presenter: choppinessPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -406,7 +369,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.FisherTransform,
       presenter: fisherPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -414,7 +376,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.VortexIndicator,
       presenter: vortexPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -422,7 +383,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.UltimateOscillator,
       presenter: ultimateOscillatorPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -430,7 +390,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.CoppockCurve,
       presenter: coppockPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -438,7 +397,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.KST,
       presenter: kstPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -446,7 +404,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.ElderForceIndex,
       presenter: elderForcePresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -454,7 +411,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.KlingerOscillator,
       presenter: klingerPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -462,7 +418,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.BBWidth,
       presenter: bbWidthPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -470,7 +425,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.HistoricalVolatility,
       presenter: historicalVolPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -478,7 +432,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.PivotPoints,
       presenter: pivotPointsPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -486,7 +439,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.DPO,
       presenter: dpoPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -494,7 +446,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.WilliamsFractal,
       presenter: williamsFractalPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -502,7 +453,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.ZigZag,
       presenter: zigzagPresenter,
-      supportsIncremental: false,
     })
 
     // Tier 5
@@ -511,7 +461,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.SMMA,
       presenter: smaPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -519,7 +468,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.LSMA,
       presenter: smaPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -527,7 +475,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.McGinleyDynamic,
       presenter: emaPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -535,7 +482,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.CMO,
       presenter: cmoPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -543,7 +489,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.RVI,
       presenter: rviPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -551,7 +496,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.TSI,
       presenter: tsiPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -559,7 +503,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.SMIErgodic,
       presenter: smiErgodicPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -567,7 +510,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.ConnorsRSI,
       presenter: rsiPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -575,7 +517,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.BalanceOfPower,
       presenter: bopPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -583,7 +524,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.PVT,
       presenter: obvPresenter,
-      supportsIncremental: true,
     })
 
     add({
@@ -591,7 +531,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.EaseOfMovement,
       presenter: eomPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -599,7 +538,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.VolumeOscillator,
       presenter: volumeOscPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -607,7 +545,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.NetVolume,
       presenter: netVolumePresenter,
-      supportsIncremental: true,
     })
 
     add({
@@ -615,7 +552,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.StandardDeviation,
       presenter: stdDevPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -623,7 +559,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.ChaikinVolatility,
       presenter: chaikinVolPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -631,7 +566,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.ChaikinOscillator,
       presenter: chaikinOscPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -639,7 +573,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.MassIndex,
       presenter: massIndexPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -647,7 +580,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.ChandeKrollStop,
       presenter: chandeKrollStopPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -655,7 +587,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.RelativeVolatilityIndex,
       presenter: rsiPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -663,7 +594,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.AcceleratorOscillator,
       presenter: awesomeOscillatorPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -671,7 +601,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.Envelopes,
       presenter: envelopesPresenter,
-      supportsIncremental: false,
     })
 
     // Tier 6
@@ -680,7 +609,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.MACross,
       presenter: maCrossPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -688,7 +616,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.EMACross,
       presenter: emaCrossPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -696,7 +623,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.MAWithEMACross,
       presenter: maWithEmaCrossPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -704,7 +630,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.MovingAverageChannel,
       presenter: envelopesPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -712,7 +637,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.MovingAverageMultiple,
       presenter: multiMaPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -720,7 +644,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.GuppyMMA,
       presenter: guppyPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -728,7 +651,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.MovingAverageHamming,
       presenter: smaPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -736,7 +658,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.PriceChannel,
       presenter: bandPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -744,7 +665,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.LinearRegressionCurve,
       presenter: smaPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -752,7 +672,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.LinearRegressionSlope,
       presenter: linRegSlopePresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -760,7 +679,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.AccumulativeSwingIndex,
       presenter: obvPresenter,
-      supportsIncremental: true,
     })
 
     add({
@@ -768,7 +686,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.PriceOscillator,
       presenter: priceOscPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -776,7 +693,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.DirectionalMovement,
       presenter: directionalMovementPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -784,7 +700,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.AveragePrice,
       presenter: smaPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -792,7 +707,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.MedianPrice,
       presenter: smaPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -800,7 +714,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.TypicalPrice,
       presenter: smaPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -808,7 +721,6 @@ export class DefaultIndicatorRegistry {
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.FiftyTwoWeekHighLow,
       presenter: bandPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -816,7 +728,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.TrendStrengthIndex,
       presenter: rsiPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -824,7 +735,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.RankCorrelationIndex,
       presenter: rankCorrelationPresenter,
-      supportsIncremental: false,
     })
 
     add({
@@ -832,7 +742,6 @@ export class DefaultIndicatorRegistry {
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.MajorityRule,
       presenter: rsiPresenter,
-      supportsIncremental: false,
     })
   }
 }

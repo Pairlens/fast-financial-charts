@@ -22,7 +22,7 @@ Reasons you might pick it over the alternatives:
 - **You get a lot of chart.** [91 technical indicators](./INDICATORS.md) out of the box, sixteen chart types, 42 trader drawing tools with magnet snapping, price lines and buy/sell markers, multi-pane layouts with resizable separators, log/percent/indexed price scales, localization, and touch support. Most libraries make you build or buy half of this.
 - **It is fast where it matters.** The main series renders as WebGL2 geometry, live ticks flow through an imperative O(1) hot path that bypasses React entirely, and indicators compute in a Web Worker off the main thread. Pan and zoom are single uniform updates on the GPU. It stays smooth with large histories and high-frequency feeds.
 - **It is headless.** The engine owns the canvases and the hot path; your app owns every pixel of UI chrome (toolbars, HUDs, context menus, modals) through events and render slots. No CSS framework dependency, no styles to fight. It drops into ShadCN, Tailwind, or whatever your design system is.
-- **An AI can drive it.** A deterministic, MCP-compatible schema exposes 52 tools (add indicators, draw, navigate, read data back, take screenshots), so an agent or your automation can operate the chart the same way a user does.
+- **An AI can drive it.** A deterministic, MCP-compatible schema exposes 53 tools (add indicators, draw, navigate, read data back, take screenshots), so an agent or your automation can operate the chart the same way a user does.
 - **No licensing drama.** MIT, for real. No license tiers, no watermark, no attribution requirement, no "contact sales" features, no repo you can read but not ship. Fork it, extend it, sell with it.
 
 <a href="https://pairlens.finance/charts#style"><img src="docs/assets/look.webp" alt="Will it match my app? It has no look. The same market drawn three times: a black line on paper, candles on pink, and hollow green candles on a 1983 computer" width="100%" /></a>
@@ -126,7 +126,7 @@ chartRef.current?.appendBar({
 
 ## Let an AI drive it
 
-The `/mcp` entry point exposes the whole chart as 52 deterministic, schema-validated tools. Wire it to an agent and it can add indicators, draw, navigate, read values back, and take screenshots, the same way a user does:
+The `/mcp` entry point exposes the whole chart as 53 deterministic, schema-validated tools. Wire it to an agent and it can add indicators, draw, navigate, read values back, and take screenshots, the same way a user does:
 
 ```ts
 import { createChartMcpAdapter } from '@pairlens/fast-financial-charts/mcp'
@@ -144,7 +144,7 @@ Agents can also subscribe to chart events (`indicatorComputeComplete`, `drawings
 
 ## What's in the box
 
-<a href="docs/API.md"><img src="docs/assets/box.webp" alt="91 indicators built in, 42 drawing tools, 16 chart types, 52 tools for an AI agent, 4 price scale modes and 0 CSS classes to fight" width="100%" /></a>
+<a href="docs/API.md"><img src="docs/assets/box.webp" alt="91 indicators built in, 42 drawing tools, 16 chart types, 53 tools for an AI agent, 4 price scale modes and 0 CSS classes to fight" width="100%" /></a>
 
 Everything below is configured through props on one component (or the equivalent imperative API). The [API guide](docs/API.md) covers each with code:
 
