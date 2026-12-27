@@ -3,7 +3,7 @@
 All notable changes to `@pairlens/fast-financial-charts` are documented here.
 This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## 2.3.0
 
 ### Added
 
@@ -42,7 +42,7 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
     values that changed. Every indicator used to be sent all bars, and send back
     all values, about eleven times a second.
 
-- **45 kB less code** for all entry points together, and nothing of the API gone.
+- **40 kB less code** for all entry points together, and nothing of the API gone.
 
 - **Keyboard shortcuts go to one chart,** the one the pointer was on last. With
   several charts on a page, undo and delete worked in all of them at once.

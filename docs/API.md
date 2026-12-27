@@ -771,7 +771,7 @@ Use targeted imports to reduce bundle size:
 - `@pairlens/fast-financial-charts/react/financial-chart`
 - `@pairlens/fast-financial-charts/react/depth-chart`
 
-Every entry point is emitted per-source-file rather than pre-bundled, so all of them share one copy of the module graph no matter how many you import, and `sideEffects: false` lets your bundler drop what you do not touch. Importing all eleven at once produces a ~574 kB unminified browser bundle; a React candlestick chart with indicators lands far below that.
+Every entry point is emitted per-source-file rather than pre-bundled, so all of them share one copy of the module graph no matter how many you import, and `sideEffects: false` lets your bundler drop what you do not touch. Importing all eleven at once produces a ~576 kB unminified browser bundle; a React candlestick chart with indicators lands far below that.
 
 ## Performance Recommendations for Consumers
 
