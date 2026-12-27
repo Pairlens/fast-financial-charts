@@ -3,3 +3,7 @@ dist/
 *.log
 .DS_Store
 .gitnexus
+
+# Copied from the root when a package is packed.
+/packages/*/LICENSE
+/packages/core/*.md

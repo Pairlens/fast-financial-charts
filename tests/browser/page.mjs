@@ -2,6 +2,8 @@
 
 import { build, createServer, preview } from 'vite'
 import { chromium } from 'playwright-core'
+import fs from 'node:fs'
+import { createServer as createHttpServer } from 'node:http'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -113,4 +115,86 @@ export const paintedRows = async (page, layer) => {
     }
     return rows
   })
+}
+
+const CASES = path.resolve(EXAMPLES, '../tests/cases')
+
+/** What a page needs of Vite. React comes as CommonJS, which has to be bundled. */
+const CONFIGS = {
+  react: async () => ({
+    plugins: [(await import('@vitejs/plugin-react')).default()],
+    bundled: [
+      'react',
+      'react/jsx-dev-runtime',
+      'react/jsx-runtime',
+      'react-dom',
+      'react-dom/client',
+    ],
+  }),
+  svelte: async () => ({
+    plugins: [
+      (await import('@sveltejs/vite-plugin-svelte')).svelte({
+        configFile: false,
+      }),
+    ],
+    bundled: [],
+  }),
+  solid: async () => ({
+    plugins: [(await import('@solidjs/vite-plugin')).default({ ssr: true })],
+    bundled: [],
+  }),
+}
+
+/**
+ * Serves a page of tests/cases as an app with server rendering would: the
+ * markup is made here, and the page takes over from there.
+ */
+export const serveRendered = async (name) => {
+  const root = path.join(CASES, name)
+  const { plugins, bundled } = await CONFIGS[name]()
+  const server = createHttpServer()
+  const vite = await createServer({
+    root,
+    configFile: false,
+    cacheDir: path.join(root, 'node_modules/.vite'),
+    plugins,
+    appType: 'custom',
+    logLevel: 'error',
+    // All known beforehand: finding one more would load the page again.
+    optimizeDeps: { noDiscovery: true, include: bundled },
+    server: { middlewareMode: true, hmr: { server }, watch: null },
+  })
+  const entry = name === 'svelte' ? '/server.ts' : '/server.tsx'
+  const respond = async (url) => {
+    const template = await vite.transformIndexHtml(
+      url,
+      fs.readFileSync(path.join(root, 'index.html'), 'utf8'),
+    )
+    const { render } = await vite.ssrLoadModule(entry)
+    const { head, body } = await render()
+    return template
+      .replace('<!--head-->', () => head)
+      .replace('<!--app-->', () => body)
+  }
+  server.on('request', (request, response) => {
+    vite.middlewares(request, response, async () => {
+      try {
+        const html = await respond(request.url)
+        response.setHeader('content-type', 'text/html')
+        response.end(html)
+      } catch (error) {
+        response.statusCode = 500
+        response.end(String(error?.stack ?? error))
+      }
+    })
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  return {
+    url: `http://127.0.0.1:${server.address().port}/`,
+    stop: async () => {
+      await vite.close()
+      server.closeAllConnections()
+      server.close()
+    },
+  }
 }

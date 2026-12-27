@@ -72,7 +72,6 @@
     "build": "node ../../scripts/build.mjs",
     "typecheck": "tsc && tsc --project tsconfig.test.json",
     "test": "bun test src/__tests__/*.test.ts",
-    "lint:package": "publint --strict && attw --pack . --profile esm-only",
     "prepack": "node ../../scripts/prepack.mjs"
   },
   "devDependencies": {

@@ -44,7 +44,6 @@
   "scripts": {
     "build": "node ../../scripts/build.mjs",
     "typecheck": "tsc",
-    "lint:package": "publint --strict && attw --pack . --profile esm-only",
     "prepack": "node ../../scripts/prepack.mjs"
   },
   "peerDependencies": {

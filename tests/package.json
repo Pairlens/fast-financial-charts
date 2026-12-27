@@ -3,10 +3,28 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test --test-concurrency=1 browser/*.test.mjs"
+    "test": "node --test browser/*.test.mjs",
+    "typecheck": "tsc --project cases/react && tsc --project cases/solid && svelte-check --workspace cases/svelte --fail-on-warnings"
   },
   "devDependencies": {
+    "@pairlens/fast-financial-charts": "workspace:*",
+    "@pairlens/fast-financial-charts-react": "workspace:*",
+    "@pairlens/fast-financial-charts-solid": "workspace:*",
+    "@pairlens/fast-financial-charts-svelte": "workspace:*",
+    "@solidjs/vite-plugin": "^3.0.1",
+    "@solidjs/web": "^2.0.6",
+    "@sveltejs/ts-content-mapper": "^0.2.2",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
     "playwright-core": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "solid-js": "^2.0.6",
+    "svelte": "^5.63.0",
+    "svelte-check": "^4.8.2",
+    "typescript": "^7.1.2",
     "vite": "^8.4.6"
   }
 }

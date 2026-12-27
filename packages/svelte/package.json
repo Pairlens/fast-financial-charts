@@ -44,7 +44,6 @@
   "scripts": {
     "build": "svelte-package --input src",
     "typecheck": "svelte-check --fail-on-warnings",
-    "lint:package": "publint --strict",
     "prepack": "node ../../scripts/prepack.mjs"
   },
   "peerDependencies": {

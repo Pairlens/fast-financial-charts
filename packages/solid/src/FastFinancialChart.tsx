@@ -4,6 +4,7 @@ import {
   createMemo,
   createSignal,
   omit,
+  onFlush,
   onSettled,
 } from 'solid-js'
 import { createChart, diffOptions } from '@pairlens/fast-financial-charts'
@@ -77,8 +78,29 @@ export const FastFinancialChart = (props: FastFinancialChartProps): Element => {
     'customSeries',
     'plugins',
   )
+
+  // With a new bar the chart scrolls along and tells of it at once, which here
+  // is in the middle of an effect. Whoever hears of it writes signals, so it is
+  // told when that effect is through.
+  let isChanging = false
+  const callbacks: Record<string, (...said: Array<never>) => void> = {}
+  const callback = (name: string) =>
+    (callbacks[name] ??= (...said) => {
+      const tell = () =>
+        (props as unknown as typeof callbacks)[name]?.(...said)
+      if (isChanging) onFlush(tell)
+      else tell()
+    })
+  const withCallbacks = <Given extends object>(given: Given): Given =>
+    Object.fromEntries(
+      Object.entries(given).map(([name, value]) => [
+        name,
+        typeof value === 'function' ? callback(name) : value,
+      ]),
+    ) as Given
+
   const options = createMemo<ChartOptions>(() => ({
-    ...plain({ ...others }),
+    ...withCallbacks(plain({ ...others })),
     plugins: props.plugins,
     series: series(),
     customSeries: customSeries(),
@@ -102,7 +124,13 @@ export const FastFinancialChart = (props: FastFinancialChartProps): Element => {
     if (!mounted || mounted.options === next) return
     const patch = diffOptions(mounted.options, next)
     mounted.options = next
-    if (patch) mounted.chart.setOptions(patch)
+    if (!patch) return
+    isChanging = true
+    try {
+      mounted.chart.setOptions(patch)
+    } finally {
+      isChanging = false
+    }
   })
 
   return (

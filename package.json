@@ -8,7 +8,15 @@
     "examples/*",
     "tests"
   ],
-  "scripts": {},
+  "scripts": {
+    "build": "bun run --filter './packages/*' build",
+    "typecheck": "bun run --filter '*' typecheck",
+    "test": "bun run --filter @pairlens/fast-financial-charts test",
+    "test:browser": "bun run --filter fast-financial-charts-tests test",
+    "lint:package": "node scripts/lint-packages.mjs",
+    "smoke": "node scripts/smoke-test.mjs",
+    "set-version": "node scripts/versions.mjs"
+  },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.6",
     "publint": "^0.3.25",

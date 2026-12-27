@@ -6,23 +6,14 @@ import { makeBars } from './fixtures'
 import type { IndicatorInstance, IndicatorWorkerRequest } from '../types'
 
 /**
- * The CommonJS build has no `import.meta.url`, so scripts/build.mjs substitutes
- * `undefined` and the worker's module URL becomes
- * `new URL('./indicator.worker.js', undefined)`, which throws `TypeError:
- * Invalid URL` before a Worker is ever constructed.
- *
- * That is deliberate: every base a browser CommonJS bundle could supply instead
- * (`self.location`, a bundler's fake `__filename`) resolves the worker against
- * the host page, which 404s and leaves compute stalling on the client's 3s
- * first-response deadline. Throwing at construction fails fast into inline
- * compute instead.
- *
- * Which makes the fallback load-bearing for every CommonJS consumer, so it is
- * pinned here: a build-script or client change that stops catching this must
- * fail a test rather than silently ship charts whose indicators never compute.
+ * A page can refuse the worker before it starts: a content policy without
+ * `worker-src`, a bundler that lost the file, a document without an address of
+ * its own. `new Worker` throws then, and the indicators have to be worked out
+ * on the page instead. Nobody notices when that breaks, except that a chart
+ * never shows its indicators, so it is pinned here.
  */
 
-const CJS_WORKER_URL_ERROR = 'Invalid URL'
+const REFUSED = 'Refused to create a worker'
 
 const originalWorker = Object.getOwnPropertyDescriptor(globalThis, 'Worker')
 
@@ -60,15 +51,13 @@ const request = (bars = makeBars(60)): IndicatorWorkerRequest => ({
 })
 
 describe('createIndicatorWorkerClient fallback', () => {
-  test('falls back to inline compute when the worker URL cannot be built', async () => {
+  test('falls back to inline compute when the page refuses the worker', async () => {
     let constructed = 0
     setWorker(
       class {
         constructor() {
           constructed += 1
-          // What `new URL('./indicator.worker.js', undefined)` throws in the
-          // CommonJS build, raised where the client would see it.
-          throw new TypeError(CJS_WORKER_URL_ERROR)
+          throw new TypeError(REFUSED)
         }
       },
     )
@@ -89,7 +78,7 @@ describe('createIndicatorWorkerClient fallback', () => {
     setWorker(
       class {
         constructor() {
-          throw new TypeError(CJS_WORKER_URL_ERROR)
+          throw new TypeError(REFUSED)
         }
       },
     )
@@ -144,7 +133,7 @@ describe('createIndicatorWorkerClient fallback', () => {
     setWorker(
       class {
         constructor() {
-          throw new TypeError(CJS_WORKER_URL_ERROR)
+          throw new TypeError(REFUSED)
         }
       },
     )
