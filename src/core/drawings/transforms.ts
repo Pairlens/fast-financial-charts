@@ -1,52 +1,45 @@
 import { findBarIndexByTs } from '../data/binary-search'
-import { valueToYScaled, yToValue, yToValueScaled } from '../data/scales'
-import type {
-  ChartBar,
-  ChartViewport,
-  DrawingPoint,
-  NumericRange,
-} from '../../types'
-import type { PriceScaleMode } from '../../types/viewport'
-import { barIndexAtRatio } from '../data/viewport-slicer'
+import { barIndexAtRatio, viewportSpan } from '../data/viewport-slicer'
+import type { ChartBar, ChartViewport, DrawingPoint } from '../../types'
+import type { PriceProjection } from '../data/price-projection'
 
 export type DrawingTransformContext = {
   bars: Array<ChartBar>
   viewport: ChartViewport
+  /** Plot width, without the price axis. */
   width: number
-  height: number
-  range: NumericRange
-  priceScaleMode?: PriceScaleMode
+  projection: PriceProjection
+}
+
+/**
+ * Where a moment is, counted in bars. Before the first loaded bar and after the
+ * last one it goes on at the average distance between bars: an anchor that is
+ * not loaded is still where it is, and a line through it keeps its angle.
+ */
+const barPositionOf = (ts: number, bars: Array<ChartBar>): number => {
+  const last = bars.length - 1
+  if (last > 0) {
+    const step = (bars[last].ts - bars[0].ts) / last
+    if (step > 0) {
+      if (ts < bars[0].ts) return (ts - bars[0].ts) / step
+      if (ts > bars[last].ts) return last + (ts - bars[last].ts) / step
+    }
+  }
+  return findBarIndexByTs(bars, ts)
 }
 
 export const toXFromTs = (
   ts: number,
-  context: DrawingTransformContext,
-): number => {
-  const index = findBarIndexByTs(context.bars, ts)
-  const total = Math.max(
-    1,
-    context.viewport.endIndex - context.viewport.startIndex + 1,
-  )
-  return ((index - context.viewport.startIndex + 0.5) / total) * context.width
-}
+  { bars, viewport, width }: DrawingTransformContext,
+): number =>
+  ((barPositionOf(ts, bars) - viewport.startIndex + 0.5) /
+    viewportSpan(viewport)) *
+  width
 
 export const toYFromPrice = (
   price: number,
   context: DrawingTransformContext,
-): number => {
-  if (context.priceScaleMode && context.priceScaleMode !== 'normal') {
-    return valueToYScaled(
-      price,
-      context.range,
-      context.height,
-      context.priceScaleMode,
-    )
-  }
-  const ratio =
-    (price - context.range.min) /
-    Math.max(1e-9, context.range.max - context.range.min)
-  return context.height - Math.max(0, Math.min(1, ratio)) * context.height
-}
+): number => context.projection.toY(price)
 
 export const toDrawingPoint = (
   x: number,
@@ -55,17 +48,10 @@ export const toDrawingPoint = (
   snap = false,
 ): DrawingPoint => {
   const ratio = Math.max(0, Math.min(1, x / Math.max(1, context.width)))
-  const barIndex = barIndexAtRatio(
-    context.viewport,
-    ratio,
-    context.bars.length,
-  )
+  const barIndex = barIndexAtRatio(context.viewport, ratio, context.bars.length)
   const bar = context.bars[barIndex] ?? context.bars[context.bars.length - 1]
 
-  let price =
-    context.priceScaleMode && context.priceScaleMode !== 'normal'
-      ? yToValueScaled(y, context.range, context.height, context.priceScaleMode)
-      : yToValue(y, context.range, context.height)
+  let price = context.projection.toPrice(y)
 
   // Snap to nearest OHLC value when enabled
   if (snap && bar) {

@@ -3,6 +3,69 @@
 All notable changes to `@pairlens/fast-financial-charts` are documented here.
 This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Added
+
+- **`priceToY` for indicator presenters.** The scale the candles are drawn on.
+  A custom overlay that uses it stays on the candles on every scale.
+
+### Changed
+
+- **One price scale for everything on the plot.** Candles, overlays, drawings,
+  labels, the crosshair, hit tests and `priceToCoordinate` each worked out for
+  themselves where a price is, and agreed only on a plain linear axis. They read
+  it from one place now.
+
+- **Coordinates are no longer cut off at the plot.** `priceToCoordinate` and
+  `coords.priceToY` answer below 0 or past the height for a price that is out of
+  view. They answered the edge, so an overlay of your own could not tell.
+
+- **`coords.yToPrice` returns a price** on a percentage or indexed scale. It
+  returned the percentage.
+
+- **The background is `theme.background`.** The chart painted a glow in the
+  selection colour and a dark edge over it, and with the default theme that
+  turned the whole plot blue.
+
+### Fixed
+
+- **Overlay indicators sit on the candles.** All 17 overlay presenters fitted a
+  scale of their own to the visible bars. With `scaleMargins`, a logarithmic or
+  inverted axis, or after dragging the price axis, a moving average was drawn
+  somewhere else than the price it averages.
+
+- **Drawings follow the scale.** On a percentage or indexed scale they were
+  drawn against raw prices, which put them at the edge of the plot.
+
+- **A line keeps its angle when an anchor is out of view.** Anchors above, below
+  or before the loaded history were moved to the edge, and the line bent.
+
+- **Lines out of range are not drawn along the edge.** That holds for the last
+  close, bid and ask, and `priceLines`. The last close and the quotes keep their
+  label at the edge they left through.
+
+- **Labels of `priceLines` are visible.** The axis was painted over them.
+
+- **Compared series.** The axis, the last close and the overlays use the scale
+  the lines are drawn on (they mixed prices with an index). A series with a
+  shorter history lines up by time; it was cut by position and could vanish.
+  `scaleMargins`, `inverted` and a logarithmic scale apply here too.
+
+- **An inverted axis can be dragged,** and highLow and column charts show their
+  bars on it. The drag collapsed the range to nothing.
+
+- **Dragging a logarithmic axis never reaches zero,** and a range dragged on one
+  kind of scale is dropped when the scale changes.
+
+- **Very small prices.** Below about 0.0000000001 the range counted as empty and
+  the chart was flat. A price that never moved is in the middle of the plot.
+
+- **The crosshair's price label uses `pricePrecision`,** and its dot is on the
+  bar on a percentage scale.
+
+- **`behindGrid` primitives are drawn.** The labels erased them.
+
 ## 2.2.1
 
 ### Fixed

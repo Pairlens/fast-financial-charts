@@ -1,16 +1,12 @@
-import { computePriceRange, valueToY } from '../../data/scales'
 import { drawTitleLabel, strokeLine, toMultiLinePoints } from './utils'
 import type { IndicatorPresenter } from '../../../types'
-import { getVisibleBars } from '../../data/viewport-slicer'
 
 export const createMaCrossPresenter = (
   labelFn: (params: Record<string, boolean | number | string>) => string,
   fields: [string, string],
 ): IndicatorPresenter => {
   return (context) => {
-    const { ctx, width, height, theme, indicator } = context
-    const visibleBars = getVisibleBars(context.bars, context.viewport)
-    const range = computePriceRange(visibleBars)
+    const { ctx, width, theme, indicator } = context
 
     const lines = toMultiLinePoints(
       context.bars,
@@ -18,7 +14,7 @@ export const createMaCrossPresenter = (
       context.viewport,
       width,
       fields,
-      (value) => valueToY(value, range, height),
+      context.priceToY,
     )
 
     drawTitleLabel(ctx, labelFn(indicator.params), indicator.color, theme)

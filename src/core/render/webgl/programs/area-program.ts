@@ -12,7 +12,8 @@ out float v_gradientPos;
 
 void main() {
   float ndcX = indexToNdcX(a_pos.x);
-  float ndcY = priceToNdcY(a_pos.y);
+  // The gradient runs over the plot, however far below it the baseline is.
+  float ndcY = clamp(priceToNdcY(a_pos.y), -1.0, 1.0);
   gl_Position = vec4(ndcX, ndcY, 0.0, 1.0);
 
   // Even vertices (0, 2, 4, ...) = line points (top), odd = baseline (bottom)

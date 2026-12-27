@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
+import { createPriceProjection } from '../core/data/price-projection'
 import { toDrawingPoint, toXFromTs } from '../core/drawings/transforms'
 import type { DrawingTransformContext } from '../core/drawings/transforms'
 import type { ChartBar } from '../types'
@@ -21,6 +22,11 @@ const makeBars = (count: number): Array<ChartBar> => {
   return bars
 }
 
+const projection = createPriceProjection(
+  { range: { min: 0, max: 300 }, mode: 'normal', basePrice: 0 },
+  500,
+)
+
 describe('drawing transforms', () => {
   test('toDrawingPoint selects the right-side bar at center boundaries', () => {
     const bars = makeBars(200)
@@ -31,9 +37,7 @@ describe('drawing transforms', () => {
         endIndex: 139,
       },
       width: 1_000,
-      height: 500,
-      range: { min: 0, max: 300 },
-      priceScaleMode: 'normal',
+      projection,
     }
 
     // Boundary between visible bars 130 and 131 (k=30 boundary => k+1 transition).
@@ -51,9 +55,7 @@ describe('drawing transforms', () => {
         endIndex: 159,
       },
       width: 1_200,
-      height: 500,
-      range: { min: 0, max: 300 },
-      priceScaleMode: 'normal',
+      projection,
     }
 
     const targetIndex = 142

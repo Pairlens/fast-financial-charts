@@ -1,3 +1,4 @@
+import { hasSpread, logOfPrice } from '../../../data/scales'
 import type { ChartViewport, NumericRange } from '../../../../types'
 import type { PriceScaleMode } from '../../../../types/viewport'
 
@@ -48,15 +49,13 @@ export const computeViewportUniforms = (
   let yOffset: number
   let mode: number
 
-  const spread = yRange.max - yRange.min
-  const safeSpread = Math.abs(spread) < 1e-10 ? 1 : spread
+  const safeSpread = hasSpread(yRange) ? yRange.max - yRange.min : 1
 
   if (priceScaleMode === 'logarithmic') {
     mode = 1
-    const logMin = Math.log(Math.max(1e-10, yRange.min))
-    const logMax = Math.log(Math.max(1e-10, yRange.max))
-    const logSpread = logMax - logMin
-    const safeLogSpread = Math.abs(logSpread) < 1e-10 ? 1 : logSpread
+    const logMin = logOfPrice(yRange.min)
+    const logSpread = logOfPrice(yRange.max) - logMin
+    const safeLogSpread = logSpread === 0 ? 1 : logSpread
     yScale = 2 / safeLogSpread
     yOffset = -((2 * logMin) / safeLogSpread) - 1
   } else if (priceScaleMode === 'percentage') {

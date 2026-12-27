@@ -1,5 +1,6 @@
 import { findBarIndexByTs } from '../../../data/binary-search'
-import { normalizeSeriesForCompare } from '../../../data/compare-normalization'
+import { compareSeries } from '../../../data/compare-series'
+import { createPriceProjection } from '../../../data/price-projection'
 import {
   isPriceTransformChartType,
   transformBarsForChartType,
@@ -11,6 +12,7 @@ import {
 import { BAR_FLOATS_PER_INSTANCE } from '../programs/bar-program'
 import { FLOATS_PER_INSTANCE } from '../programs/candle-program'
 import { computeViewportUniforms } from '../shaders/viewport-uniforms'
+import type { PriceFrame } from '../../../data/price-projection'
 import type { ScaleMargins } from '../../../data/scales'
 import type { AreaProgram } from '../programs/area-program'
 import type { BarProgram } from '../programs/bar-program'
@@ -27,7 +29,7 @@ import type {
   CompareMode,
   NumericRange,
 } from '../../../../types'
-import { getVisibleBars, isIndexVisible, visibleBarRange } from '../../../data/viewport-slicer'
+import { getVisibleBars } from '../../../data/viewport-slicer'
 
 type PricePassInput = {
   series: Array<ChartSeriesInput>
@@ -65,36 +67,20 @@ type PricePassInput = {
 }
 
 export type PricePassResult = {
-  yRange: NumericRange
+  /**
+   * What the primary series was drawn against. The axis, the labels, the
+   * overlays and the drawings read their place from it.
+   */
+  frame: PriceFrame
+  /** The same for every series by id, when several are compared. */
+  seriesFrames?: Map<string, PriceFrame>
   primaryVisibleBars: Array<ChartBar>
 }
 
-// ── NDC conversion functions (kept for compare mode code paths) ──
-
-const toNdcY = (value: number, range: NumericRange): number => {
-  const spread = range.max - range.min
-  if (Math.abs(spread) < 1e-10) return 0
-  const ratio = (value - range.min) / spread
-  return Math.max(-1, Math.min(1, ratio * 2 - 1))
-}
-
-const safeLog = (v: number): number => Math.log(Math.max(1e-10, v))
-
-const toNdcYLog = (value: number, range: NumericRange): number => {
-  const logMin = safeLog(range.min)
-  const logMax = safeLog(range.max)
-  const logSpread = logMax - logMin
-  if (Math.abs(logSpread) < 1e-10) return 0
-  const ratio = (safeLog(value) - logMin) / logSpread
-  return Math.max(-1, Math.min(1, ratio * 2 - 1))
-}
-
-const toNdcYForMode = (
-  value: number,
-  range: NumericRange,
-  mode: PriceScaleMode,
-): number => {
-  return mode === 'logarithmic' ? toNdcYLog(value, range) : toNdcY(value, range)
+/** Price to clip space (-1 at the bottom, 1 at the top) for compare lines. */
+const createNdcY = (frame: PriceFrame): ((price: number) => number) => {
+  const projection = createPriceProjection(frame, 2)
+  return (price) => 1 - projection.toY(price)
 }
 
 const toNdcX = (index: number, viewport: ChartViewport): number => {
@@ -760,20 +746,6 @@ const hexToColor = (hex: string): [number, number, number, number] => {
   return cached
 }
 
-// ── Safe min/max without spread (avoids stack overflow on large arrays) ──
-
-const minMaxOfValues = (values: Array<number>): NumericRange => {
-  let min = Number.POSITIVE_INFINITY
-  let max = Number.NEGATIVE_INFINITY
-  // eslint-disable-next-line @typescript-eslint/prefer-for-of -- hot path: per-frame min/max scan over large price arrays; index loop avoids iterator overhead
-  for (let i = 0; i < values.length; i += 1) {
-    const v = values[i]
-    if (v < min) min = v
-    if (v > max) max = v
-  }
-  return { min, max }
-}
-
 export const renderPricePass = (input: PricePassInput): PricePassResult => {
   const state = input.state
   const visibleSeries = input.series.filter((item) => item.visible !== false)
@@ -782,7 +754,7 @@ export const renderPricePass = (input: PricePassInput): PricePassResult => {
 
   if (!primarySeries) {
     return {
-      yRange: { min: 0, max: 1 },
+      frame: { range: { min: 0, max: 1 }, mode, basePrice: 0 },
       primaryVisibleBars: [],
     }
   }
@@ -814,85 +786,43 @@ export const renderPricePass = (input: PricePassInput): PricePassResult => {
     input.canvasPixelHeight,
   )
 
-  // ── Compare mode: multi-series paths (still use NDC-baked data + identity uniforms) ──
+  // ── Compare mode: one line per series (NDC-baked data + identity uniforms) ──
 
-  if (visibleSeries.length > 1 && input.compareMode === 'dual-axis') {
-    for (
-      let seriesIndex = 0;
-      seriesIndex < visibleSeries.length;
-      seriesIndex += 1
-    ) {
-      const series = visibleSeries[seriesIndex]
-      const visibleBars = getVisibleBars(series.bars, input.viewport)
-      const seriesRange = computePriceRangeForMode(visibleBars, mode)
+  if (visibleSeries.length > 1) {
+    const compared = compareSeries({
+      series: visibleSeries,
+      compareMode: input.compareMode,
+      viewport: input.viewport,
+      priceScaleMode: mode,
+      scaleMargins: input.scaleMargins,
+      inverted: input.inverted,
+      rangeOverride: input.yRangeOverride,
+    })
 
-      // Compare mode: NDC-baked data with identity uniforms (no transform in shader)
-      const { start, end } = visibleBarRange(input.viewport, series.bars.length)
-      if (end >= start) {
-        const count = end - start + 1
-        const buf = ensureLineBuffer(state, count)
-        let offset = 0
-        for (let idx = start; idx <= end; idx += 1) {
-          buf[offset++] = toNdcX(idx, input.viewport)
-          buf[offset++] = toNdcYForMode(
-            series.bars[idx].close,
-            seriesRange,
-            mode,
-          )
-        }
-        const color =
-          series.color ?? (seriesIndex === 0 ? '#4aa8ff' : '#ffb020')
+    for (const { bars, frame, color } of compared) {
+      const toNdcY = createNdcY(frame)
+      const buf = ensureLineBuffer(state, bars.length)
+      let offset = 0
+
+      for (const bar of bars) {
+        const index = findBarIndexByTs(primarySeries.bars, bar.ts)
+        buf[offset++] = toNdcX(index, input.viewport)
+        buf[offset++] = toNdcY(bar.close)
+      }
+
+      if (offset >= 4) {
         input.lineProgram.draw(buf.subarray(0, offset), hexToColor(color))
       }
     }
 
     return {
-      yRange,
+      frame: compared[0].frame,
+      seriesFrames: new Map(compared.map(({ id, frame }) => [id, frame])),
       primaryVisibleBars,
     }
   }
 
-  if (visibleSeries.length > 1) {
-    const normalized = normalizeSeriesForCompare(
-      visibleSeries,
-      input.compareMode,
-      input.viewport,
-    )
-    const values = normalized.flatMap((series) =>
-      series.points.map((point) => point.value),
-    )
-    const compareRange =
-      input.yRangeOverride ??
-      (values.length > 0 ? minMaxOfValues(values) : yRange)
-
-    for (const comparable of normalized) {
-      const buf = ensureLineBuffer(state, comparable.points.length)
-      let offset = 0
-
-      for (const point of comparable.points) {
-        const xIndex = findBarIndexByTs(primarySeries.bars, point.ts)
-        if (
-          !isIndexVisible(input.viewport, xIndex)
-        ) {
-          continue
-        }
-        buf[offset++] = toNdcX(xIndex, input.viewport)
-        buf[offset++] = toNdcY(point.value, compareRange)
-      }
-
-      if (offset >= 4) {
-        input.lineProgram.draw(
-          buf.subarray(0, offset),
-          hexToColor(comparable.color),
-        )
-      }
-    }
-
-    return {
-      yRange: compareRange,
-      primaryVisibleBars,
-    }
-  }
+  const frame: PriceFrame = { range: yRange, mode, basePrice }
 
   // ── Single-series primary rendering (uses all-bars buffer + viewport uniforms) ──
 
@@ -945,11 +875,12 @@ export const renderPricePass = (input: PricePassInput): PricePassResult => {
         input.inverted,
         mode,
       )
+    const transformedBase = transformedVisibleBars[0]?.close ?? basePrice
     const transformedUniforms = computeViewportUniforms(
       input.viewport,
       transformedYRange,
       mode,
-      transformedVisibleBars[0]?.close ?? basePrice,
+      transformedBase,
       input.canvasPixelWidth,
       input.canvasPixelHeight,
     )
@@ -977,7 +908,7 @@ export const renderPricePass = (input: PricePassInput): PricePassResult => {
     )
 
     return {
-      yRange: transformedYRange,
+      frame: { range: transformedYRange, mode, basePrice: transformedBase },
       primaryVisibleBars: transformedVisibleBars,
     }
   }
@@ -1047,7 +978,7 @@ export const renderPricePass = (input: PricePassInput): PricePassResult => {
       viewportUniforms,
     )
 
-    return { yRange, primaryVisibleBars }
+    return { frame, primaryVisibleBars }
   }
 
   // ── HLC Area: high/low/close lines + translucent high-low band ──
@@ -1103,7 +1034,7 @@ export const renderPricePass = (input: PricePassInput): PricePassResult => {
 
     state.lastFillChartType = 'hlcArea'
 
-    return { yRange, primaryVisibleBars }
+    return { frame, primaryVisibleBars }
   }
 
   // ── High-Low and Column: single range-body instance per bar ──
@@ -1149,7 +1080,7 @@ export const renderPricePass = (input: PricePassInput): PricePassResult => {
       viewportUniforms,
     )
 
-    return { yRange, primaryVisibleBars }
+    return { frame, primaryVisibleBars }
   }
 
   if (input.chartType === 'histogram') {
@@ -1189,7 +1120,7 @@ export const renderPricePass = (input: PricePassInput): PricePassResult => {
       viewportUniforms,
     )
 
-    return { yRange, primaryVisibleBars }
+    return { frame, primaryVisibleBars }
   }
 
   if (input.chartType === 'bar') {
@@ -1223,12 +1154,12 @@ export const renderPricePass = (input: PricePassInput): PricePassResult => {
       viewportUniforms,
     )
 
-    return { yRange, primaryVisibleBars }
+    return { frame, primaryVisibleBars }
   }
 
   // Baseline: skip WebGL rendering — handled entirely by Canvas2D baseline-pass
   if (input.chartType === 'baseline') {
-    return { yRange, primaryVisibleBars }
+    return { frame, primaryVisibleBars }
   }
 
   // Default: candles / heikinAshi / hollowCandles
@@ -1275,8 +1206,5 @@ export const renderPricePass = (input: PricePassInput): PricePassResult => {
     viewportUniforms,
   )
 
-  return {
-    yRange,
-    primaryVisibleBars,
-  }
+  return { frame, primaryVisibleBars }
 }

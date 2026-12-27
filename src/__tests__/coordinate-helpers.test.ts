@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
+import { createPriceProjection } from '../core/data/price-projection'
 import { createCoordinateHelpers } from '../core/primitives/coordinates'
 import type { ChartBar } from '../types/data'
 
@@ -13,19 +14,19 @@ describe('createCoordinateHelpers', () => {
   ]
 
   const viewport = { startIndex: 0, endIndex: 4 }
-  const priceRange = { min: 90, max: 130 }
   // Plot dimensions: the caller has already subtracted the axis gutters
   // (e.g. a 500px container with a 100px price axis).
   const plotWidth = 400
-  const plotHeight = 400
+  const projection = createPriceProjection(
+    { range: { min: 90, max: 130 }, mode: 'normal', basePrice: 0 },
+    400,
+  )
 
   const helpers = createCoordinateHelpers(
     viewport,
-    priceRange,
+    projection,
     plotWidth,
-    plotHeight,
     bars,
-    'normal',
   )
 
   test('indexToX converts bar index to pixel X', () => {
@@ -81,11 +82,9 @@ describe('createCoordinateHelpers', () => {
   test('timeToX returns null for empty bars', () => {
     const emptyHelpers = createCoordinateHelpers(
       viewport,
-      priceRange,
+      projection,
       plotWidth,
-      plotHeight,
       [],
-      'normal',
     )
     expect(emptyHelpers.timeToX(1000)).toBeNull()
   })

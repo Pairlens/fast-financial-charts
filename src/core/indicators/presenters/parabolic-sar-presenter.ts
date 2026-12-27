@@ -1,13 +1,10 @@
 import { findBarIndexByTs } from '../../data/binary-search'
-import { computePriceRange, valueToY } from '../../data/scales'
 import { drawDots } from './utils'
 import type { IndicatorPresenter } from '../../../types'
-import { getVisibleBars, isIndexVisible } from '../../data/viewport-slicer'
+import { isIndexVisible } from '../../data/viewport-slicer'
 
 export const parabolicSarPresenter: IndicatorPresenter = (context) => {
-  const { ctx, height, width, theme } = context
-  const visibleBars = getVisibleBars(context.bars, context.viewport)
-  const range = computePriceRange(visibleBars)
+  const { ctx, width, theme } = context
   const total = Math.max(
     1,
     context.viewport.endIndex - context.viewport.startIndex + 1,
@@ -30,7 +27,7 @@ export const parabolicSarPresenter: IndicatorPresenter = (context) => {
     }
 
     const x = ((index - context.viewport.startIndex + 0.5) / total) * width
-    const y = valueToY(value, range, height)
+    const y = context.priceToY(value)
 
     if (Number(point.direction) === 1) {
       bullPoints.push({ x, y })

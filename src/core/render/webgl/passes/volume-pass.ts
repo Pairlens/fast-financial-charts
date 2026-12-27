@@ -3,14 +3,12 @@ import type {
   ChartBar,
   ChartTheme,
   ChartViewport,
-  NumericRange,
 } from '../../../../types'
 import { visibleBarRange } from '../../../data/viewport-slicer'
 
 type VolumePassInput = {
   bars: Array<ChartBar>
   viewport: ChartViewport
-  priceRange: NumericRange
   theme: ChartTheme
   lineProgram: LineProgram
   /** Height fraction of the main chart area devoted to volume (0..1). Default 0.18 */

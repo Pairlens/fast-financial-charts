@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
+import { createPriceProjection } from '../core/data/price-projection'
 import { renderTextOverlayPass } from '../core/render/canvas2d/text-overlay-pass'
 import { THEME_TOKENS } from '../core/theme/tokens'
 import { makeBars } from './fixtures'
@@ -61,7 +62,7 @@ class MockCtx {
 const render = (
   ctx: MockCtx,
   quoteLines: { bid: number; ask: number } | null,
-  yRange: NumericRange = { min: 90, max: 130 },
+  range: NumericRange = { min: 90, max: 130 },
 ) => {
   const bars = makeBars(20)
   const viewport: ChartViewport = { startIndex: 0, endIndex: 19 }
@@ -71,7 +72,10 @@ const render = (
     height: 400,
     bars,
     viewport,
-    yRange,
+    projection: createPriceProjection(
+      { range, mode: 'normal', basePrice: 0 },
+      400 - THEME_TOKENS.layout.timeAxisHeight,
+    ),
     theme: THEME_TOKENS,
     lastClose: bars[bars.length - 1].close,
     lastBar: bars[bars.length - 1],
@@ -114,11 +118,10 @@ describe('bid/ask quote lines (text overlay pass)', () => {
     expect(dotted.length).toBe(0)
   })
 
-  test('pins off-range quotes to the chart edge (like the last-price label)', () => {
+  test('keeps the labels of off-range quotes at the edge, without their lines', () => {
     const ctx = new MockCtx()
-    // Range far above both quotes. valueToYScaled clamps to the chart
-    // bounds, so the labels pin to the bottom edge — the same TradingView
-    // behavior the last-close label already has.
+    // Range far above both quotes: the numbers stay readable at the bottom
+    // edge, and no line is drawn at a price that is not on the plot.
     render(ctx, { bid: 100.5, ask: 101.5 }, { min: 1000, max: 2000 })
 
     const chartHeight = 400 - THEME_TOKENS.layout.timeAxisHeight
@@ -130,5 +133,6 @@ describe('bid/ask quote lines (text overlay pass)', () => {
       expect(label.y).toBeGreaterThanOrEqual(0)
       expect(label.y).toBeLessThanOrEqual(chartHeight + 8)
     }
+    expect(ctx.dashCalls).toEqual([])
   })
 })

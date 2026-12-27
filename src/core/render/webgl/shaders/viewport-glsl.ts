@@ -1,3 +1,5 @@
+import { SMALLEST_LOG_PRICE } from '../../../data/scales'
+
 /**
  * Shared GLSL uniform block and helpers for GPU-side NDC viewport transforms.
  * Prepended to all vertex shaders that need price/index → NDC conversion.
@@ -29,20 +31,24 @@ float snapY(float ndcY) {
   return (py / u_viewportH) * 2.0 - 1.0;
 }
 
+// Not clamped to the plot: the GPU clips, and a line that leaves through the
+// top has to keep its angle until it does.
 float priceToNdcY(float price) {
   float value = price;
   if (u_mode > 2.5) {
     // indexedTo100: (price / basePrice) * 100
-    value = (price / max(1e-10, u_basePrice)) * 100.0;
+    value = u_basePrice == 0.0 ? 100.0 : (price / u_basePrice) * 100.0;
   } else if (u_mode > 1.5) {
     // percentage: ((price - basePrice) / basePrice) * 100
-    value = ((price - u_basePrice) / max(1e-10, u_basePrice)) * 100.0;
+    value = u_basePrice == 0.0
+      ? 0.0
+      : ((price - u_basePrice) / u_basePrice) * 100.0;
   } else if (u_mode > 0.5) {
     // logarithmic: log(price)
-    value = log(max(1e-10, price));
+    value = log(max(${SMALLEST_LOG_PRICE}, price));
   }
   // else normal: identity
-  return clamp(value * u_yScale + u_yOffset, -1.0, 1.0);
+  return value * u_yScale + u_yOffset;
 }
 
 float indexToNdcX(float idx) {

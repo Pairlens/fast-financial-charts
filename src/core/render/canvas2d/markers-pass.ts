@@ -1,27 +1,22 @@
 import { findBarIndexByTs } from '../../data/binary-search'
-import { transformPriceForMode, valueToYScaled } from '../../data/scales'
 import type {
   ChartBar,
   ChartTheme,
   ChartViewport,
-  NumericRange,
   SeriesMarker,
 } from '../../../types'
-import type { PriceScaleMode } from '../../../types/viewport'
-import { getVisibleBars, isIndexVisible } from '../../data/viewport-slicer'
+import type { PriceProjection } from '../../data/price-projection'
+import { isIndexVisible } from '../../data/viewport-slicer'
 
 export type MarkersPassInput = {
   ctx: CanvasRenderingContext2D
   width: number
-  height: number
   bars: Array<ChartBar>
   viewport: ChartViewport
-  yRange: NumericRange
+  projection: PriceProjection
   theme: ChartTheme
   markers: Array<SeriesMarker>
   priceAxisWidth: number
-  timeAxisHeight: number
-  priceScaleMode?: PriceScaleMode
 }
 
 const DEFAULT_MARKER_SIZE = 12
@@ -36,31 +31,23 @@ export const renderMarkersPass = (input: MarkersPassInput): void => {
     ctx,
     bars,
     viewport,
-    yRange,
+    projection,
     theme,
     markers,
     priceAxisWidth,
-    timeAxisHeight,
     width,
-    height,
   } = input
-  const mode = input.priceScaleMode ?? 'normal'
 
   if (markers.length === 0 || bars.length === 0) {
     return
   }
 
   const chartWidth = Math.max(1, width - priceAxisWidth)
-  const chartHeight = Math.max(1, height - timeAxisHeight)
   const total = Math.max(1, viewport.endIndex - viewport.startIndex + 1)
-
-  const visibleBars = getVisibleBars(bars, viewport)
-  const basePrice = visibleBars[0]?.close ?? 0
-  const needsTransform = mode === 'percentage' || mode === 'indexedTo100'
 
   ctx.save()
   ctx.beginPath()
-  ctx.rect(0, 0, chartWidth, chartHeight)
+  ctx.rect(0, 0, chartWidth, projection.height)
   ctx.clip()
 
   for (const marker of markers) {
@@ -79,28 +66,17 @@ export const renderMarkersPass = (input: MarkersPassInput): void => {
 
     // Compute Y position based on marker.position
     let y: number
-    if (marker.position === 'aboveBar') {
-      const highVal = needsTransform
-        ? transformPriceForMode(bar.high, basePrice, mode)
-        : bar.high
+    if (marker.position === 'aboveBar' || marker.position === 'belowBar') {
+      // Off the bar on its own side of the screen: on an inverted scale the
+      // high is the lower end.
+      const ends = [projection.toY(bar.high), projection.toY(bar.low)]
       y =
-        valueToYScaled(highVal, yRange, chartHeight, mode) -
-        MARKER_OFFSET -
-        size / 2
-    } else if (marker.position === 'belowBar') {
-      const lowVal = needsTransform
-        ? transformPriceForMode(bar.low, basePrice, mode)
-        : bar.low
-      y =
-        valueToYScaled(lowVal, yRange, chartHeight, mode) +
-        MARKER_OFFSET +
-        size / 2
+        marker.position === 'aboveBar'
+          ? Math.min(...ends) - MARKER_OFFSET - size / 2
+          : Math.max(...ends) + MARKER_OFFSET + size / 2
     } else {
       // inBar - use close price
-      const closeVal = needsTransform
-        ? transformPriceForMode(bar.close, basePrice, mode)
-        : bar.close
-      y = valueToYScaled(closeVal, yRange, chartHeight, mode)
+      y = projection.toY(bar.close)
     }
 
     ctx.fillStyle = marker.color

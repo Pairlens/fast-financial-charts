@@ -1,13 +1,10 @@
 import { findBarIndexByTs } from '../../data/binary-search'
-import { computePriceRange, valueToY } from '../../data/scales'
 import { fillBetweenLines, strokeLine } from './utils'
 import type { IndicatorPresenter } from '../../../types'
-import { getVisibleBars, isIndexVisible } from '../../data/viewport-slicer'
+import { isIndexVisible } from '../../data/viewport-slicer'
 
 export const ichimokuPresenter: IndicatorPresenter = (context) => {
-  const { ctx, width, height, theme } = context
-  const visibleBars = getVisibleBars(context.bars, context.viewport)
-  const range = computePriceRange(visibleBars)
+  const { ctx, width, theme } = context
   const total = Math.max(
     1,
     context.viewport.endIndex - context.viewport.startIndex + 1,
@@ -36,11 +33,11 @@ export const ichimokuPresenter: IndicatorPresenter = (context) => {
     const sb = Number(point.senkouB)
     const cv = Number(point.chikou)
 
-    if (Number.isFinite(tv)) tenkan.push({ x, y: valueToY(tv, range, height) })
-    if (Number.isFinite(kv)) kijun.push({ x, y: valueToY(kv, range, height) })
-    if (Number.isFinite(sa)) senkouA.push({ x, y: valueToY(sa, range, height) })
-    if (Number.isFinite(sb)) senkouB.push({ x, y: valueToY(sb, range, height) })
-    if (Number.isFinite(cv)) chikou.push({ x, y: valueToY(cv, range, height) })
+    if (Number.isFinite(tv)) tenkan.push({ x, y: context.priceToY(tv) })
+    if (Number.isFinite(kv)) kijun.push({ x, y: context.priceToY(kv) })
+    if (Number.isFinite(sa)) senkouA.push({ x, y: context.priceToY(sa) })
+    if (Number.isFinite(sb)) senkouB.push({ x, y: context.priceToY(sb) })
+    if (Number.isFinite(cv)) chikou.push({ x, y: context.priceToY(cv) })
   }
 
   // Cloud fill (dual color based on which span is on top)
@@ -50,8 +47,11 @@ export const ichimokuPresenter: IndicatorPresenter = (context) => {
     const bearSegA: Array<{ x: number; y: number }> = []
     const bearSegB: Array<{ x: number; y: number }> = []
 
+    // Higher on the screen is a higher price, except on an inverted scale.
+    const inverted = context.priceToY(2) > context.priceToY(1)
+
     for (let i = 0; i < Math.min(senkouA.length, senkouB.length); i += 1) {
-      if (senkouA[i].y <= senkouB[i].y) {
+      if (senkouA[i].y <= senkouB[i].y !== inverted) {
         bullSegA.push(senkouA[i])
         bullSegB.push(senkouB[i])
         if (bearSegA.length > 1) {

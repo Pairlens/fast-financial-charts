@@ -77,8 +77,8 @@ void main() {
     left = ndcX - u_halfW;
     right = ndcX + u_halfW;
     // Range bodies (partType 3) span high..low; regular bodies span open..close
-    top = isRange ? ndcHigh : bodyTop;
-    bottom = isRange ? ndcLow : bodyBot;
+    top = isRange ? max(ndcHigh, ndcLow) : bodyTop;
+    bottom = isRange ? min(ndcHigh, ndcLow) : bodyBot;
 
     // Enforce minimum 1 physical pixel height for doji candles
     if (top - bottom < pixelH) {

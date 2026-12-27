@@ -1,7 +1,5 @@
-import { computePriceRange, valueToY } from '../../data/scales'
 import { drawTitleLabel, strokeLine, toMultiLinePoints } from './utils'
 import type { IndicatorPresenter } from '../../../types'
-import { getVisibleBars } from '../../data/viewport-slicer'
 
 const MA_COLORS = [
   '#2196f3',
@@ -15,9 +13,7 @@ const MA_COLORS = [
 ]
 
 export const multiMaPresenter: IndicatorPresenter = (context) => {
-  const { ctx, width, height, theme, indicator } = context
-  const visibleBars = getVisibleBars(context.bars, context.viewport)
-  const range = computePriceRange(visibleBars)
+  const { ctx, width, theme, indicator } = context
 
   const periodsStr = String(indicator.params.periods ?? '10,20,50,100,200')
   const periods = periodsStr
@@ -32,7 +28,7 @@ export const multiMaPresenter: IndicatorPresenter = (context) => {
     context.viewport,
     width,
     keys,
-    (value) => valueToY(value, range, height),
+    context.priceToY,
   )
 
   drawTitleLabel(ctx, `MA Multi(${periodsStr})`, indicator.color, theme)

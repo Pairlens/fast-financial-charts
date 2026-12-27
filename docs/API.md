@@ -547,16 +547,23 @@ const myIndicator: IndicatorDefinition = {
   supportsIncremental: false,
   backend: 'canvas2d',
   compute: ({ bars }) => bars.map((b) => ({ ts: b.ts, value: b.close })),
-  presenter: ({ ctx, values, theme }) => {
+  presenter: ({ ctx, values, bars, viewport, width, theme, priceToY }) => {
+    const barWidth = width / (viewport.endIndex - viewport.startIndex + 1)
     ctx.strokeStyle = theme.axisText
     ctx.beginPath()
-    // draw using values...
+    for (let i = 0; i < bars.length; i += 1) {
+      const x = (i - viewport.startIndex + 0.5) * barWidth
+      if (x < 0 || x > width) continue
+      ctx.lineTo(x, priceToY(values[i].value))
+    }
     ctx.stroke()
   },
 }
 
 <FastFinancialChart plugins={{ indicators: [myIndicator] }} />
 ```
+
+`priceToY` is the scale the candles are drawn on. Use it for anything that is a price, and the indicator stays on the candles on a logarithmic, percentage or inverted axis, with `scaleMargins`, and while somebody drags the axis. A value that is not a price (an oscillator in a pane of its own) needs a range of its own.
 
 ### Custom drawing shape
 
@@ -612,7 +619,7 @@ const volumeProfile: SeriesPrimitiveInput = {
 
 `width` and `height` in a `paneRenderer` are the plot area, with the axis gutters already subtracted, so they share the coordinate space the candles are drawn in. Use `coords` for anything data-driven and treat `width`/`height` as the drawable bounds.
 
-Coordinate helpers available: `priceToY`, `indexToX`, `timeToX`, `yToPrice`, `xToIndex`.
+Coordinate helpers available: `priceToY`, `indexToX`, `timeToX`, `yToPrice`, `xToIndex`. `priceToY` takes a price and `yToPrice` returns one on every scale, percentages included.
 
 ### Custom series
 

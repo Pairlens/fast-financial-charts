@@ -1,9 +1,6 @@
-import {
-  inversePriceForMode,
-  transformPriceForMode,
-  valueToYScaled,
-  yToValueScaled,
-} from '../data/scales'
+import { computePriceRange } from '../data/scales'
+import { viewportInSeries } from '../data/compare-series'
+import { createPriceProjection } from '../data/price-projection'
 import { findBarIndexByTs } from '../data/binary-search'
 import { isPriceTransformChartType } from '../data/price-transforms'
 import {
@@ -67,9 +64,8 @@ import {
   classifyWheel,
   easeTowards,
   normalizeWheelDelta,
-  priceRangeLimits,
-  rangeAroundAnchor,
   spanAroundAnchor,
+  zoomPriceRange,
 } from './zoom-math'
 import type { SpanLimits } from './zoom-math'
 import { resolveTickRenderFlags } from './tick-render-path'
@@ -77,6 +73,7 @@ import { RafScheduler } from './raf-scheduler'
 import { DirtyFlags, hasDirtyFlag } from './dirty-flags'
 import { ChartStore } from './chart-store'
 import { CommandBus } from './command-bus'
+import type { PriceProjection } from '../data/price-projection'
 import type { PricePassResult } from '../render/webgl/passes/price-pass'
 import type { ContextLossHandler, WebGLContext } from '../render/webgl/context'
 import type { DrawingTransformContext } from '../drawings/transforms'
@@ -382,9 +379,24 @@ export class ChartEngine {
   // passes so gridlines and labels stay on the same bars.
   private timeAxisTicks: Array<TimeAxisTick> = []
 
-  private currentPriceRange: NumericRange = { min: 0, max: 1 }
+  /**
+   * What the last frame drew the prices against, and where that puts a price.
+   * Everything on the plot goes through this one: labels, overlays, drawings,
+   * the crosshair, hit tests and the coordinate API.
+   */
+  private priceProjection: PriceProjection = createPriceProjection(
+    { range: { min: 0, max: 1 }, mode: 'normal', basePrice: 0 },
+    1,
+  )
 
+  /** The same for every compared series, by id. Empty with one series. */
+  private seriesProjections = new Map<string, PriceProjection>()
+
+  /** The range somebody dragged the price axis to, in the units of the scale. */
   private priceRangeOverride: NumericRange | null = null
+
+  /** The kind of scale {@link priceRangeOverride} was made on. */
+  private priceScaleKind = ''
 
   private currentLayout = {
     width: 1,
@@ -935,9 +947,9 @@ export class ChartEngine {
     if (crosshairMode === 'magnet' && crosshairVisible && !isDrawingMode) {
       const bar = this.getBarAtX(x)
       if (bar) {
-        const snappedY = this.priceToScreenY(bar.close)
+        const snappedY = this.priceToCoordinate(bar.close)
         if (snappedY !== null) {
-          y = snappedY
+          y = Math.max(0, Math.min(this.getPlotHeight(), snappedY))
         }
       }
     }
@@ -994,13 +1006,12 @@ export class ChartEngine {
     ) {
       const delta = y - this.yAxisZoom.anchorY
       const zoomScale = Math.exp(delta * 0.01)
-      const start = this.yAxisZoom.startRange
-      const center = (start.max + start.min) / 2
-      const half = Math.max(1e-9, (start.max - start.min) * 0.5 * zoomScale)
-      this.priceRangeOverride = {
-        min: center - half,
-        max: center + half,
-      }
+      this.priceRangeOverride = zoomPriceRange(
+        this.yAxisZoom.startRange,
+        zoomScale,
+        0.5,
+        this.priceProjection.mode,
+      )
       this.markDirty(DirtyFlags.GEOMETRY | DirtyFlags.OVERLAY | DirtyFlags.UI)
       return
     }
@@ -1180,7 +1191,7 @@ export class ChartEngine {
       this.yAxisZoom = {
         active: true,
         anchorY: y,
-        startRange: this.currentPriceRange,
+        startRange: this.priceProjection.range,
       }
       return
     }
@@ -1777,18 +1788,12 @@ export class ChartEngine {
 
     if (gesture.kind === 'zoom-price') {
       this.stopInertia()
-      const range = this.priceRangeOverride ?? this.currentPriceRange
-      // Linear scale: keep the price under the cursor still. The transformed
-      // scales are not linear in price, so they scale about the middle.
-      const anchorRatio =
-        this.store.getStateRef().priceScaleMode === 'normal'
-          ? 1 - y / this.getPlotHeight()
-          : 0.5
-      this.priceRangeOverride = rangeAroundAnchor(
-        range,
+      // The price under the cursor stays where it is.
+      this.priceRangeOverride = zoomPriceRange(
+        this.priceRangeOverride ?? this.priceProjection.range,
         Math.exp(gesture.logRange),
-        anchorRatio,
-        priceRangeLimits(range),
+        1 - y / this.getPlotHeight(),
+        this.priceProjection.mode,
       )
       this.markDirty(DirtyFlags.GEOMETRY | DirtyFlags.OVERLAY | DirtyFlags.UI)
       return
@@ -2042,66 +2047,42 @@ export class ChartEngine {
     )
   }
 
-  /**
-   * Convert a raw price to screen Y coordinate using current range and scale mode.
-   * Handles percentage/indexedTo100 transforms automatically.
-   */
-  private priceToScreenY(price: number): number | null {
-    const mode = this.store.getStateRef().priceScaleMode
-    const chartHeight =
-      this.currentLayout.mainHeight - this.store.theme.layout.timeAxisHeight
-    if (chartHeight <= 0) return null
-
-    const needsTransform = mode === 'percentage' || mode === 'indexedTo100'
-    let displayValue = price
-    if (needsTransform) {
-      const primary = this.store.seriesStore.getPrimarySeriesRef()
-      const viewport = this.store.getStateRef().viewport
-      const visibleBars = primary ? getVisibleBars(primary.bars, viewport) : []
-      const basePrice = visibleBars[0]?.close ?? 0
-      displayValue = transformPriceForMode(price, basePrice, mode)
-    }
-    return valueToYScaled(
-      displayValue,
-      this.currentPriceRange,
-      chartHeight,
-      mode,
+  /** Whether there is a plot to convert to: a chart without a size has none. */
+  private hasPlot(): boolean {
+    return (
+      this.currentLayout.mainHeight > this.store.theme.layout.timeAxisHeight
     )
+  }
+
+  /** The window on screen, counted in the bars of one series. */
+  private getSeriesViewport(bars: Array<ChartBar>): ChartViewport {
+    return viewportInSeries(
+      this.store.getStateRef().viewport,
+      this.store.seriesStore.getPrimarySeriesRef()?.bars ?? bars,
+      bars,
+    )
+  }
+
+  /** The projection of one series: its own when several are compared. */
+  private projectionOf(seriesId: string): PriceProjection {
+    return this.seriesProjections.get(seriesId) ?? this.priceProjection
   }
 
   // ── Coordinate conversion APIs ──
 
   /**
-   * Convert a price value to a Y pixel coordinate.
+   * Convert a price value to a Y pixel coordinate. A price outside the visible
+   * range is outside the plot: below 0, or past its height.
    */
   priceToCoordinate(price: number): number | null {
-    return this.priceToScreenY(price)
+    return this.hasPlot() ? this.priceProjection.toY(price) : null
   }
 
   /**
    * Convert a Y pixel coordinate to a price value.
    */
   coordinateToPrice(y: number): number | null {
-    const mode = this.store.getStateRef().priceScaleMode
-    const chartHeight =
-      this.currentLayout.mainHeight - this.store.theme.layout.timeAxisHeight
-    if (chartHeight <= 0) return null
-
-    const displayValue = yToValueScaled(
-      y,
-      this.currentPriceRange,
-      chartHeight,
-      mode,
-    )
-
-    const needsTransform = mode === 'percentage' || mode === 'indexedTo100'
-    if (!needsTransform) return displayValue
-
-    const primary = this.store.seriesStore.getPrimarySeriesRef()
-    const viewport = this.store.getStateRef().viewport
-    const visibleBars = primary ? getVisibleBars(primary.bars, viewport) : []
-    const basePrice = visibleBars[0]?.close ?? 0
-    return inversePriceForMode(displayValue, basePrice, mode)
+    return this.hasPlot() ? this.priceProjection.toPrice(y) : null
   }
 
   /**
@@ -2210,19 +2191,22 @@ export class ChartEngine {
     this.scheduler.requestFrame()
   }
 
-  private toDrawingPoint(x: number, y: number): DrawingPoint {
-    const primary = this.store.seriesStore.getPrimarySeriesRef()
-
-    const context: DrawingTransformContext = {
-      bars: primary?.bars ?? [],
+  private getDrawingTransform(): DrawingTransformContext {
+    return {
+      bars: this.store.seriesStore.getPrimarySeriesRef()?.bars ?? [],
       viewport: this.store.getStateRef().viewport,
       width: this.getPlotWidth(),
-      height: this.getPlotHeight(),
-      range: this.currentPriceRange,
-      priceScaleMode: this.store.getStateRef().priceScaleMode,
+      projection: this.priceProjection,
     }
+  }
 
-    return toDrawingPoint(x, y, context, this.store.interaction.drawingSnap)
+  private toDrawingPoint(x: number, y: number): DrawingPoint {
+    return toDrawingPoint(
+      x,
+      y,
+      this.getDrawingTransform(),
+      this.store.interaction.drawingSnap,
+    )
   }
 
   private getDrawingById(id: string): DrawingObject | null {
@@ -2282,14 +2266,7 @@ export class ChartEngine {
       return null
     }
 
-    const transform: DrawingTransformContext = {
-      bars: primary.bars,
-      viewport: state.viewport,
-      width: this.getPlotWidth(),
-      height: this.getPlotHeight(),
-      range: this.currentPriceRange,
-      priceScaleMode: state.priceScaleMode,
-    }
+    const transform = this.getDrawingTransform()
 
     const toX = (ts: number) => toXFromTs(ts, transform)
     const toY = (price: number) => toYFromPrice(price, transform)
@@ -2674,15 +2651,12 @@ export class ChartEngine {
    * they must match the space the series is rendered in.
    */
   private renderOverlayIndicatorsOnCanvas(
-    viewport: ChartViewport,
     plotWidth: number,
     plotHeight: number,
     indicators: Array<IndicatorInstance>,
-    options?: { includeMainOverlay?: boolean },
   ): void {
     const state = this.store.getStateRef()
     const results = state.indicatorResults
-    const includeMainOverlay = options?.includeMainOverlay ?? true
 
     // Render overlay indicators on the main chart canvas.
     //
@@ -2691,49 +2665,48 @@ export class ChartEngine {
     // a marker glyph or a centre-aligned label on one of the last bars still
     // spills past the last bar's x and paints over the price-axis panel.
     // renderMarkersPass clips for the same reason.
-    if (includeMainOverlay) {
-      this.overlayContext.save()
-      this.overlayContext.beginPath()
-      this.overlayContext.rect(0, 0, plotWidth, plotHeight)
-      this.overlayContext.clip()
+    this.overlayContext.save()
+    this.overlayContext.beginPath()
+    this.overlayContext.rect(0, 0, plotWidth, plotHeight)
+    this.overlayContext.clip()
 
-      for (const indicator of indicators) {
-        if (!indicator.visible || indicator.pane !== 'overlay') {
-          continue
-        }
-
-        const computation = results.get(indicator.id)
-        if (!computation) {
-          continue
-        }
-
-        const definition = this.store.indicatorRegistry.get(indicator.type)
-        if (!definition) {
-          continue
-        }
-        const series = this.store.seriesStore.getSeriesById(
-          indicator.seriesId,
-          { clone: false },
-        )
-        if (!series) {
-          continue
-        }
-
-        definition.presenter({
-          ctx: this.overlayContext,
-          width: plotWidth,
-          height: plotHeight,
-          viewport,
-          bars: series.bars,
-          values: computation.values,
-          indicator,
-          compareMode: this.store.getStateRef().compareMode,
-          theme: this.store.theme,
-        })
+    for (const indicator of indicators) {
+      if (!indicator.visible || indicator.pane !== 'overlay') {
+        continue
       }
 
-      this.overlayContext.restore()
+      const computation = results.get(indicator.id)
+      if (!computation) {
+        continue
+      }
+
+      const definition = this.store.indicatorRegistry.get(indicator.type)
+      if (!definition) {
+        continue
+      }
+      const series = this.store.seriesStore.getSeriesById(
+        indicator.seriesId,
+        { clone: false },
+      )
+      if (!series) {
+        continue
+      }
+
+      definition.presenter({
+        ctx: this.overlayContext,
+        width: plotWidth,
+        height: plotHeight,
+        viewport: this.getSeriesViewport(series.bars),
+        bars: series.bars,
+        values: computation.values,
+        indicator,
+        compareMode: this.store.getStateRef().compareMode,
+        theme: this.store.theme,
+        priceToY: this.projectionOf(series.id).toY,
+      })
     }
+
+    this.overlayContext.restore()
 
     // Render separate-pane indicators on the indicator canvas
     const multiLayout = this.paneManager.getLayout()
@@ -2805,7 +2778,6 @@ export class ChartEngine {
         for (let i = 0; i < paneIndicators.length; i++) {
           this.renderIndicatorInRegion(
             paneIndicators[i],
-            viewport,
             paneState.top + i * rowHeight,
             rowHeight,
             i > 0 || paneState.top > 0,
@@ -2820,7 +2792,6 @@ export class ChartEngine {
       for (let index = 0; index < nonOverlayIndicators.length; index += 1) {
         this.renderIndicatorInRegion(
           nonOverlayIndicators[index],
-          viewport,
           index * rowHeight,
           rowHeight,
           index > 0,
@@ -2882,7 +2853,6 @@ export class ChartEngine {
    */
   private renderIndicatorInRegion(
     indicator: IndicatorInstance,
-    viewport: ChartViewport,
     top: number,
     height: number,
     drawSeparator: boolean,
@@ -2898,6 +2868,7 @@ export class ChartEngine {
       clone: false,
     })
     if (!series) return
+    const seriesViewport = this.getSeriesViewport(series.bars)
 
     this.indicatorContext.save()
     this.indicatorContext.translate(0, top)
@@ -2929,12 +2900,21 @@ export class ChartEngine {
       // crosshair points at a different bar in each pane.
       width: this.getPlotWidth(),
       height,
-      viewport,
+      viewport: seriesViewport,
       bars: series.bars,
       values: computation.values,
       indicator,
       compareMode: this.store.getStateRef().compareMode,
       theme: this.store.theme,
+      // A pane of its own has no price axis: prices fill its height.
+      priceToY: createPriceProjection(
+        {
+          range: computePriceRange(getVisibleBars(series.bars, seriesViewport)),
+          mode: 'normal',
+          basePrice: 0,
+        },
+        height,
+      ).toY,
     })
 
     this.indicatorContext.restore() // plot-area clip
@@ -2953,7 +2933,6 @@ export class ChartEngine {
     const visibleSeries = this.customSeriesStore.visible()
     if (visibleSeries.length === 0) return
 
-    const state = this.store.getStateRef()
 
     // Same reason as the overlay indicators: keep custom ink out of the gutter.
     this.overlayContext.save()
@@ -2978,22 +2957,25 @@ export class ChartEngine {
 
       if (visibleBars.length === 0) continue
 
-      // Determine price range: use definition's priceRange if available, else use main chart range
-      let priceRange = this.currentPriceRange
-      if (definition.priceRange) {
-        const customRange = definition.priceRange(visibleBars)
-        if (customRange) {
-          priceRange = customRange
-        }
-      }
+      // On the chart's scale, unless the definition brings a range of its own.
+      const ownRange = definition.priceRange?.(visibleBars)
+      const mode = this.priceProjection.mode
+      const projection = ownRange
+        ? createPriceProjection(
+            {
+              range: ownRange,
+              mode: mode === 'logarithmic' ? mode : 'normal',
+              basePrice: 0,
+            },
+            plotHeight,
+          )
+        : this.priceProjection
 
       const coords = createCoordinateHelpers(
         viewport,
-        priceRange,
+        projection,
         plotWidth,
-        plotHeight,
         [], // custom series don't use ChartBar[] for coords — they use their own bar format
-        state.priceScaleMode,
       )
 
       definition.renderer({
@@ -3004,8 +2986,8 @@ export class ChartEngine {
         bars,
         visibleBars,
         visibleStartIndex: startIndex,
-        priceRange,
-        priceScaleMode: state.priceScaleMode,
+        priceRange: projection.range,
+        priceScaleMode: projection.mode,
         theme: this.store.theme,
         coords,
         color: instance.color ?? definition.defaultColor ?? '#2196F3',
@@ -3028,17 +3010,15 @@ export class ChartEngine {
     const primitives = this.primitiveRegistry.byZOrder(zOrder)
     if (primitives.length === 0) return
 
-    const state = this.store.getStateRef()
     const priceAxisWidth = this.getEffectivePriceAxisWidth()
 
     // Create coords once per z-order pass — all primitives share the same viewport/range
+    const projection = this.priceProjection
     const coords = createCoordinateHelpers(
       viewport,
-      this.currentPriceRange,
+      projection,
       plotWidth,
-      plotHeight,
       bars,
-      state.priceScaleMode,
     )
 
     for (const primitive of primitives) {
@@ -3055,8 +3035,8 @@ export class ChartEngine {
           height: plotHeight,
           viewport,
           bars,
-          priceRange: this.currentPriceRange,
-          priceScaleMode: state.priceScaleMode,
+          priceRange: projection.range,
+          priceScaleMode: projection.mode,
           theme: this.store.theme,
           coords,
         })
@@ -3067,8 +3047,8 @@ export class ChartEngine {
           ctx: this.overlayContext,
           width: priceAxisWidth,
           height: plotHeight,
-          priceRange: this.currentPriceRange,
-          priceScaleMode: state.priceScaleMode,
+          priceRange: projection.range,
+          priceScaleMode: projection.mode,
           theme: this.store.theme,
           coords,
         })
@@ -3190,6 +3170,8 @@ export class ChartEngine {
         chartPixelH,
       )
 
+      this.forgetRangeOfOtherScale()
+
       const pricePassResult: PricePassResult = renderPricePass({
         series,
         viewport: state.viewport,
@@ -3214,7 +3196,17 @@ export class ChartEngine {
         state: this.pricePassState,
       })
 
-      this.currentPriceRange = pricePassResult.yRange
+      this.priceProjection = createPriceProjection(
+        pricePassResult.frame,
+        plotHeight,
+      )
+      this.seriesProjections.clear()
+      pricePassResult.seriesFrames?.forEach((frame, seriesId) => {
+        this.seriesProjections.set(
+          seriesId,
+          createPriceProjection(frame, plotHeight),
+        )
+      })
 
       // Volume pass renders behind price data in the lower portion of the WebGL canvas
       // renderVolumePass handles maxVol <= 0 early-exit internally, no O(n) guard needed
@@ -3225,7 +3217,6 @@ export class ChartEngine {
         renderVolumePass({
           bars: primarySeries.bars,
           viewport: state.viewport,
-          priceRange: this.currentPriceRange,
           theme: this.store.theme,
           lineProgram: this.lineProgram,
         })
@@ -3262,13 +3253,12 @@ export class ChartEngine {
         height: mainHeight,
         bars: primarySeries.bars,
         viewport: state.viewport,
-        yRange: this.currentPriceRange,
+        projection: this.priceProjection,
         theme: this.store.theme,
         crosshair: this.crosshair,
         lastClose: lastBar?.close ?? null,
         lastBar: lastBar ?? null,
         pricePrecision: primarySeries.pricePrecision,
-        priceScaleMode: state.priceScaleMode,
         priceScale: this.latestProps.priceScale,
         tickMarkFormatter: this.latestProps.timeScale?.tickMarkFormatter,
         priceLines: primarySeries.priceLines,
@@ -3293,20 +3283,15 @@ export class ChartEngine {
         renderBaselinePass({
           ctx: this.overlayContext,
           width,
-          height: mainHeight,
           bars: primarySeries.bars,
           viewport: state.viewport,
-          yRange: this.currentPriceRange,
-          theme: this.store.theme,
+          projection: this.priceProjection,
           baseline: this.latestProps.baselineConfig,
           priceAxisWidth: this.getEffectivePriceAxisWidth(),
-          timeAxisHeight: this.store.theme.layout.timeAxisHeight,
-          priceScaleMode: state.priceScaleMode,
         })
       }
 
       this.renderOverlayIndicatorsOnCanvas(
-        state.viewport,
         plotWidth,
         plotHeight,
         state.indicators,
@@ -3329,29 +3314,26 @@ export class ChartEngine {
         renderMarkersPass({
           ctx: this.overlayContext,
           width,
-          height: mainHeight,
           bars: primarySeries.bars,
           viewport: state.viewport,
-          yRange: this.currentPriceRange,
+          projection: this.priceProjection,
           theme: this.store.theme,
           markers: primarySeries.markers,
           priceAxisWidth: this.getEffectivePriceAxisWidth(),
-          timeAxisHeight: this.store.theme.layout.timeAxisHeight,
-          priceScaleMode: state.priceScaleMode,
         })
       }
 
       renderDrawingsPass({
         ctx: this.overlayContext,
         width: plotWidth,
-        height: plotHeight,
+        canvasWidth: width,
         bars: primarySeries.bars,
         viewport: state.viewport,
         drawings: state.drawings,
         selectedDrawingId: state.selectedDrawingId,
         drawingRegistry: this.drawingRegistry,
         theme: this.store.theme,
-        range: this.currentPriceRange,
+        projection: this.priceProjection,
       })
 
       // Z-order: topmost — renders above everything including drawings
@@ -3371,13 +3353,13 @@ export class ChartEngine {
         height: mainHeight,
         bars: primarySeries.bars,
         viewport: state.viewport,
-        range: this.currentPriceRange,
+        projection: this.priceProjection,
+        pricePrecision: primarySeries.pricePrecision,
         theme: this.store.theme,
         crosshair: this.crosshair,
         hoveredDrawing: this.hoveredDrawingId
           ? this.getDrawingById(this.hoveredDrawingId)
           : null,
-        priceScaleMode: state.priceScaleMode,
         crosshairConfig: this.latestProps.crosshairConfig,
         priceFormatter: this.latestProps.localization?.priceFormatter,
         seriesColor: primarySeries.color,
@@ -3406,6 +3388,28 @@ export class ChartEngine {
 
     this.emitSnapshotIfNeeded()
     this.dirtyFlags = DirtyFlags.NONE
+  }
+
+  /**
+   * A range somebody dragged the axis to counts in the units of its scale.
+   * After a change from prices to percent, or to an inverted axis, it would
+   * show nothing that makes sense, so the axis fits itself again.
+   */
+  private forgetRangeOfOtherScale(): void {
+    const state = this.store.getStateRef()
+    const compared =
+      this.store.seriesStore
+        .getSeriesRefs()
+        .filter((item) => item.visible !== false).length > 1
+    const kind = [
+      state.priceScaleMode,
+      compared && state.compareMode,
+      this.latestProps.priceScale?.inverted === true,
+    ].join()
+    if (this.priceScaleKind !== kind) {
+      if (this.priceScaleKind !== '') this.priceRangeOverride = null
+      this.priceScaleKind = kind
+    }
   }
 
   private emitSnapshotIfNeeded(force = false): void {
@@ -3674,8 +3678,8 @@ export class ChartEngine {
       flagsBefore,
       appended,
       changedBars,
-      priceScaleMode: this.store.getStateRef().priceScaleMode,
-      currentYRange: this.priceRangeOverride ?? this.currentPriceRange,
+      priceScaleMode: this.priceProjection.mode,
+      currentYRange: this.priceRangeOverride ?? this.priceProjection.range,
     })
 
     if (nextFlags !== null) {
