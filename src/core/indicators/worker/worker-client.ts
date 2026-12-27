@@ -1,5 +1,8 @@
 import { computeBuiltIn } from '../compute/compute-built-in'
 import { BarsSent } from './bars-sent'
+import { takeWorkerSeat } from './page-worker'
+import type { WorkerSeat } from './page-worker'
+import type { WorkerAnswer, WorkerStep } from './protocol'
 import type {
   ChartBar,
   IndicatorValuePoint,
@@ -7,12 +10,6 @@ import type {
   IndicatorWorkerRequest,
   IndicatorWorkerResponse,
 } from '../../../types'
-
-import type {
-  WorkerAnswer,
-  WorkerProtocolRequest,
-  WorkerProtocolResponse,
-} from './protocol'
 
 class InlineIndicatorWorkerClient implements IndicatorWorkerLike {
   async compute({
@@ -30,15 +27,6 @@ class InlineIndicatorWorkerClient implements IndicatorWorkerLike {
 
   dispose(): void {}
 }
-
-/**
- * How long the first worker round-trip may take before the client declares
- * the worker dead and falls back to inline compute. A healthy worker answers
- * in single-digit milliseconds; a worker whose module URL failed to load
- * never answers at all (and may not even fire onerror), which previously
- * stalled indicator computation silently and forever.
- */
-const WORKER_FIRST_RESPONSE_TIMEOUT_MS = 3000
 
 /** Series the worker keeps the bars of. A chart rarely has more than two. */
 const SERIES_KEPT = 8
@@ -71,10 +59,10 @@ const renew = <Value>(
  * and only what the worker does not know yet; see `protocol.ts`.
  */
 class BrowserIndicatorWorkerClient implements IndicatorWorkerLike {
-  private readonly worker: Worker
+  /** Null once there is no worker any more: then the page computes itself. */
+  private seat: WorkerSeat | null
+
   private readonly inlineFallback = new InlineIndicatorWorkerClient()
-  private workerDead = false
-  private workerProven = false
 
   private readonly pending = new Map<string, Pending>()
 
@@ -86,27 +74,18 @@ class BrowserIndicatorWorkerClient implements IndicatorWorkerLike {
   private readonly answers = new Map<string, Answer>()
 
   constructor() {
-    this.worker = new Worker(
-      new URL('./indicator.worker.ts', import.meta.url),
-      {
-        type: 'module',
+    this.seat = takeWorkerSeat({
+      onAnswers: (answers) => {
+        for (const answer of answers) this.take(answer)
       },
-    )
-
-    this.worker.onmessage = (event: MessageEvent<WorkerProtocolResponse>) => {
-      if (event.data?.type !== 'result') {
-        return
-      }
-
-      this.workerProven = true
-      for (const answer of event.data.answers) {
-        this.take(answer)
-      }
-    }
-
-    this.worker.onerror = (event) => {
-      this.markWorkerDead(new Error(event.message || 'Indicator worker failed'))
-    }
+      onLost: (error) => {
+        this.seat = null
+        for (const [requestId, request] of this.pending) {
+          this.pending.delete(requestId)
+          request.reject(error)
+        }
+      },
+    })
   }
 
   private take(answer: WorkerAnswer): void {
@@ -137,9 +116,9 @@ class BrowserIndicatorWorkerClient implements IndicatorWorkerLike {
   private send(): void {
     const requests = this.asked
     this.asked = []
-    if (this.workerDead) return
+    if (!this.seat) return
 
-    const steps: WorkerProtocolRequest['steps'] = []
+    const steps: Array<WorkerStep> = []
     const handedOver: Array<ArrayBuffer> = []
     const upToDate = new Map<string, Array<ChartBar>>()
 
@@ -175,8 +154,7 @@ class BrowserIndicatorWorkerClient implements IndicatorWorkerLike {
     }
 
     try {
-      const message: WorkerProtocolRequest = { type: 'compute', steps }
-      this.worker.postMessage(message, handedOver)
+      this.seat.post(steps, handedOver)
     } catch (error) {
       // Settings that cannot be sent. The worker got nothing of this, so it is
       // told everything again next time.
@@ -188,28 +166,13 @@ class BrowserIndicatorWorkerClient implements IndicatorWorkerLike {
     }
   }
 
-  private markWorkerDead(error: Error): void {
-    if (this.workerDead) return
-    this.workerDead = true
-    console.warn(
-      '[charts] Indicator worker unavailable, falling back to inline compute:',
-      error.message,
-    )
-    for (const [requestId, request] of this.pending) {
-      this.pending.delete(requestId)
-      request.reject(error)
-    }
-  }
-
   async compute(
     request: IndicatorWorkerRequest,
   ): Promise<IndicatorWorkerResponse> {
-    if (this.workerDead) {
-      return this.inlineFallback.compute(request)
-    }
+    if (!this.seat) return this.inlineFallback.compute(request)
 
-    const viaWorker = new Promise<IndicatorWorkerResponse>(
-      (resolve, reject) => {
+    try {
+      return await new Promise<IndicatorWorkerResponse>((resolve, reject) => {
         const indicatorId = request.indicator.id
         this.pending.set(request.requestId, {
           indicatorId,
@@ -219,44 +182,18 @@ class BrowserIndicatorWorkerClient implements IndicatorWorkerLike {
         })
         this.asked.push(request)
         if (this.asked.length === 1) queueMicrotask(() => this.send())
-      },
-    )
-
-    // Until the worker has answered once, race it against a deadline — a
-    // worker whose module failed to load never responds and never errors.
-    if (this.workerProven) {
-      return viaWorker.catch(() => this.inlineFallback.compute(request))
-    }
-
-    let timer: ReturnType<typeof setTimeout> | null = null
-    const deadline = new Promise<'timeout'>((resolve) => {
-      timer = setTimeout(
-        () => resolve('timeout'),
-        WORKER_FIRST_RESPONSE_TIMEOUT_MS,
-      )
-    })
-
-    try {
-      const winner = await Promise.race([viaWorker, deadline])
-      if (winner === 'timeout') {
-        this.markWorkerDead(new Error('Indicator worker never responded'))
-        return this.inlineFallback.compute(request)
-      }
-      return winner
+      })
     } catch {
       return this.inlineFallback.compute(request)
-    } finally {
-      if (timer) clearTimeout(timer)
     }
   }
 
   dispose(): void {
-    this.workerDead = true
-    this.worker.terminate()
+    this.seat?.leave()
+    this.seat = null
     this.pending.clear()
     this.sent.clear()
     this.answers.clear()
-    this.inlineFallback.dispose()
   }
 }
 

@@ -258,7 +258,7 @@ Heights are computed via stretch factors (responsive to container resize). Dragg
 | Volatility             | 7     | ATR, BB Width, Historical Volatility, Pivot Points, Standard Deviation, Chaikin Volatility, 52 Week High/Low                              |
 | Statistical            | 7     | Average Price, Median Price, Typical Price, Linear Regression Curve/Slope, ASI, Majority Rule                                             |
 
-All built-in indicators compute in a Web Worker and render via Canvas2D presenters that go through the bars on screen only. The page and the worker remember what they told each other, so a live tick sends one bar and gets the changed values back, however long the history is.
+All built-in indicators compute in one Web Worker that the charts of a page share, and render via Canvas2D presenters that go through the bars on screen only. The page and the worker remember what they told each other, so a live tick sends one bar and gets the changed values back, however long the history is.
 
 ## Built-in Drawing Tools
 
@@ -875,7 +875,7 @@ Why this split:
 - Burst ingestion API: `applyTicks(updates)` for batched live feeds.
 - Snapshot split: lightweight snapshots by default; heavy data only by explicit request.
 - Indicators keep a pace of their own: each one computes by itself, about eleven times a second on a live feed, and answers that arrive together are drawn together.
-- Indicator worker: bars go out as transferred numbers and only where they are different. Values come back only where they are different.
+- Indicator worker: one for all charts of a page. Bars go out as transferred numbers and only where they are different. Values come back only where they are different.
 - One interleaved buffer per chart type, written once per change of the data. Prices lie in it as the distance from a price nearby, because the graphics card counts with seven digits and a bitcoin needs more to keep its cents.
 - Cached hex→RGBA conversion: color parsing runs once on theme change, not per frame.
 - The range of an indicator pane is measured once per calculation, not once per frame.

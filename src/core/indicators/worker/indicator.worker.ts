@@ -1,15 +1,10 @@
-import { IndicatorDesk } from './indicator-desk'
-import type { WorkerProtocolRequest, WorkerProtocolResponse } from './protocol'
+import { IndicatorDesks } from './indicator-desk'
+import type { WorkerProtocolRequest } from './protocol'
 
-const desk = new IndicatorDesk()
+const desks = new IndicatorDesks()
 
 self.onmessage = (event: MessageEvent<WorkerProtocolRequest>) => {
-  if (event.data?.type !== 'compute') return
-
-  desk.handle(event.data, (answers) => {
-    const response: WorkerProtocolResponse = { type: 'result', answers }
-    self.postMessage(response)
-  })
+  desks.handle(event.data, (response) => self.postMessage(response))
 }
 
 export {}

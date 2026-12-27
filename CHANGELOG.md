@@ -41,6 +41,10 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   drawn over them, so a heatmap covered the candles it was meant to be the ground
   of. Use `afterSeries` for something that belongs on top.
 
+- **All charts of a page share one worker.** Each used to start its own, so ten
+  charts loaded the same code ten times. Now they take one thread and about a
+  quarter less memory. It goes a second after the last chart.
+
 - **Pivot Points show every day its own levels,** over its own bars. The levels of
   the last day used to run across the whole chart, also over days that never
   traded near them. Where a bar is a day or more, the ones of the last bar on

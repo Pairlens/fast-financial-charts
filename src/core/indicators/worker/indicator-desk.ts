@@ -5,6 +5,8 @@ import type {
   ComputeStep,
   WorkerAnswer,
   WorkerProtocolRequest,
+  WorkerProtocolResponse,
+  WorkerStep,
 } from './protocol'
 import type { ChartBar, IndicatorValuePoint } from '../../../types'
 
@@ -36,8 +38,30 @@ const firstDifferent = (before: Values, now: Values): number => {
   return index
 }
 
-/** The worker's side: keeps the bars, computes, answers with what changed. */
-export class IndicatorDesk {
+/** The worker's side: a desk for every chart of the page. */
+export class IndicatorDesks {
+  private readonly desks = new Map<string, IndicatorDesk>()
+
+  handle(
+    request: WorkerProtocolRequest,
+    send: (response: WorkerProtocolResponse) => void,
+  ): void {
+    const { chart } = request
+    if (request.type === 'leave') {
+      this.desks.delete(chart)
+      return
+    }
+
+    const desk = this.desks.get(chart) ?? new IndicatorDesk()
+    this.desks.set(chart, desk)
+    desk.handle(request.steps, (answers) => {
+      send({ type: 'result', chart, answers })
+    })
+  }
+}
+
+/** Keeps the bars of a chart, computes, answers with what changed. */
+class IndicatorDesk {
   private readonly series = new Map<string, Array<ChartBar>>()
 
   private readonly answered = new Map<
@@ -46,13 +70,13 @@ export class IndicatorDesk {
   >()
 
   handle(
-    request: WorkerProtocolRequest,
+    steps: Array<WorkerStep>,
     send: (answers: Array<WorkerAnswer>) => void,
   ): void {
     let answers: Array<WorkerAnswer> = []
     let waitingSince = performance.now()
 
-    for (const step of request.steps) {
+    for (const step of steps) {
       if (step.kind === 'bars') {
         this.takeBars(step)
       } else if (step.kind === 'forget') {

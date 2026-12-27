@@ -5,7 +5,7 @@ import type {
 } from '../../../types'
 
 /**
- * What the chart and its worker say to each other.
+ * What a chart and the worker say to each other.
  *
  * Both remember what was said before, so a price that moves sends one bar and
  * gets one value back. With 20,000 bars and six indicators, sending everything
@@ -37,11 +37,16 @@ export type ComputeStep = {
 /** No longer needed. */
 export type ForgetStep = { kind: 'forget'; seriesId: string }
 
-/** Done in order, so a compute step sees the bars of the steps before it. */
-export type WorkerProtocolRequest = {
-  type: 'compute'
-  steps: Array<BarsStep | ComputeStep | ForgetStep>
-}
+export type WorkerStep = BarsStep | ComputeStep | ForgetStep
+
+/**
+ * All charts of a page share the worker. Each has its own bars and answers in
+ * there, because two charts may call different bars by the same name.
+ */
+export type WorkerProtocolRequest =
+  /** Done in order, so a compute step sees the bars of the steps before it. */
+  | { type: 'compute'; chart: string; steps: Array<WorkerStep> }
+  | { type: 'leave'; chart: string }
 
 export type WorkerAnswer = {
   requestId: string
@@ -53,6 +58,7 @@ export type WorkerAnswer = {
 
 export type WorkerProtocolResponse = {
   type: 'result'
+  chart: string
   answers: Array<WorkerAnswer>
 }
 
