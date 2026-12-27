@@ -144,7 +144,9 @@ All charts of the page share it. Without it everything works too, and the page c
 
 The component renders an empty box of the right size on the server, and hydrates. The chart is made when the page is in the browser. Nothing has to be wrapped in `@defer`.
 
-With zone.js, the chart runs outside of it: a pointer that moves does not have your app checked.
+## zone.js
+
+Without zone.js, which is how new apps start, Angular only looks at what has changed. With it, the chart runs outside of the zone, so moving over a chart checks nothing by itself. What you show under the pointer does, once per frame, as any signal does there: components with `OnPush` are left out of that.
 
 ## Depth chart
 
