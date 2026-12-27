@@ -1,6 +1,11 @@
-import { findBarIndexByTs } from '../data/binary-search'
-import { barIndexAtRatio, viewportSpan } from '../data/viewport-slicer'
-import type { ChartBar, ChartViewport, DrawingPoint } from '../../types'
+import { slotAtTime, timeAtSlot } from '../data/time-axis'
+import { slotAtRatio, viewportSpan } from '../data/viewport-slicer'
+import type {
+  ChartBar,
+  ChartViewport,
+  DrawingObject,
+  DrawingPoint,
+} from '../../types'
 import type { PriceProjection } from '../data/price-projection'
 
 export type DrawingTransformContext = {
@@ -11,28 +16,16 @@ export type DrawingTransformContext = {
   projection: PriceProjection
 }
 
-/**
- * Where a moment is, counted in bars. Before the first loaded bar and after the
- * last one it goes on at the average distance between bars: an anchor that is
- * not loaded is still where it is, and a line through it keeps its angle.
- */
-const barPositionOf = (ts: number, bars: Array<ChartBar>): number => {
-  const last = bars.length - 1
-  if (last > 0) {
-    const step = (bars[last].ts - bars[0].ts) / last
-    if (step > 0) {
-      if (ts < bars[0].ts) return (ts - bars[0].ts) / step
-      if (ts > bars[last].ts) return last + (ts - bars[last].ts) / step
-    }
-  }
-  return findBarIndexByTs(bars, ts)
-}
-
+/** The middle of the slot a moment is in, whether there is a bar or not. */
 export const toXFromTs = (
   ts: number,
-  { bars, viewport, width }: DrawingTransformContext,
+  {
+    bars,
+    viewport,
+    width,
+  }: Pick<DrawingTransformContext, 'bars' | 'viewport' | 'width'>,
 ): number =>
-  ((barPositionOf(ts, bars) - viewport.startIndex + 0.5) /
+  ((slotAtTime(bars, ts) - viewport.startIndex + 0.5) /
     viewportSpan(viewport)) *
   width
 
@@ -47,13 +40,15 @@ export const toDrawingPoint = (
   context: DrawingTransformContext,
   snap = false,
 ): DrawingPoint => {
-  const ratio = Math.max(0, Math.min(1, x / Math.max(1, context.width)))
-  const barIndex = barIndexAtRatio(context.viewport, ratio, context.bars.length)
-  const bar = context.bars[barIndex] ?? context.bars[context.bars.length - 1]
+  const slot = Math.max(
+    0,
+    slotAtRatio(context.viewport, x / Math.max(1, context.width)),
+  )
+  const bar = context.bars[slot]
 
   let price = context.projection.toPrice(y)
 
-  // Snap to nearest OHLC value when enabled
+  // Snap to nearest OHLC value when enabled. The time to come has none.
   if (snap && bar) {
     const ohlc = [bar.open, bar.high, bar.low, bar.close]
     let bestDist = Number.POSITIVE_INFINITY
@@ -67,7 +62,60 @@ export const toDrawingPoint = (
   }
 
   return {
-    ts: bar?.ts ?? 0,
+    ts: timeAtSlot(context.bars, slot),
     price,
   }
+}
+
+/** Bars from one moment to another, those that are still to come included. */
+export const barsBetween = (
+  bars: Array<ChartBar>,
+  from: number,
+  to: number,
+): number => Math.abs(Math.round(slotAtTime(bars, to) - slotAtTime(bars, from)))
+
+const moveTime = (bars: Array<ChartBar>, ts: number, slots: number): number => {
+  const from = slotAtTime(bars, ts)
+  const opens = timeAtSlot(bars, from + slots)
+  // An anchor from a finer timeframe keeps its place inside the bar.
+  const moved = opens + ts - timeAtSlot(bars, from)
+  return slotAtTime(bars, moved) === from + slots ? moved : opens
+}
+
+/**
+ * A drawing that was moved along the time axis keeps its shape: every anchor
+ * goes the same number of bars. The same number of hours would leave the end of
+ * a line in a weekend, or in the night of a stock.
+ */
+export const keepShape = (
+  original: DrawingObject,
+  moved: DrawingObject,
+  from: DrawingPoint,
+  to: DrawingPoint,
+  bars: Array<ChartBar>,
+): DrawingObject => {
+  const deltaTs = to.ts - from.ts
+  if (deltaTs === 0 || bars.length === 0) return moved
+  const slots = slotAtTime(bars, to.ts) - slotAtTime(bars, from.ts)
+  const place = (before: number, after: number): number =>
+    after === before + deltaTs ? moveTime(bars, before, slots) : after
+
+  const next = { ...moved } as Record<string, unknown>
+  const was = original as unknown as Record<string, unknown>
+  if (typeof next.ts === 'number' && typeof was.ts === 'number') {
+    next.ts = place(was.ts, next.ts)
+  }
+  if (next.point && was.point) {
+    const point = next.point as DrawingPoint
+    next.point = { ...point, ts: place((was.point as DrawingPoint).ts, point.ts) }
+  }
+  if (Array.isArray(next.points) && Array.isArray(was.points)) {
+    const before = was.points as Array<DrawingPoint>
+    next.points = (next.points as Array<DrawingPoint>).map((point, index) =>
+      before[index]
+        ? { ...point, ts: place(before[index].ts, point.ts) }
+        : point,
+    )
+  }
+  return next as unknown as DrawingObject
 }

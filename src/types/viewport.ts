@@ -40,7 +40,11 @@ export type TimeTickType = 'year' | 'month' | 'day' | 'time'
  * Configuration for the time (X) axis scale.
  */
 export type TimeScaleConfig = {
-  /** Number of empty bars to show after the last data point (default 0) */
+  /**
+   * Number of empty bars after the last data point where the chart rests
+   * (default 0). Panning goes further into the time to come, unless
+   * `fixRightEdge` is set.
+   */
   rightOffset?: number
   /** Pixel width per bar; controls zoom level (default 6) */
   barSpacing?: number
@@ -50,9 +54,9 @@ export type TimeScaleConfig = {
   maxBarSpacing?: number
   /** Prevent scrolling past the first bar */
   fixLeftEdge?: boolean
-  /** Prevent scrolling past the last bar */
+  /** Prevent scrolling past the last bar and `rightOffset` */
   fixRightEdge?: boolean
-  /** Auto-scroll when new bars arrive (default true) */
+  /** Move along with new bars while the last one is on screen (default true) */
   shiftVisibleRangeOnNewBar?: boolean
   /** Custom formatter for time axis tick labels */
   tickMarkFormatter?: (time: number, tickType: TimeTickType) => string

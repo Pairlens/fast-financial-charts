@@ -1,4 +1,5 @@
-import { findBarIndexByTs } from '../data/binary-search'
+import { slotAtTime } from '../data/time-axis'
+import { barsBetween } from './transforms'
 import { hitTestArrow } from './hit-test/arrow-hit'
 
 import { hitTestCircle } from './hit-test/circle-hit'
@@ -1172,9 +1173,7 @@ const renderDrawing = ({
       // Compute metrics
       const pct = p1.price !== 0 ? (delta / p1.price) * 100 : 0
       const sign = delta >= 0 ? '+' : ''
-      const idx1 = findBarIndexByTs(bars, p1.ts)
-      const idx2 = findBarIndexByTs(bars, p2.ts)
-      const barCount = Math.abs(idx2 - idx1)
+      const barCount = barsBetween(bars, p1.ts, p2.ts)
       const label = `${sign}${delta.toFixed(2)} (${sign}${pct.toFixed(1)}%) · ${barCount} bars`
 
       // Pill at center of rectangle
@@ -1240,9 +1239,7 @@ const renderDrawing = ({
       const delta = end.price - start.price
       const pct = start.price !== 0 ? (delta / start.price) * 100 : 0
       const sign = delta >= 0 ? '+' : ''
-      const idx1 = findBarIndexByTs(bars, start.ts)
-      const idx2 = findBarIndexByTs(bars, end.ts)
-      const barCount = Math.abs(idx2 - idx1)
+      const barCount = barsBetween(bars, start.ts, end.ts)
       const label = `${sign}${delta.toFixed(2)} (${sign}${pct.toFixed(1)}%) · ${barCount} bars`
 
       const mx = (sx + ex) / 2
@@ -1425,9 +1422,7 @@ const renderDrawing = ({
       ctx.setLineDash([])
 
       // Bar count label
-      const idx1 = findBarIndexByTs(bars, p1.ts)
-      const idx2 = findBarIndexByTs(bars, p2.ts)
-      const barCount = Math.abs(idx2 - idx1)
+      const barCount = barsBetween(bars, p1.ts, p2.ts)
       const label = `${barCount} bars`
 
       const mx = rx + rw / 2
@@ -1835,8 +1830,8 @@ const renderDrawing = ({
     case 'anchored-vwap': {
       // Compute VWAP from anchor point forward using bar data
       const anchorTs = drawing.point.ts
-      const startIdx = findBarIndexByTs(bars, anchorTs)
-      if (startIdx < 0 || bars.length === 0) break
+      if (bars.length === 0) break
+      const startIdx = Math.floor(slotAtTime(bars, anchorTs))
 
       let cumVol = 0
       let cumVolPrice = 0
@@ -2225,9 +2220,7 @@ const renderDrawing = ({
       // Metrics: price delta + bar count + elapsed time
       const pct = p1.price !== 0 ? (delta / p1.price) * 100 : 0
       const sign = delta >= 0 ? '+' : ''
-      const idx1 = findBarIndexByTs(bars, p1.ts)
-      const idx2 = findBarIndexByTs(bars, p2.ts)
-      const barCount = Math.abs(idx2 - idx1)
+      const barCount = barsBetween(bars, p1.ts, p2.ts)
       const priceLabel = `${sign}${delta.toFixed(2)} (${sign}${pct.toFixed(1)}%)`
       const timeLabel = `${barCount} bars · ${formatDuration(Math.abs(p2.ts - p1.ts))}`
 

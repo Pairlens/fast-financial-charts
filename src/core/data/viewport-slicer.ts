@@ -7,7 +7,15 @@ export type ClampViewportOptions = {
   fixLeftEdge?: boolean
   /** Prevent scrolling past the last bar + rightOffset (maintains span by shifting) */
   fixRightEdge?: boolean
+  /**
+   * The furthest slot the window may end at, for somebody who scrolls into the
+   * time to come. Without it that is the last bar + rightOffset.
+   */
+  furthest?: number
 }
+
+/** However far somebody scrolls, this many bars stay in view. */
+const BARS_IN_VIEW = 2
 
 export const clampViewport = (
   viewport: ChartViewport,
@@ -21,16 +29,20 @@ export const clampViewport = (
 
   const safeMinBars = Math.max(2, minBars)
   const rightOffset = options?.rightOffset ?? 0
-  const maxIndex = barsLength - 1 + rightOffset
+  const restIndex = barsLength - 1 + rightOffset
+  const maxIndex = options?.fixRightEdge
+    ? restIndex
+    : Math.max(restIndex, options?.furthest ?? restIndex)
 
   let start = Math.max(0, viewport.startIndex)
   let end = Math.min(maxIndex, viewport.endIndex)
 
-  // fixLeftEdge: if the viewport would start before 0, shift it right to keep span
+  // fixLeftEdge: if the viewport would start before 0, shift it right to keep
+  // span. That never uncovers more of the time to come than was asked for.
   if (options?.fixLeftEdge && viewport.startIndex < 0) {
     const shift = -viewport.startIndex
     start = 0
-    end = Math.min(maxIndex, viewport.endIndex + shift)
+    end = Math.max(end, Math.min(restIndex, viewport.endIndex + shift))
   }
 
   // fixRightEdge: if the viewport would end beyond maxIndex, shift it left to keep span
@@ -38,6 +50,13 @@ export const clampViewport = (
     const shift = viewport.endIndex - maxIndex
     end = maxIndex
     start = Math.max(0, viewport.startIndex - shift)
+  }
+
+  // A chart without a single bar on it is a chart somebody lost.
+  const lastStart = Math.max(0, barsLength - BARS_IN_VIEW)
+  if (start > lastStart) {
+    end -= start - lastStart
+    start = lastStart
   }
 
   if (end - start + 1 >= safeMinBars) {
@@ -89,18 +108,22 @@ export const isIndexVisible = (
   index <= Math.ceil(viewport.endIndex)
 
 /**
- * The bar under a horizontal ratio of the plot (0 = left edge, 1 = right),
- * clamped to the data. The inverse of `x = (index - startIndex + 0.5) / span`.
+ * The slot of the time axis under a horizontal ratio of the plot (0 = left edge,
+ * 1 = right), whether there is a bar in it or not. The inverse of
+ * `x = (index - startIndex + 0.5) / span`.
  */
+export const slotAtRatio = (viewport: ChartViewport, ratio: number): number => {
+  const clamped = Math.max(0, Math.min(1, ratio))
+  return Math.floor(viewport.startIndex + clamped * viewportSpan(viewport))
+}
+
+/** The bar under a horizontal ratio of the plot, clamped to the data. */
 export const barIndexAtRatio = (
   viewport: ChartViewport,
   ratio: number,
   barsLength: number,
-): number => {
-  const clamped = Math.max(0, Math.min(1, ratio))
-  const index = Math.floor(viewport.startIndex + clamped * viewportSpan(viewport))
-  return Math.max(0, Math.min(barsLength - 1, index))
-}
+): number =>
+  Math.max(0, Math.min(barsLength - 1, slotAtRatio(viewport, ratio)))
 
 export const viewportFromPreset = (
   barsLength: number,
@@ -157,10 +180,8 @@ export const getVisibleBars = <T = ChartBar>(
  * lands on [300, 321], the end of the data, one candle and empty space, until
  * the user hits Fit Content.
  *
- * And it anchors to the new right edge rather than to the old end plus the
- * delta, so a window whose end overshot the old edge (a rightOffset change
- * landing between the last clamp and the replacement) comes back onto the data
- * instead of hanging past it.
+ * And a window that was scrolled into the time to come stays that far ahead of
+ * the last bar.
  */
 export const reanchorViewportToRight = (
   viewport: ChartViewport,
@@ -168,12 +189,14 @@ export const reanchorViewportToRight = (
   oldBarsLength: number,
   rightOffset = 0,
 ): ChartViewport => {
-  const endIndex = barsLength - 1 + rightOffset
-  const oldMaxIndex = oldBarsLength - 1 + rightOffset
+  const restIndex = barsLength - 1 + rightOffset
+  const ahead = viewport.endIndex - (oldBarsLength - 1 + rightOffset)
 
-  if (viewport.startIndex <= 0 && viewport.endIndex >= oldMaxIndex) {
-    return { startIndex: 0, endIndex }
+  if (viewport.startIndex <= 0 && ahead >= 0) {
+    return { startIndex: 0, endIndex: restIndex }
   }
+
+  const endIndex = restIndex + Math.max(0, ahead)
 
   const span = viewport.endIndex - viewport.startIndex
 

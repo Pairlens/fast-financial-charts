@@ -3,6 +3,42 @@
 All notable changes to `@pairlens/fast-financial-charts` are documented here.
 This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Added
+
+- **Drawings reach into the time to come.** The empty space right of the last
+  candle used to count as the last candle, so a trend line or a target could not
+  end next week. Now it has times of its own: drawings can be placed and dragged
+  there, the axis labels it, the crosshair reads it, and `coordinateToTime` and
+  `timeToCoordinate` know it. For a market with sessions the times follow the
+  last seven days, so the bar after Friday's close is Monday's open.
+
+- **Pan past the last candle,** up to the point where two bars are left in view.
+  Dragging there used to squeeze the window, which zoomed in. `rightOffset` is
+  where the chart rests, and `fixRightEdge` keeps it there.
+
+### Changed
+
+- **New bars no longer pull the chart back.** Whoever looks at the past stays
+  there when a candle opens. With the last bar on screen the chart moves along by
+  one bar, from wherever it is.
+
+- **A moment is in the bar that holds it.** An anchor of 13:25 is on the 13:00
+  candle of an hourly chart. Drawings from a finer timeframe and markers between
+  two bars were drawn one candle late. Markers before the first loaded bar are
+  not piled up on it anymore.
+
+- **A drawing keeps its shape when it is moved over a weekend.** Every anchor
+  moves by the same number of bars, not of hours.
+
+### Fixed
+
+- **Custom series stand under the right candles.** They were cut by position and
+  not by time, so a series with a gap or a shorter history was drawn at the wrong
+  place, and `coords.timeToX` answered `null` for every time. Bars after the last
+  candle are drawn too, for a forecast.
+
 ## 2.3.0
 
 ### Added

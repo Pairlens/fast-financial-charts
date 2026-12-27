@@ -1,4 +1,4 @@
-import { findBarIndexByTs } from '../../data/binary-search'
+import { firstSlotFrom, timeAtSlot } from '../../data/time-axis'
 import { labelFont } from './labels'
 import type { ChartBar, ChartTheme } from '../../../types'
 import type { ChartViewport, TimeTickType } from '../../../types/viewport'
@@ -42,7 +42,7 @@ export const TickWeight = {
 export type TickWeight = (typeof TickWeight)[keyof typeof TickWeight]
 
 export type TimeAxisTick = {
-  /** Bar index the tick sits on. */
+  /** Bar index the tick sits on; past the last bar for one still to come. */
   index: number
   /** Timestamp of that bar. */
   ts: number
@@ -240,12 +240,11 @@ const sampleLabelForWeight = (
  * weekends, halts, missing candles — label the bar that actually opens the day.
  */
 const barWeight = (bars: Array<ChartBar>, index: number): TickWeight => {
-  const previous = bars[index - 1]
   // First bar in the dataset has nothing to differ from; let the step decide.
-  if (!previous) return TickWeight.Second
+  if (index === 0) return TickWeight.Second
 
-  const current = new Date(bars[index].ts)
-  const before = new Date(previous.ts)
+  const current = new Date(timeAtSlot(bars, index))
+  const before = new Date(timeAtSlot(bars, index - 1))
 
   if (current.getFullYear() !== before.getFullYear()) return TickWeight.Year
   if (current.getMonth() !== before.getMonth()) return TickWeight.Month
@@ -345,7 +344,7 @@ export type TimeTicksInput = {
 
 /**
  * Plans the time axis: which bars get a tick, what each one says, and where the
- * label sits. The returned ticks are ordered left to right and are guaranteed
+ * label sits. It goes on after the last bar, over the bars still to come. The returned ticks are ordered left to right and are guaranteed
  * not to overlap — callers can draw them blind.
  */
 export const computeTimeAxisTicks = (
@@ -354,23 +353,20 @@ export const computeTimeAxisTicks = (
   const { bars, viewport, chartWidth, measureText } = input
   if (bars.length === 0 || chartWidth <= 0) return []
 
-  const lastIndex = bars.length - 1
-  const start = Math.max(0, Math.min(Math.floor(viewport.startIndex), lastIndex))
-  const end = Math.max(start, Math.min(Math.ceil(viewport.endIndex), lastIndex))
-  // Slot count comes from the raw viewport so a right-hand offset of empty
-  // bars keeps the same bar↔x mapping the series and grid use.
+  const start = Math.max(0, Math.floor(viewport.startIndex))
+  const end = Math.max(start, Math.ceil(viewport.endIndex))
   const slots = Math.max(1, viewport.endIndex - viewport.startIndex + 1)
 
   const monthNames = getMonthNames(input.locale)
-  const fromTs = bars[start].ts
-  const toTs = bars[end].ts
+  const fromTs = timeAtSlot(bars, start)
+  const toTs = timeAtSlot(bars, end)
   const spanMs = toTs - fromTs
 
   const xForIndex = (index: number): number =>
     ((index - viewport.startIndex + 0.5) / slots) * chartWidth
 
   const buildTick = (index: number, weight: TickWeight): TimeAxisTick => {
-    const ts = bars[index].ts
+    const ts = timeAtSlot(bars, index)
     const label = input.tickMarkFormatter
       ? input.tickMarkFormatter(ts, tickTypeForWeight(weight))
       : formatTickLabel(ts, weight, monthNames)
@@ -436,7 +432,7 @@ export const computeTimeAxisTicks = (
   let previousIndex = -1
 
   for (const boundary of boundaries) {
-    const index = findBarIndexByTs(bars, boundary)
+    const index = firstSlotFrom(bars, boundary)
     if (index < start || index > end || index === previousIndex) continue
     previousIndex = index
     // The bar's own boundary crossing outranks the step when it is more

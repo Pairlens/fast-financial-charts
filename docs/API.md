@@ -109,16 +109,24 @@ Additional price scale configuration:
 ```tsx
 <FastFinancialChart
   timeScale={{
-    rightOffset: 5, // empty bars after last data point
+    rightOffset: 5, // empty bars after last data point, where the chart rests
     barSpacing: 8, // pixels per bar
     minBarSpacing: 2,
     maxBarSpacing: 32,
     fixLeftEdge: true, // prevent scrolling past first bar
     fixRightEdge: false,
-    shiftVisibleRangeOnNewBar: true,
+    shiftVisibleRangeOnNewBar: true, // move along while the last bar is on screen
   }}
 />
 ```
+
+### The time to come
+
+The axis goes on after the last bar. Panning there leaves at least two bars in view, unless `fixRightEdge` is set, and zooming never opens more of it than there is already.
+
+Every empty slot stands for a bar that has not happened yet, so drawings can end there, the crosshair reads its time and the axis labels it. Bars that come at an even pace go on at that pace. When a week of history is loaded, the last seven days repeat, which keeps the nights and the weekends of a stock out of the axis. A public holiday is not known in advance.
+
+A moment between two bars is in the bar that opened before it: 13:25 is on the 13:00 candle of an hourly chart.
 
 ## Crosshair Modes
 
@@ -643,7 +651,7 @@ const volumeProfile: SeriesPrimitiveInput = {
 
 `width` and `height` in a `paneRenderer` are the plot area, with the axis gutters already subtracted, so they share the coordinate space the candles are drawn in. Use `coords` for anything data-driven and treat `width`/`height` as the drawable bounds.
 
-Coordinate helpers available: `priceToY`, `indexToX`, `timeToX`, `yToPrice`, `xToIndex`. `priceToY` takes a price and `yToPrice` returns one on every scale, percentages included.
+Coordinate helpers available: `priceToY`, `indexToX`, `timeToX`, `yToPrice`, `xToIndex`. `priceToY` takes a price and `yToPrice` returns one on every scale, percentages included. `timeToX` answers `null` for a time without a bar, and for a time after the last bar it answers where that bar will be.
 
 ### Custom series
 
@@ -681,6 +689,8 @@ const heatmapDef: CustomSeriesDefinition = {
 />
 ```
 
+The bars of a custom series are placed by their time. They may start later than the candles, have gaps, or go on after the last candle. `visibleBars` are the ones on screen, `coords.timeToX(ts)` answers for every time, and `coords.indexToX(visibleStartIndex + i)` is where `visibleBars[i]` stands.
+
 Custom series support optional `compute()` preprocessing, custom `priceRange()` for y-axis contribution, and per-pane routing.
 
 ## Coordinate Conversion APIs
@@ -693,6 +703,8 @@ const price = chartRef.current?.coordinateToPrice(150) // Y pixel → price
 const x = chartRef.current?.timeToCoordinate(ts) // timestamp → X pixel
 const ts = chartRef.current?.coordinateToTime(300) // X pixel → timestamp
 ```
+
+Right of the last bar `coordinateToTime` answers when the bar there will open. `null` means that the chart has no bars.
 
 ## Data Read-Back APIs
 

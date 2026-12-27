@@ -1,5 +1,6 @@
-import { findBarIndexByTs } from '../../data/binary-search'
 import { isOnPlot } from '../../data/price-projection'
+import { timeAtSlot } from '../../data/time-axis'
+import { toXFromTs } from '../../drawings/transforms'
 import { fade } from '../color'
 import { drawPriceTag, fillLabelBox, labelFont } from './labels'
 import type { PriceProjection } from '../../data/price-projection'
@@ -11,7 +12,7 @@ import type {
   DrawingObject,
 } from '../../../types'
 import type { PriceScaleMode, TimeTickType } from '../../../types/viewport'
-import { barIndexAtRatio, visibleBarRange } from '../../data/viewport-slicer'
+import { slotAtRatio, visibleBarRange } from '../../data/viewport-slicer'
 
 type UiOverlayPassInput = {
   ctx: CanvasRenderingContext2D
@@ -54,15 +55,15 @@ const getTickType = (spanMs: number): TimeTickType => {
 }
 
 const formatCrosshairTime = (
-  bar: ChartBar,
+  ts: number,
   spanMs: number,
   customFormatter?: (time: number, tickType: TimeTickType) => string,
   simpleFormatter?: (time: number) => string,
 ): string => {
-  if (customFormatter) return customFormatter(bar.ts, getTickType(spanMs))
-  if (simpleFormatter) return simpleFormatter(bar.ts)
+  if (customFormatter) return customFormatter(ts, getTickType(spanMs))
+  if (simpleFormatter) return simpleFormatter(ts)
 
-  const date = new Date(bar.ts)
+  const date = new Date(ts)
 
   if (spanMs > 30 * 24 * 60 * 60 * 1000) {
     return `${(date.getMonth() + 1).toString().padStart(2, '0')}/${date.getDate().toString().padStart(2, '0')}`
@@ -132,16 +133,15 @@ export const renderUiOverlayPass = (input: UiOverlayPassInput): void => {
   const chartWidth = Math.max(1, input.width - priceAxisW)
   const chartHeight = projection.height
 
-  const total = Math.max(
-    1,
-    input.viewport.endIndex - input.viewport.startIndex + 1,
-  )
   // Resolve against the plot width, not the canvas width — the series is drawn
   // in plot space, so dividing by the full canvas would report a bar to the
   // left of the one actually under the cursor.
-  const ratio = Math.max(0, Math.min(1, input.crosshair.x / chartWidth))
-  const index = barIndexAtRatio(input.viewport, ratio, input.bars.length)
-  const bar = input.bars[index]
+  const slot = Math.max(
+    0,
+    slotAtRatio(input.viewport, input.crosshair.x / chartWidth),
+  )
+  // None where the time is still to come: a time to read, but no price.
+  const bar = input.bars[slot]
   const visible = visibleBarRange(input.viewport, input.bars.length)
 
   // ── Horizontal line price label (at live crosshair Y) ──
@@ -183,14 +183,17 @@ export const renderUiOverlayPass = (input: UiOverlayPassInput): void => {
   }
 
   // ── X-axis time label ──
-  if (bar && input.crosshair.x >= 0 && input.crosshair.x <= chartWidth) {
-    const firstBar = input.bars[visible.start]
-    const lastBarVis = input.bars[visible.end]
+  if (
+    input.bars.length > 0 &&
+    input.crosshair.x >= 0 &&
+    input.crosshair.x <= chartWidth
+  ) {
     const spanMs =
-      firstBar && lastBarVis ? Math.abs(lastBarVis.ts - firstBar.ts) : 0
+      timeAtSlot(input.bars, Math.ceil(input.viewport.endIndex)) -
+      timeAtSlot(input.bars, visible.start)
 
     const label = formatCrosshairTime(
-      bar,
+      timeAtSlot(input.bars, slot),
       spanMs,
       input.tickMarkFormatter,
       input.timeFormatter,
@@ -237,10 +240,11 @@ export const renderUiOverlayPass = (input: UiOverlayPassInput): void => {
 
     const safeTs = anchorTs ?? 0
     const safePrice = anchorPrice ?? 0
-    const anchorIndex = findBarIndexByTs(input.bars, safeTs)
-
-    const x =
-      ((anchorIndex - input.viewport.startIndex + 0.5) / total) * chartWidth
+    const x = toXFromTs(safeTs, {
+      bars: input.bars,
+      viewport: input.viewport,
+      width: chartWidth,
+    })
     // The tag stays on the plot when the drawing's anchor is above or below it.
     const y = Math.max(16, Math.min(chartHeight, projection.toY(safePrice)))
 

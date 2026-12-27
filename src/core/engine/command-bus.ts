@@ -86,7 +86,12 @@ export class CommandBus {
           })
         }
         case 'setViewport': {
-          this.store.setViewport(command.payload)
+          // Everything there is, and more: that is where the bars end, not a
+          // chart that is empty for the most part.
+          this.store.setViewport(
+            command.payload,
+            command.payload.startIndex <= 0 ? 'rest' : 'free',
+          )
           return this.store.executeResult(this.store.getSnapshot().viewport)
         }
         case 'scrollToLatest': {
