@@ -90,6 +90,8 @@ const renderOnce = (
     barProgram: noop as never,
     lineProgram: noop as never,
     areaProgram: noop as never,
+    thickLineProgram: noop as never,
+    dpr: 1,
     lastBarOnly,
     canvasPixelWidth: 1920,
     canvasPixelHeight: 1080,

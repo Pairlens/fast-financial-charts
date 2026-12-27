@@ -17,7 +17,6 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const require = createRequire(import.meta.url)
-const ts = require('typescript')
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DIST = path.join(ROOT, 'dist')
@@ -27,6 +26,22 @@ const CJS = path.join(DIST, 'cjs')
 // Progress goes to stderr so `npm pack --json` (which runs prepack) keeps a
 // clean, parseable stdout.
 const log = (message) => console.error(`[build] ${message}`)
+
+// TypeScript 7 has no JavaScript API to transpile with and does not export its
+// command line file, so the build finds that through package.json and runs it.
+const TSC = path.join(
+  path.dirname(require.resolve('typescript/package.json')),
+  require('typescript/package.json').bin.tsc,
+)
+
+/** Runs tsc on a project file. A diagnostic fails the build. */
+const tsc = (project) =>
+  execFileSync(
+    process.execPath,
+    [TSC, '--project', project],
+    // tsc reports diagnostics on stdout; route them to stderr so stdout stays clean.
+    { cwd: ROOT, stdio: ['ignore', 2, 2] },
+  )
 
 /** @returns {string[]} every file under `dir` matching `test` */
 const walk = (dir, test, found = []) => {
@@ -44,12 +59,7 @@ const walk = (dir, test, found = []) => {
 
 fs.rmSync(DIST, { recursive: true, force: true })
 log('emitting ESM + declarations via tsc')
-execFileSync(
-  process.execPath,
-  [require.resolve('typescript/bin/tsc'), '--project', 'tsconfig.build.json'],
-  // tsc reports diagnostics on stdout; route them to stderr so stdout stays clean.
-  { cwd: ROOT, stdio: ['ignore', 2, 2] },
-)
+tsc('tsconfig.build.json')
 
 // ---------------------------------------------------------------------------
 // 2. Rewrite relative specifiers to fully-qualified ESM paths
@@ -137,29 +147,27 @@ const IMPORT_META_URL = /\bimport\.meta\.url\b/g
 // Transpiling the *emitted ESM* rather than the TypeScript source is what makes
 // this safe: type-only re-exports have already been elided by tsc, so there is
 // no isolated-modules hazard. The trade-off is that a CommonJS source map could
-// only point back at the intermediate ESM output, never at the original .ts —
-// so we ship none rather than ship a misleading one. dist/esm carries full maps
+// only point back at the intermediate ESM output, never at the original .ts, so
+// we ship none rather than ship a misleading one. dist/esm carries full maps
 // with inlined TypeScript sources.
-const CJS_COMPILER_OPTIONS = {
-  module: ts.ModuleKind.CommonJS,
-  target: ts.ScriptTarget.ES2022,
-  esModuleInterop: true,
-  allowJs: true,
-  sourceMap: false,
-  newLine: ts.NewLineKind.LineFeed,
-}
+//
+// tsc reads files, so what it is to transpile is written to a directory of its
+// own first. It lies inside dist, which keeps it out of the source tree, and is
+// gone before anything is packed.
+const CJS_INPUT = path.join(DIST, 'cjs-input')
 
 log('transpiling CommonJS build')
 let cjsCount = 0
 
 for (const file of emitted) {
   const relative = path.relative(ESM, file)
-  const target = path.join(CJS, relative)
+  // Declarations are format-neutral; the dist/cjs/package.json type marker is
+  // what tells TypeScript to read them under CommonJS resolution.
+  const isDeclaration = file.endsWith('.d.ts')
+  const target = path.join(isDeclaration ? CJS : CJS_INPUT, relative)
   fs.mkdirSync(path.dirname(target), { recursive: true })
 
-  if (file.endsWith('.d.ts')) {
-    // Declarations are format-neutral; the dist/cjs/package.json type marker is
-    // what tells TypeScript to read them under CommonJS resolution.
+  if (isDeclaration) {
     fs.copyFileSync(file, target)
     continue
   }
@@ -171,13 +179,38 @@ for (const file of emitted) {
     // beside the CommonJS output.
     .replace(/\/\/# sourceMappingURL=.*\n?$/, '')
 
-  const { outputText } = ts.transpileModule(source, {
-    fileName: file,
-    compilerOptions: CJS_COMPILER_OPTIONS,
-  })
-
-  fs.writeFileSync(target, outputText)
+  fs.writeFileSync(target, source)
   cjsCount += 1
+}
+
+fs.writeFileSync(
+  path.join(CJS_INPUT, 'tsconfig.json'),
+  JSON.stringify({
+    compilerOptions: {
+      module: 'CommonJS',
+      moduleResolution: 'Bundler',
+      target: 'ES2022',
+      lib: ['ES2022'],
+      types: [],
+      esModuleInterop: true,
+      allowJs: true,
+      // Each file is rewritten on its own: nothing is resolved or checked.
+      noCheck: true,
+      noResolve: true,
+      newLine: 'lf',
+      rootDir: '.',
+      outDir: '../cjs',
+    },
+    include: ['**/*.js'],
+  }),
+)
+tsc(path.join(CJS_INPUT, 'tsconfig.json'))
+fs.rmSync(CJS_INPUT, { recursive: true })
+
+const cjsEmitted = walk(CJS, (name) => name.endsWith('.js')).length
+if (cjsEmitted !== cjsCount) {
+  console.error(`[build] CommonJS: expected ${cjsCount} modules, tsc wrote ${cjsEmitted}`)
+  process.exit(1)
 }
 
 log(`transpiled ${cjsCount} CommonJS modules`)

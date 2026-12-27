@@ -25,7 +25,9 @@ describe('chart store snapshots', () => {
     })
 
     const lite = store.getSnapshot()
-    expect('series' in lite).toBe(false)
+    if ('series' in lite) {
+      throw new Error('the lite snapshot carries the bars')
+    }
     expect(lite.seriesCount).toBe(1)
   })
 

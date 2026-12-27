@@ -278,6 +278,7 @@ describe('PaneManager separator drag', () => {
     const layout = pm.computeLayout(800)
     const initialTopHeight = layout.userPanes[0].height
     const initialBottomHeight = layout.userPanes[1].height
+    expect(initialTopHeight).toBe(initialBottomHeight)
 
     // Drag separator 30px down (expand top, shrink bottom)
     pm.handleSeparatorDrag(0, 30, layout.userPanesHeight)
@@ -285,6 +286,10 @@ describe('PaneManager separator drag', () => {
     const panes = pm.getPanes()
     // Top pane stretch should be larger than bottom now
     expect(panes[0].stretchFactor).toBeGreaterThan(panes[1].stretchFactor)
+
+    const dragged = pm.computeLayout(800)
+    expect(dragged.userPanes[0].height).toBeGreaterThan(initialTopHeight)
+    expect(dragged.userPanes[1].height).toBeLessThan(initialBottomHeight)
   })
 
   test('handleSeparatorDrag with invalid index is a no-op', () => {

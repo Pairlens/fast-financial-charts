@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import { ChartMcpExecutor } from '../core/mcp/executor'
 import { createMcpToolSchemas } from '../core/mcp/schema'
+import { THEME_TOKENS } from '../core/theme/tokens'
 import type { ChartCommand, FastFinancialChartRef } from '../types'
 
 const createController = () => {
@@ -48,33 +49,7 @@ const createController = () => {
         indicatorWorker: true,
         viewportMinBars: 20,
       },
-      theme: {
-        background: '#000000',
-        grid: '#111111',
-        axisText: '#222222',
-        axisBackground: '#333333',
-        upCandle: '#00d084',
-        downCandle: '#ff4f64',
-        crosshair: '#4aa8ff',
-        selection: '#4aa8ff66',
-        drawingHandle: '#f8fafc',
-        hudBg: '#111925dd',
-        hudText: '#f8fafc',
-        fontFamilyMono: 'monospace',
-        fontSizeAxis: 11,
-        fontSizeHud: 10,
-        menuZ: 50,
-        indicator: {
-          macd: {
-            signal: '#ffb020',
-            histogramUp: '#00d08455',
-            histogramDown: '#ff4f6460',
-            zeroLine: '#8ea0bc55',
-          },
-          rsi: { guide: '#8b7dff55' },
-          volume: { up: '#00d08455', down: '#ff4f6455' },
-        },
-      },
+      theme: THEME_TOKENS,
       seriesCount: 1,
     }),
     getMcpSchema: () => [],
@@ -82,6 +57,7 @@ const createController = () => {
     getCapabilities: () => ({
       chartTypes: ['candles', 'heikinAshi', 'line', 'area'],
       compareModes: ['indexed', 'price', 'dual-axis'],
+      priceScaleModes: ['normal'],
       drawingTools: ['line'],
       indicatorTypes: ['EMA'],
       mcpTools: ['applyTick'],
