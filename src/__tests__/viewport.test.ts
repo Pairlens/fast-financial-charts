@@ -32,6 +32,47 @@ describe('viewport utilities', () => {
   })
 })
 
+describe('scrolling into the time to come', () => {
+  const free = { rightOffset: 5, furthest: Number.POSITIVE_INFINITY }
+
+  test('keeps the zoom, where it used to squeeze the window', () => {
+    expect(
+      clampViewport({ startIndex: 80, endIndex: 139 }, 100, 20, free),
+    ).toEqual({ startIndex: 80, endIndex: 139 })
+    expect(
+      clampViewport({ startIndex: 80, endIndex: 139 }, 100, 20, {
+        rightOffset: 5,
+      }),
+    ).toEqual({ startIndex: 80, endIndex: 104 })
+  })
+
+  test('leaves two bars in view', () => {
+    expect(
+      clampViewport({ startIndex: 300, endIndex: 359 }, 100, 20, free),
+    ).toEqual({ startIndex: 98, endIndex: 157 })
+  })
+
+  test('fixRightEdge keeps the edge', () => {
+    expect(
+      clampViewport({ startIndex: 80, endIndex: 139 }, 100, 20, {
+        ...free,
+        fixRightEdge: true,
+      }),
+    ).toEqual({ startIndex: 45, endIndex: 104 })
+  })
+
+  test('fixLeftEdge fills the window with bars, not with empty time', () => {
+    // Zoomed out past the first bar, from a chart at rest.
+    expect(
+      clampViewport({ startIndex: -200, endIndex: 104 }, 100, 20, {
+        rightOffset: 5,
+        fixLeftEdge: true,
+        furthest: 104,
+      }),
+    ).toEqual({ startIndex: 0, endIndex: 104 })
+  })
+})
+
 describe('reanchorViewportToRight', () => {
   const rightOffset = 20
 
@@ -95,9 +136,7 @@ describe('reanchorViewportToRight', () => {
     })
   })
 
-  test('window overshooting the old right edge comes back onto the data', () => {
-    // A rightOffset that shrank between the last clamp and the replacement
-    // leaves endIndex past barsLength - 1 + rightOffset.
+  test('a window scrolled into the time to come stays that far ahead', () => {
     const next = reanchorViewportToRight(
       { startIndex: 40, endIndex: 130 },
       200,
@@ -105,8 +144,7 @@ describe('reanchorViewportToRight', () => {
       5,
     )
 
-    expect(next.endIndex).toBe(204)
-    expect(next.endIndex - next.startIndex).toBe(90)
+    expect(next).toEqual({ startIndex: 140, endIndex: 230 })
   })
 
   test('never starts before the first bar when the new series is shorter', () => {

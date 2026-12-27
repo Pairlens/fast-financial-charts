@@ -1,19 +1,23 @@
 import { computePriceRange } from '../data/scales'
 import { viewportInSeries } from '../data/compare-series'
 import { createPriceProjection } from '../data/price-projection'
-import { findBarIndexByTs } from '../data/binary-search'
+import { betweenTimes, timeAtSlot } from '../data/time-axis'
 import { isPriceTransformChartType } from '../data/price-transforms'
 import {
-  barIndexAtRatio,
-  clampViewport,
   getVisibleBars,
   reanchorViewportToRight,
+  slotAtRatio,
   viewportFromPreset,
   viewportSpan,
   visibleBarRange,
 } from '../data/viewport-slicer'
 import { createDefaultDrawingRegistry } from '../drawings/registry'
-import { toDrawingPoint, toXFromTs, toYFromPrice } from '../drawings/transforms'
+import {
+  keepShape,
+  toDrawingPoint,
+  toXFromTs,
+  toYFromPrice,
+} from '../drawings/transforms'
 import { findDrawingById } from '../drawings/tools/select-tool'
 import {
   computeCustomIndicator,
@@ -37,7 +41,10 @@ import type { TimeAxisTick } from '../render/canvas2d/time-ticks'
 import { renderUiOverlayPass } from '../render/canvas2d/ui-overlay-pass'
 import { CustomSeriesRegistry } from '../custom-series/registry'
 import { CustomSeriesStore } from '../custom-series/store'
-import { createCoordinateHelpers } from '../primitives/coordinates'
+import {
+  createCoordinateHelpers,
+  createSeriesCoordinateHelpers,
+} from '../primitives/coordinates'
 import { PrimitiveRegistry } from '../primitives/registry'
 import { fade } from '../render/color'
 import { computeMultiPaneLayout } from '../render/pane-layout'
@@ -182,31 +189,6 @@ const buildIndicatorRequestId = (): string => {
   }
 
   return `req_${Math.random().toString(36).slice(2, 10)}`
-}
-
-const findIndexByTimestamp = <T extends { ts: number }>(
-  bars: Array<T>,
-  ts: number,
-): number => {
-  let low = 0
-  let high = bars.length - 1
-
-  while (low <= high) {
-    const mid = low + ((high - low) >> 1)
-    const midTs = bars[mid]?.ts
-
-    if (midTs === ts) {
-      return mid
-    }
-
-    if (midTs < ts) {
-      low = mid + 1
-    } else {
-      high = mid - 1
-    }
-  }
-
-  return -1
 }
 
 const cloneDrawing = (drawing: DrawingObject): DrawingObject => {
@@ -1014,7 +996,8 @@ export class ChartEngine {
     const currentTool = this.store.getStateRef().activeTool
     const isDrawingMode = currentTool != null && currentTool !== 'select'
     if (crosshairMode === 'magnet' && crosshairVisible && !isDrawingMode) {
-      const bar = this.getBarAtX(x)
+      const bars = this.store.seriesStore.getPrimarySeriesRef()?.bars ?? []
+      const bar = bars[this.getSlotAtX(x)]
       if (bar) {
         const snappedY = this.priceToCoordinate(bar.close)
         if (snappedY !== null) {
@@ -1104,6 +1087,7 @@ export class ChartEngine {
       )
       this.store.setViewport(
         spanAroundAnchor(nextSpan, startViewport.endIndex + 1, 1),
+        'here',
       )
       return
     }
@@ -1145,8 +1129,8 @@ export class ChartEngine {
     ) {
       const updated = this.shiftDrawing(
         this.pointerDrag.originalDrawing,
-        point.ts - this.pointerDrag.drawingStartPoint.ts,
-        point.price - this.pointerDrag.drawingStartPoint.price,
+        this.pointerDrag.drawingStartPoint,
+        point,
       )
       this.store.setDrawing(updated)
       this.markDirty(DirtyFlags.OVERLAY | DirtyFlags.UI)
@@ -1174,17 +1158,21 @@ export class ChartEngine {
     const hoveredBar = this.getBarAtX(x)
     this.store.setHoveredBar(hoveredBar?.ts ?? null)
 
-    // Find nearest custom series bar at the hovered timestamp
+    // The first custom series with a bar in the slot under the pointer, which
+    // can be after the last candle.
     let hoveredCustomBar: CustomSeriesBar | null = null
     let hoveredCustomSeriesId: string | null = null
-    if (hoveredBar) {
-      const visibleCustom = this.customSeriesStore.visible()
-      for (const instance of visibleCustom) {
-        // Find bar with matching timestamp (binary search keeps hover cheap on large datasets)
+    const primaryBars = this.store.seriesStore.getPrimarySeriesRef()?.bars ?? []
+    if (primaryBars.length > 0) {
+      const slot = this.getSlotAtX(x)
+      const from = timeAtSlot(primaryBars, slot)
+      const to = timeAtSlot(primaryBars, slot + 1)
+      for (const instance of this.customSeriesStore.visible()) {
         const bars = instance.computedBars
-        const index = findIndexByTimestamp(bars, hoveredBar.ts)
-        if (index !== -1) {
-          hoveredCustomBar = bars[index] ?? null
+        const index = betweenTimes(bars, from, from).start
+        const bar = bars[index]
+        if (bar && (bar.ts === from || bar.ts < to)) {
+          hoveredCustomBar = bar
           hoveredCustomSeriesId = instance.id
           break
         }
@@ -1737,6 +1725,7 @@ export class ChartEngine {
 
     this.store.setViewport(
       spanAroundAnchor(next, glide.anchorIndex, glide.anchorRatio),
+      'here',
     )
 
     if (settled) {
@@ -1826,6 +1815,7 @@ export class ChartEngine {
     const ratio = Math.max(0, Math.min(1, midX / this.getPlotWidth()))
     this.store.setViewport(
       spanAroundAnchor(nextSpan, this.pinch.anchorIndex, ratio),
+      'here',
     )
   }
 
@@ -1920,7 +1910,10 @@ export class ChartEngine {
     )
 
     if (interaction.handleScale?.smoothWheel === false) {
-      this.store.setViewport(spanAroundAnchor(targetSpan, anchorIndex, ratio))
+      this.store.setViewport(
+        spanAroundAnchor(targetSpan, anchorIndex, ratio),
+        'here',
+      )
       return
     }
 
@@ -2194,31 +2187,24 @@ export class ChartEngine {
   }
 
   /**
-   * Convert a timestamp to an X pixel coordinate.
+   * Convert a timestamp to an X pixel coordinate: the middle of the bar that
+   * holds it. A time after the last bar is where that bar will be.
    */
   timeToCoordinate(ts: number): number | null {
     const primary = this.store.seriesStore.getPrimarySeriesRef()
     if (!primary || primary.bars.length === 0) return null
 
-    const barIndex = findBarIndexByTs(primary.bars, ts)
-    if (barIndex < 0) return null
-
-    const viewport = this.store.getStateRef().viewport
-    const total = Math.max(1, viewport.endIndex - viewport.startIndex + 1)
-    return ((barIndex - viewport.startIndex + 0.5) / total) * this.getPlotWidth()
+    return toXFromTs(ts, this.getDrawingTransform())
   }
 
   /**
-   * Convert an X pixel coordinate to a timestamp.
+   * Convert an X pixel coordinate to a timestamp: when the bar there opens, or
+   * will open where there is none yet.
    */
   coordinateToTime(x: number): number | null {
     const primary = this.store.seriesStore.getPrimarySeriesRef()
     if (!primary || primary.bars.length === 0) return null
-
-    const viewport = this.store.getStateRef().viewport
-    const ratio = x / this.getPlotWidth()
-    const index = barIndexAtRatio(viewport, ratio, primary.bars.length)
-    return primary.bars[index]?.ts ?? null
+    return timeAtSlot(primary.bars, this.getSlotAtX(x))
   }
 
   /**
@@ -2301,20 +2287,19 @@ export class ChartEngine {
     return findDrawingById(this.store.getStateRef().drawings, id)
   }
 
-  private getBarAtX(x: number): ChartBar | null {
-    const primary = this.store.seriesStore.getPrimarySeriesRef()
-    if (!primary || primary.bars.length === 0) {
-      return null
-    }
-
-    const viewport = this.store.getStateRef().viewport
-    const index = barIndexAtRatio(
-      viewport,
-      x / this.getPlotWidth(),
-      primary.bars.length,
+  /** The slot of the time axis at an x, also where there is no bar yet. */
+  private getSlotAtX(x: number): number {
+    return Math.max(
+      0,
+      slotAtRatio(this.store.getStateRef().viewport, x / this.getPlotWidth()),
     )
+  }
 
-    return primary.bars[index] ?? null
+  /** The bar at an x. After the last one it is the last one. */
+  private getBarAtX(x: number): ChartBar | null {
+    const bars = this.store.seriesStore.getPrimarySeriesRef()?.bars
+    if (!bars || bars.length === 0) return null
+    return bars[Math.min(this.getSlotAtX(x), bars.length - 1)]
   }
 
   private buildMouseEventParams(x: number, y: number): MouseEventParams {
@@ -2497,14 +2482,20 @@ export class ChartEngine {
 
   private shiftDrawing(
     drawing: DrawingObject,
-    deltaTs: number,
-    deltaPrice: number,
+    from: DrawingPoint,
+    to: DrawingPoint,
   ): DrawingObject {
     const definition = this.drawingRegistry.get(drawing.type)
     if (!definition?.onShift) {
       return drawing
     }
-    return definition.onShift(drawing, deltaTs, deltaPrice)
+    const moved = definition.onShift(
+      drawing,
+      to.ts - from.ts,
+      to.price - from.price,
+    )
+    const bars = this.store.seriesStore.getPrimarySeriesRef()?.bars ?? []
+    return keepShape(drawing, moved, from, to, bars)
   }
 
   /**
@@ -2954,7 +2945,13 @@ export class ChartEngine {
     plotHeight: number,
   ): void {
     const visibleSeries = this.customSeriesStore.visible()
-    if (visibleSeries.length === 0) return
+    const primaryBars = this.store.seriesStore.getPrimarySeriesRef()?.bars ?? []
+    if (visibleSeries.length === 0 || primaryBars.length === 0) return
+
+    // By time and not by position: a series with a gap, or with less history,
+    // has other bars at the same positions. It may go on after the last candle.
+    const from = timeAtSlot(primaryBars, Math.floor(viewport.startIndex))
+    const to = timeAtSlot(primaryBars, Math.ceil(viewport.endIndex) + 1) - 1
 
     // Same reason as the overlay indicators: keep custom ink out of the gutter.
     this.overlayContext.save()
@@ -2970,12 +2967,8 @@ export class ChartEngine {
       if (instance.paneId && instance.paneId !== 'main') continue
 
       const bars = instance.computedBars
-      if (bars.length === 0) continue
-
-      // Slice visible bars
-      const startIndex = Math.max(0, Math.floor(viewport.startIndex))
-      const endIndex = Math.min(bars.length - 1, Math.ceil(viewport.endIndex))
-      const visibleBars = bars.slice(startIndex, endIndex + 1)
+      const onScreen = betweenTimes(bars, from, to)
+      const visibleBars = bars.slice(onScreen.start, onScreen.end + 1)
 
       if (visibleBars.length === 0) continue
 
@@ -2994,11 +2987,12 @@ export class ChartEngine {
             )
           : this.priceProjection
 
-        const coords = createCoordinateHelpers(
+        const coords = createSeriesCoordinateHelpers(
           viewport,
           projection,
           plotWidth,
-          [], // custom series don't use ChartBar[] for coords — they use their own bar format
+          primaryBars,
+          bars,
         )
 
         definition.renderer({
@@ -3008,7 +3002,7 @@ export class ChartEngine {
           viewport,
           bars,
           visibleBars,
-          visibleStartIndex: startIndex,
+          visibleStartIndex: onScreen.start,
           priceRange: projection.range,
           priceScaleMode: projection.mode,
           theme: this.store.theme,
@@ -3652,14 +3646,7 @@ export class ChartEngine {
   }
 
   appendBar(update: { seriesId: string; bar: ChartBar }): void {
-    this.store.appendBar(update)
-    if (this.followsNewBars()) {
-      const span =
-        this.store.getStateRef().viewport.endIndex -
-        this.store.getStateRef().viewport.startIndex +
-        1
-      this.store.scrollToLatest(span)
-    }
+    this.store.appendBar(update, { autoScroll: this.followsNewBars() })
   }
 
   setSeries(update: SeriesReplaceUpdate): void {
@@ -3698,8 +3685,9 @@ export class ChartEngine {
         primaryBars.length > 0 &&
         primaryBars.length !== oldBarsLength
       ) {
-        // Keep viewport anchored to the latest bar (+rightOffset) when replacing a full
-        // series payload (e.g. backend snapshot refresh) while user is at the right edge.
+        // Keep the viewport anchored to the latest bar when replacing a full
+        // series payload (e.g. backend snapshot refresh) while the user is at
+        // the right edge, or past it.
         this.store.setViewport(
           reanchorViewportToRight(
             oldViewport,
@@ -3709,18 +3697,7 @@ export class ChartEngine {
           ),
         )
       } else {
-        this.store.setViewport(
-          clampViewport(
-            this.store.getStateRef().viewport,
-            primaryBars.length,
-            this.store.performance.viewportMinBars,
-            {
-              rightOffset: this.latestProps.timeScale?.rightOffset,
-              fixLeftEdge: this.latestProps.timeScale?.fixLeftEdge,
-              fixRightEdge: this.latestProps.timeScale?.fixRightEdge,
-            },
-          ),
-        )
+        this.store.setViewport(this.store.getStateRef().viewport, 'here')
       }
     }
     this.indicatorRunner.run()

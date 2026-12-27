@@ -23,7 +23,7 @@ export type CustomSeriesRenderContext = {
   viewport: ChartViewport
   /** All bars in the series */
   bars: Array<CustomSeriesBar>
-  /** Viewport-sliced visible bars */
+  /** The bars in the time that is on screen, after the last candle too */
   visibleBars: Array<CustomSeriesBar>
   /** Index of the first visible bar in the full bars array */
   visibleStartIndex: number

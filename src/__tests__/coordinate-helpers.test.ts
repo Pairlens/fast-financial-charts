@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 
 import { createPriceProjection } from '../core/data/price-projection'
-import { createCoordinateHelpers } from '../core/primitives/coordinates'
+import {
+  createCoordinateHelpers,
+  createSeriesCoordinateHelpers,
+} from '../core/primitives/coordinates'
 import type { ChartBar } from '../types/data'
 
 describe('createCoordinateHelpers', () => {
@@ -72,9 +75,12 @@ describe('createCoordinateHelpers', () => {
     expect(helpers.timeToX(3000)).toBe(200)
   })
 
-  test('timeToX returns null for non-exact timestamp', () => {
-    // After fix: timeToX verifies exact ts match, returns null for non-matching timestamps
-    expect(helpers.timeToX(9999)).toBeNull()
+  test('timeToX knows where a bar still to come will be', () => {
+    expect(helpers.timeToX(6000)).toBeCloseTo(440, 9)
+    expect(helpers.timeToX(9999)).toBeCloseTo(680, 9) // in the bar of 9000
+  })
+
+  test('timeToX returns null for a time without a bar among the bars', () => {
     expect(helpers.timeToX(1500)).toBeNull() // between bars
     expect(helpers.timeToX(500)).toBeNull() // before first bar
   })
@@ -87,5 +93,61 @@ describe('createCoordinateHelpers', () => {
       [],
     )
     expect(emptyHelpers.timeToX(1000)).toBeNull()
+  })
+})
+
+describe('createSeriesCoordinateHelpers', () => {
+  const bar = (ts: number): ChartBar => ({
+    ts,
+    open: 1,
+    high: 1,
+    low: 1,
+    close: 1,
+    volume: 1,
+  })
+  const candles = [1000, 2000, 3000, 4000, 5000].map(bar)
+  const viewport = { startIndex: 0, endIndex: 9 }
+  const projection = createPriceProjection(
+    { range: { min: 0, max: 1 }, mode: 'normal', basePrice: 0 },
+    100,
+  )
+  // Starts later, has a gap at 4000 and goes on after the last candle.
+  const own = [2000, 3000, 5000, 6000, 8000].map((ts) => ({ ts }))
+  const helpers = createSeriesCoordinateHelpers(
+    viewport,
+    projection,
+    1000,
+    candles,
+    own,
+  )
+  const candle = createCoordinateHelpers(viewport, projection, 1000, candles)
+
+  test('its bars stand under the candles of their time', () => {
+    expect(helpers.indexToX(0)).toBe(candle.indexToX(1))
+    expect(helpers.indexToX(1)).toBe(candle.indexToX(2))
+    expect(helpers.indexToX(2)).toBe(candle.indexToX(4))
+    expect(helpers.timeToX(3000)).toBe(candle.indexToX(2))
+  })
+
+  test('and after the last candle where that time will be', () => {
+    expect(helpers.indexToX(3)).toBe(candle.indexToX(5))
+    expect(helpers.indexToX(4)).toBe(candle.indexToX(7))
+    expect(helpers.timeToX(8000)).toBe(candle.indexToX(7))
+  })
+
+  test('half an index is the edge of the bar, next to a gap too', () => {
+    const width = 1000 / 10
+    expect(helpers.indexToX(1.5 - 1e-9) - helpers.indexToX(0.5)).toBeCloseTo(
+      width,
+      3,
+    )
+    expect(helpers.indexToX(-0.5)).toBeCloseTo(helpers.indexToX(0) - 50, 6)
+    expect(helpers.indexToX(4.4)).toBeCloseTo(helpers.indexToX(4) + 40, 6)
+  })
+
+  test('an x is the bar it shows', () => {
+    for (let index = 0; index < own.length; index += 1) {
+      expect(helpers.xToIndex(helpers.indexToX(index))).toBe(index)
+    }
   })
 })

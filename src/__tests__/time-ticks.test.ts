@@ -245,7 +245,7 @@ describe('time axis tick planning', () => {
       measureText,
     })
     for (const tick of ticks) {
-      expect(tick.index).toBeLessThan(bars.length)
+      expect(tick.index).toBeLessThanOrEqual(80)
       expect(tick.x).toBeLessThanOrEqual(600)
     }
   })

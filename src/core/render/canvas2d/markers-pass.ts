@@ -1,4 +1,4 @@
-import { findBarIndexByTs } from '../../data/binary-search'
+import { slotAtTime } from '../../data/time-axis'
 import { labelFont } from './labels'
 import type {
   ChartBar,
@@ -52,7 +52,8 @@ export const renderMarkersPass = (input: MarkersPassInput): void => {
   ctx.clip()
 
   for (const marker of markers) {
-    const barIndex = findBarIndexByTs(bars, marker.time)
+    // The bar that holds the moment: a trade of 13:25 is on the 13:00 candle.
+    const barIndex = slotAtTime(bars, marker.time)
     if (!isIndexVisible(viewport, barIndex)) {
       continue
     }

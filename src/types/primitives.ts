@@ -9,9 +9,13 @@ import type { ChartViewport, PriceScaleMode } from './viewport'
 export type PrimitiveCoordinateHelpers = {
   /** Convert a price value to Y pixel coordinate */
   priceToY: (price: number) => number
-  /** Convert a bar index to X pixel coordinate */
+  /** Convert a bar index to X pixel coordinate (in a custom series: of its own bars) */
   indexToX: (index: number) => number
-  /** Convert a timestamp to X pixel coordinate (returns null if not found) */
+  /**
+   * Convert a timestamp to X pixel coordinate. Null when no bar opens at that
+   * time; a time after the last bar is where that bar will be. In a custom
+   * series every time has a place.
+   */
   timeToX: (ts: number) => number | null
   /** Convert a Y pixel coordinate to a price value */
   yToPrice: (y: number) => number

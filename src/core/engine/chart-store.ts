@@ -78,6 +78,13 @@ export type ChartStoreDependencies = {
   >
 }
 
+/**
+ * How far a new window may go into the time to come: to where the chart rests
+ * (the last bar and `rightOffset`), no further than it goes already, or as far
+ * as somebody scrolls.
+ */
+export type ViewportReach = 'rest' | 'here' | 'free'
+
 export type ChartStoreListener = {
   /** `onlyLastBars`: ticks changed bars that were there, and added none. */
   onStateChange?: (reason: ChartStateChangeReason, onlyLastBars: boolean) => void
@@ -348,16 +355,54 @@ export class ChartStore {
     this.emitStateChange('selection')
   }
 
-  setViewport(nextViewport: ChartViewport): void {
-    const primaryBars = this.seriesStore.getPrimarySeriesRef()?.bars ?? []
-    this.state.viewport = clampViewport(
-      nextViewport,
-      primaryBars.length,
-      this.performanceState.viewportMinBars,
-      this.viewportClampOptions,
-    )
+  setViewport(
+    nextViewport: ChartViewport,
+    reach: ViewportReach = 'free',
+  ): void {
+    this.state.viewport = this.clamp(nextViewport, reach)
     this.emitViewportChange()
     this.emitStateChange('viewport')
+  }
+
+  private clamp(viewport: ChartViewport, reach: ViewportReach): ChartViewport {
+    return clampViewport(
+      viewport,
+      this.primaryLength(),
+      this.performanceState.viewportMinBars,
+      {
+        ...this.viewportClampOptions,
+        furthest:
+          reach === 'free'
+            ? Number.POSITIVE_INFINITY
+            : reach === 'here'
+              ? this.state.viewport.endIndex
+              : undefined,
+      },
+    )
+  }
+
+  private primaryLength(): number {
+    return this.seriesStore.getPrimarySeriesRef()?.bars.length ?? 0
+  }
+
+  /** Whether the window goes on after the place where the chart rests. */
+  private isAhead(): boolean {
+    const rightOffset = this.viewportClampOptions.rightOffset ?? 0
+    return this.state.viewport.endIndex > this.primaryLength() - 1 + rightOffset
+  }
+
+  /**
+   * Move along with the bars that were added, as long as the last one was on
+   * screen. Whoever looks at the past, stays there.
+   */
+  private followNewBars(lengthBefore: number): void {
+    const added = this.primaryLength() - lengthBefore
+    const { startIndex, endIndex } = this.state.viewport
+    if (added <= 0 || endIndex <= lengthBefore - 2) return
+    this.setViewport({
+      startIndex: startIndex + added,
+      endIndex: endIndex + added,
+    })
   }
 
   scrollToLatest(bars?: number): void {
@@ -418,25 +463,28 @@ export class ChartStore {
   }
 
   replaceSeries(update: SeriesReplaceUpdate): boolean {
+    const ahead = this.isAhead()
     const replaced = this.seriesStore.replaceSeriesIfChanged(update)
     if (!replaced) {
       return false
     }
 
-    const primaryBars = this.seriesStore.getPrimarySeriesRef()?.bars ?? []
-    this.state.viewport = clampViewport(
+    this.state.viewport = this.clamp(
       this.state.viewport,
-      primaryBars.length,
-      this.performanceState.viewportMinBars,
-      this.viewportClampOptions,
+      ahead ? 'free' : 'rest',
     )
 
     this.emitStateChange('data')
     return true
   }
 
-  appendBar(update: BarAppendUpdate): void {
+  appendBar(
+    update: BarAppendUpdate,
+    options?: { autoScroll?: boolean },
+  ): void {
+    const lengthBefore = this.primaryLength()
     this.seriesStore.appendBar(update)
+    if (options?.autoScroll ?? true) this.followNewBars(lengthBefore)
     this.emitStateChange('data')
   }
 
@@ -444,13 +492,9 @@ export class ChartStore {
     update: TickUpdate,
     options?: { autoScroll?: boolean },
   ): { appended: boolean; changedIndex: number } {
-    const autoScroll = options?.autoScroll ?? true
+    const lengthBefore = this.primaryLength()
     const result = this.seriesStore.applyTick(update, this.state.timeframe)
-
-    if (result.appended && autoScroll) {
-      const span = this.state.viewport.endIndex - this.state.viewport.startIndex
-      this.scrollToLatest(span + 1)
-    }
+    if (options?.autoScroll ?? true) this.followNewBars(lengthBefore)
 
     this.emitStateChange('data', !result.appended)
 
@@ -461,7 +505,7 @@ export class ChartStore {
     updates: Array<TickUpdate>,
     options?: { autoScroll?: boolean },
   ): { appended: number; changed: number } {
-    const autoScroll = options?.autoScroll ?? true
+    const lengthBefore = this.primaryLength()
     let appended = 0
 
     for (const update of updates) {
@@ -471,10 +515,7 @@ export class ChartStore {
       }
     }
 
-    if (appended > 0 && autoScroll) {
-      const span = this.state.viewport.endIndex - this.state.viewport.startIndex
-      this.scrollToLatest(span + 1)
-    }
+    if (options?.autoScroll ?? true) this.followNewBars(lengthBefore)
 
     this.emitStateChange('data', appended === 0)
 
