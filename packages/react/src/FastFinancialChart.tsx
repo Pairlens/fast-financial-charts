@@ -84,18 +84,20 @@ export function FastFinancialChart({
   })
 
   return (
-    <div className={className} style={{ ...style, position: 'relative' }}>
-      <div ref={host} style={{ width: '100%', height: '100%' }} />
-      {chart && (
-        <ChartContext value={chart}>
-          {renderTopBar && <TopBar render={renderTopBar} />}
-          {renderHud && <Hud render={renderHud} />}
-          {renderContextMenu && (
-            <ContextMenu render={renderContextMenu} theme={options.theme} />
-          )}
-          {children}
-        </ChartContext>
-      )}
+    <div className={className} style={style}>
+      <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+        <div ref={host} style={{ width: '100%', height: '100%' }} />
+        {chart && (
+          <ChartContext value={chart}>
+            {renderTopBar && <TopBar render={renderTopBar} />}
+            {renderHud && <Hud render={renderHud} />}
+            {renderContextMenu && (
+              <ContextMenu render={renderContextMenu} theme={options.theme} />
+            )}
+            {children}
+          </ChartContext>
+        )}
+      </div>
     </div>
   )
 }

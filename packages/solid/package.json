@@ -1,0 +1,60 @@
+{
+  "name": "@pairlens/fast-financial-charts-solid",
+  "version": "3.0.0",
+  "description": "Solid 2 components for Fast Financial Charts: WebGL2 candlestick charts with 91 indicators, 42 drawing tools and live tick streaming.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Pairlens/fast-financial-charts.git",
+    "directory": "packages/solid"
+  },
+  "homepage": "https://pairlens.finance/charts",
+  "bugs": {
+    "url": "https://github.com/Pairlens/fast-financial-charts/issues"
+  },
+  "keywords": [
+    "solid",
+    "solidjs",
+    "charts",
+    "charting",
+    "financial",
+    "candlestick",
+    "trading",
+    "webgl",
+    "typescript"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/source/index.d.ts",
+      "solid": "./dist/source/index.js",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/source/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "node ../../scripts/build-solid.mjs",
+    "typecheck": "tsc",
+    "lint:package": "publint --strict && attw --pack . --profile esm-only",
+    "prepack": "node ../../scripts/prepack.mjs"
+  },
+  "peerDependencies": {
+    "@pairlens/fast-financial-charts": "^3.0.0",
+    "@solidjs/web": "^2.0.0",
+    "solid-js": "^2.0.0"
+  },
+  "devDependencies": {
+    "@pairlens/fast-financial-charts": "workspace:*",
+    "@solidjs/compiler": "^2.0.5",
+    "@solidjs/web": "^2.0.6",
+    "solid-js": "^2.0.6"
+  }
+}

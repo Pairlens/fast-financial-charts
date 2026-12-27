@@ -1,6 +1,6 @@
 // Opens the examples as they are built, in a real browser.
 
-import { build, preview } from 'vite'
+import { build, createServer, preview } from 'vite'
 import { chromium } from 'playwright-core'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -20,15 +20,24 @@ export const openBrowser = () =>
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   })
 
-/** Builds an example and serves it. */
-export const serve = async (name) => {
+/**
+ * Serves an example: `built` for production, or `dev` as while somebody works
+ * on it, when every framework checks more and warns more.
+ */
+export const serve = async (name, how) => {
   const root = path.join(EXAMPLES, name)
+  if (how === 'dev') {
+    const server = await createServer({
+      root,
+      logLevel: 'error',
+      server: { port: 0, hmr: false, watch: null },
+    })
+    await server.listen()
+    return { url: server.resolvedUrls.local[0], stop: () => server.close() }
+  }
   await build({ root, logLevel: 'warn' })
   const server = await preview({ root, preview: { port: 0 } })
-  return {
-    url: server.resolvedUrls.local[0],
-    stop: () => server.close(),
-  }
+  return { url: server.resolvedUrls.local[0], stop: () => server.close() }
 }
 
 /** A page of its own, with everything it complains about. */

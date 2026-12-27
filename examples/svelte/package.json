@@ -1,0 +1,22 @@
+{
+  "name": "example-svelte",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "svelte-check --fail-on-warnings"
+  },
+  "dependencies": {
+    "@pairlens/fast-financial-charts": "^3.0.0",
+    "@pairlens/fast-financial-charts-svelte": "^3.0.0",
+    "svelte": "^5.63.0"
+  },
+  "devDependencies": {
+    "@sveltejs/ts-content-mapper": "^0.2.2",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "svelte-check": "^4.8.2",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

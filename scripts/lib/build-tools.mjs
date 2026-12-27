@@ -30,9 +30,86 @@ const TSC = path.join(
   require('typescript/package.json').bin.tsc,
 )
 
-/** Runs tsc on a project file of the package. A diagnostic fails the build. */
-export const tsc = (project) =>
-  execFileSync(process.execPath, [TSC, '--project', project], {
+/**
+ * Compiles `src` into `outDir`: modules with their declarations. A diagnostic
+ * fails the build.
+ */
+export const emit = (outDir) => {
+  const project = 'tsconfig.build.json'
+  fs.writeFileSync(
+    project,
+    JSON.stringify({
+      extends: './tsconfig.json',
+      compilerOptions: {
+        noEmit: false,
+        declaration: true,
+        sourceMap: true,
+        inlineSources: true,
+        outDir,
+        rootDir: 'src',
+      },
+    }),
+  )
+  try {
     // It reports on stdout: see `log`.
-    stdio: ['ignore', 2, 2],
-  })
+    execFileSync(process.execPath, [TSC, '--project', project], {
+      stdio: ['ignore', 2, 2],
+    })
+  } finally {
+    fs.rmSync(project)
+  }
+  completeImports(outDir)
+}
+
+const HAS_EXTENSION = /\.(js|jsx|mjs|cjs|json|node)$/
+
+/** Where `spec`, as written in `file`, leads to. Null when nowhere. */
+const complete = (file, spec) => {
+  if (HAS_EXTENSION.test(spec)) return spec
+  const base = path.resolve(path.dirname(file), spec)
+  if (fs.existsSync(`${base}.jsx`)) return `${spec}.jsx`
+  // A file with nothing but types has declarations only.
+  const exists = (at) => fs.existsSync(`${at}.js`) || fs.existsSync(`${at}.d.ts`)
+  if (exists(base)) return `${spec}.js`
+  if (exists(path.join(base, 'index'))) return `${spec}/index.js`
+  return null
+}
+
+const IMPORTS = [
+  // import x from './y'   |   export * from './y'   |   import './y'
+  /\b(from|import)(\s+)(['"])(\.[^'"]*)\3/g,
+  // import('./y'), the types in declarations included
+  /\b(import)(\s*\()(['"])(\.[^'"]*)\3/g,
+]
+
+// `new Worker(new URL('./x.worker.ts', import.meta.url))` names a source file.
+const WORKER_URL = /(\bnew URL\(\s*)(['"])(\.[^'"]*)\.tsx?\2/g
+
+/**
+ * tsc leaves relative imports as they are in the source, without an extension.
+ * Node needs the path of a file, so they are completed here, and the build
+ * fails on one that leads nowhere.
+ */
+const completeImports = (dir) => {
+  const lost = []
+  const files = walk(dir, (name) => /\.(jsx?|d\.ts)$/.test(name))
+  for (const file of files) {
+    let code = fs.readFileSync(file, 'utf8')
+    for (const pattern of IMPORTS) {
+      code = code.replace(pattern, (match, keyword, gap, quote, spec) => {
+        const found = complete(file, spec)
+        if (found === null) lost.push(`${file} -> ${spec}`)
+        return found === null
+          ? match
+          : `${keyword}${gap}${quote}${found}${quote}`
+      })
+    }
+    code = code.replace(WORKER_URL, '$1$2$3.js$2')
+    fs.writeFileSync(file, code)
+  }
+  if (lost.length > 0) {
+    console.error(`[build] imports that lead nowhere:\n  ${lost.join('\n  ')}`)
+    process.exit(1)
+  }
+  log(`${files.length} files in ${path.relative('.', dir)}`)
+}

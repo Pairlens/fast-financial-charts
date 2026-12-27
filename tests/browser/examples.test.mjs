@@ -23,13 +23,18 @@ before(async () => {
 })
 after(() => browser?.close())
 
-for (const name of EXAMPLES) {
-  describe(name, () => {
+const VISITS = EXAMPLES.flatMap((name) => [
+  [name, 'built'],
+  [name, 'dev'],
+])
+
+for (const [name, how] of VISITS) {
+  describe(`${name}, ${how}`, () => {
     let server
     let visit
 
     before(async () => {
-      server = await serve(name)
+      server = await serve(name, how)
       visit = await openPage(browser, server.url)
     })
     after(async () => {
