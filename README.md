@@ -7,11 +7,11 @@
 
 [API guide](docs/API.md) · [React](packages/react) · [Svelte](packages/svelte) · [Solid](packages/solid) · [Vue](packages/vue) · [Angular](packages/angular) · [Indicators](INDICATORS.md) · [Changelog](CHANGELOG.md) · [Pairlens terminal](https://github.com/Pairlens/trading-terminal)
 
-[![npm version](https://img.shields.io/npm/v/%40pairlens%2Ffast-financial-charts?label=npm&style=flat-square&labelColor=14110d&color=ddb049)](https://www.npmjs.com/package/@pairlens/fast-financial-charts)
-[![npm downloads](https://img.shields.io/npm/dm/%40pairlens%2Ffast-financial-charts?label=downloads&style=flat-square&labelColor=14110d&color=ddb049)](https://www.npmjs.com/package/@pairlens/fast-financial-charts)
-[![MIT license](https://img.shields.io/npm/l/%40pairlens%2Ffast-financial-charts?label=license&style=flat-square&labelColor=14110d&color=ddb049)](./LICENSE)
+<a href="https://www.npmjs.com/package/@pairlens/fast-financial-charts"><img src="docs/assets/badge-npm.svg" alt="On npm" height="20" /></a>
+<a href="https://www.npmjs.com/package/@pairlens/fast-financial-charts?activeTab=dependencies"><img src="docs/assets/badge-dependencies.svg" alt="No dependencies" height="20" /></a>
+<a href="LICENSE"><img src="docs/assets/badge-license.svg" alt="MIT license" height="20" /></a>
 
-<a href="https://pairlens.finance/charts#play"><img src="docs/assets/hero.png" alt="Can I put your charts in my app? Take them. The library drawing a made-up BTC-USD market, with an EMA, a trend line, a price level, a Fibonacci retracement, an RSI pane and the drawing tools" width="100%" /></a>
+<a href="https://pairlens.finance/charts#play"><img src="docs/assets/hero.png" alt="Can I put your charts in my app? Take them. They work with React, Svelte, Solid, Vue, Angular and TypeScript. The library drawing a made-up BTC-USD market, with an EMA, a trend line, a price level, a Fibonacci retracement, an RSI pane and the drawing tools" width="100%" /></a>
 
 The [live demo](https://pairlens.finance/charts#play) is this package streaming ticks in your browser. Pick a tool and draw on it.
 

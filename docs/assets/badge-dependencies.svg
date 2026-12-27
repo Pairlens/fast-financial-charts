@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="102" height="20" role="img" aria-label="dependencies: 0">
+  <path fill="#14110d" d="M0 0h85v20H0z"/>
+  <path fill="#ddb049" d="M85 0h17v20H85z"/>
+  <g font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="11">
+    <text x="5" y="14" textLength="75" fill="#fff">dependencies</text>
+    <text x="90" y="14" textLength="7" fill="#14110d">0</text>
+  </g>
+</svg>
