@@ -8,9 +8,11 @@ import {
   computePriceRange,
   computePriceRangeForMode,
   expandRangeForMargins,
+  valueToY,
 } from '../core/data/scales'
 import { toDrawingPoint, toXFromTs } from '../core/drawings/transforms'
 import { zoomPriceRange } from '../core/engine/zoom-math'
+import { createCustomIndicatorPresenter } from '../core/indicators/presenters/custom-series-presenter'
 import { createDefaultIndicatorRegistry } from '../core/indicators/registry'
 import {
   computeViewportUniforms,
@@ -19,7 +21,7 @@ import {
 import { DARK_THEME_TOKENS } from '../core/theme/tokens'
 import { makeBars } from './fixtures'
 import type { PriceFrame, PriceProjection } from '../core/data/price-projection'
-import type { ChartBar } from '../types'
+import type { ChartBar, IndicatorPresenterContext } from '../types'
 import type { PriceScaleMode } from '../types/viewport'
 
 const HEIGHT = 400
@@ -256,6 +258,44 @@ describe('overlay indicators', () => {
       if (asked === 0) drawnWithoutAsking.push(definition.type)
     }
     expect(drawnWithoutAsking).toEqual([])
+  })
+
+  test('draw without a chart too, on the prices of the bars', () => {
+    const presenters = [
+      createDefaultIndicatorRegistry().get('SMA')!.presenter,
+      createCustomIndicatorPresenter({ series: [{ key: 'value', style: 'line' }] }),
+    ]
+    for (const presenter of presenters) {
+      const { ctx, ys } = recordInk()
+      const history = makeBars(20)
+      // What a host of 2.2 passes: no `priceToY`.
+      const context: Omit<IndicatorPresenterContext, 'priceToY'> = {
+        ctx,
+        width: 600,
+        height: HEIGHT,
+        viewport: { startIndex: 0, endIndex: 19 },
+        bars: history,
+        values: history.map((bar) => ({ ts: bar.ts, value: bar.close })),
+        indicator: {
+          id: 'x',
+          type: 'SMA',
+          seriesId: 'A',
+          params: {},
+          pane: 'overlay',
+          color: '#fff',
+          visible: true,
+        },
+        compareMode: 'price',
+        theme: DARK_THEME_TOKENS,
+      }
+      presenter(context as IndicatorPresenterContext)
+
+      const range = computePriceRange(history)
+      expect(ys[0]).toBeCloseTo(
+        valueToY(history[0].close, range, HEIGHT),
+        6,
+      )
+    }
   })
 })
 

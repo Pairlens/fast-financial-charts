@@ -2,6 +2,7 @@ import { valueToY } from '../../data/scales'
 import { viewportSpan } from '../../data/viewport-slicer'
 import { forEachOnScreen, rangeOfValues } from './on-screen'
 import { drawTitleLabel } from './utils'
+import { withPriceScale } from './with-price-scale'
 import type { ScreenPoint } from './utils'
 import type {
   ChartTheme,
@@ -269,7 +270,7 @@ const computeSpecRange = (
 export const createCustomIndicatorPresenter = (
   spec: CustomRenderSpec,
 ): IndicatorPresenter => {
-  return (context) => {
+  return withPriceScale((context) => {
     const { ctx, height, theme, indicator } = context
     const isOverlay = indicator.pane === 'overlay'
 
@@ -314,5 +315,5 @@ export const createCustomIndicatorPresenter = (
         indicator.type.replace(/^custom:/, '')
       drawTitleLabel(ctx, title, indicator.color, theme)
     }
-  }
+  })
 }

@@ -69,6 +69,7 @@ import {
   stdDevPresenter,
   volumeOscPresenter,
 } from './presenters/zero-line-presenter'
+import { withPriceScale } from './presenters/with-price-scale'
 import type { IndicatorDefinition, IndicatorInstance } from '../../types'
 
 export class DefaultIndicatorRegistry {
@@ -94,7 +95,13 @@ export class DefaultIndicatorRegistry {
   }
 
   registerDefaults(): void {
-    this.register({
+    const add = (definition: IndicatorDefinition): void =>
+      this.register({
+        ...definition,
+        presenter: withPriceScale(definition.presenter),
+      })
+
+    add({
       type: 'EMA',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.EMA,
@@ -102,7 +109,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: true,
     })
 
-    this.register({
+    add({
       type: 'SMA',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.SMA,
@@ -110,7 +117,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'VWAP',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.VWAP,
@@ -118,7 +125,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: true,
     })
 
-    this.register({
+    add({
       type: 'BollingerBands',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.BollingerBands,
@@ -126,7 +133,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'RSI',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.RSI,
@@ -134,7 +141,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'MACD',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.MACD,
@@ -142,7 +149,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'ATR',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.ATR,
@@ -150,7 +157,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'Volume',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.Volume,
@@ -159,7 +166,7 @@ export class DefaultIndicatorRegistry {
     })
 
     // Tier 1
-    this.register({
+    add({
       type: 'Stochastic',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.Stochastic,
@@ -167,7 +174,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'StochRSI',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.StochRSI,
@@ -175,7 +182,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'SuperTrend',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.SuperTrend,
@@ -183,7 +190,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: true,
     })
 
-    this.register({
+    add({
       type: 'Ichimoku',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.Ichimoku,
@@ -191,7 +198,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'ADX',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.ADX,
@@ -199,7 +206,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'OBV',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.OBV,
@@ -207,7 +214,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: true,
     })
 
-    this.register({
+    add({
       type: 'DonchianChannels',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.DonchianChannels,
@@ -215,7 +222,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'KeltnerChannels',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.KeltnerChannels,
@@ -224,7 +231,7 @@ export class DefaultIndicatorRegistry {
     })
 
     // Tier 2
-    this.register({
+    add({
       type: 'WilliamsR',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.WilliamsR,
@@ -232,7 +239,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'ParabolicSAR',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.ParabolicSAR,
@@ -240,7 +247,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: true,
     })
 
-    this.register({
+    add({
       type: 'MFI',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.MFI,
@@ -248,7 +255,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'CMF',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.CMF,
@@ -256,7 +263,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'AD',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.AD,
@@ -264,7 +271,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: true,
     })
 
-    this.register({
+    add({
       type: 'ROC',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.ROC,
@@ -272,7 +279,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'WMA',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.WMA,
@@ -280,7 +287,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'DEMA',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.DEMA,
@@ -288,7 +295,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: true,
     })
 
-    this.register({
+    add({
       type: 'TEMA',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.TEMA,
@@ -297,7 +304,7 @@ export class DefaultIndicatorRegistry {
     })
 
     // Tier 3
-    this.register({
+    add({
       type: 'Aroon',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.Aroon,
@@ -305,7 +312,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'Momentum',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.Momentum,
@@ -313,7 +320,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'CCI',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.CCI,
@@ -321,7 +328,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'Alligator',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.Alligator,
@@ -329,7 +336,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'BBPercent',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.BBPercent,
@@ -337,7 +344,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'TRIX',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.TRIX,
@@ -346,7 +353,7 @@ export class DefaultIndicatorRegistry {
     })
 
     // Tier 4
-    this.register({
+    add({
       type: 'HMA',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.HMA,
@@ -354,7 +361,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'VWMA',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.VWMA,
@@ -362,7 +369,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'ALMA',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.ALMA,
@@ -370,7 +377,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'KAMA',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.KAMA,
@@ -378,7 +385,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'AwesomeOscillator',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.AwesomeOscillator,
@@ -386,7 +393,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'ChoppinessIndex',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.ChoppinessIndex,
@@ -394,7 +401,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'FisherTransform',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.FisherTransform,
@@ -402,7 +409,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'VortexIndicator',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.VortexIndicator,
@@ -410,7 +417,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'UltimateOscillator',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.UltimateOscillator,
@@ -418,7 +425,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'CoppockCurve',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.CoppockCurve,
@@ -426,7 +433,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'KST',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.KST,
@@ -434,7 +441,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'ElderForceIndex',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.ElderForceIndex,
@@ -442,7 +449,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'KlingerOscillator',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.KlingerOscillator,
@@ -450,7 +457,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'BBWidth',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.BBWidth,
@@ -458,7 +465,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'HistoricalVolatility',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.HistoricalVolatility,
@@ -466,7 +473,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'PivotPoints',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.PivotPoints,
@@ -474,7 +481,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'DPO',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.DPO,
@@ -482,7 +489,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'WilliamsFractal',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.WilliamsFractal,
@@ -490,7 +497,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'ZigZag',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.ZigZag,
@@ -499,7 +506,7 @@ export class DefaultIndicatorRegistry {
     })
 
     // Tier 5
-    this.register({
+    add({
       type: 'SMMA',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.SMMA,
@@ -507,7 +514,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'LSMA',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.LSMA,
@@ -515,7 +522,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'McGinleyDynamic',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.McGinleyDynamic,
@@ -523,7 +530,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'CMO',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.CMO,
@@ -531,7 +538,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'RVI',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.RVI,
@@ -539,7 +546,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'TSI',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.TSI,
@@ -547,7 +554,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'SMIErgodic',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.SMIErgodic,
@@ -555,7 +562,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'ConnorsRSI',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.ConnorsRSI,
@@ -563,7 +570,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'BalanceOfPower',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.BalanceOfPower,
@@ -571,7 +578,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'PVT',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.PVT,
@@ -579,7 +586,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: true,
     })
 
-    this.register({
+    add({
       type: 'EaseOfMovement',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.EaseOfMovement,
@@ -587,7 +594,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'VolumeOscillator',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.VolumeOscillator,
@@ -595,7 +602,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'NetVolume',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.NetVolume,
@@ -603,7 +610,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: true,
     })
 
-    this.register({
+    add({
       type: 'StandardDeviation',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.StandardDeviation,
@@ -611,7 +618,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'ChaikinVolatility',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.ChaikinVolatility,
@@ -619,7 +626,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'ChaikinOscillator',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.ChaikinOscillator,
@@ -627,7 +634,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'MassIndex',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.MassIndex,
@@ -635,7 +642,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'ChandeKrollStop',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.ChandeKrollStop,
@@ -643,7 +650,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'RelativeVolatilityIndex',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.RelativeVolatilityIndex,
@@ -651,7 +658,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'AcceleratorOscillator',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.AcceleratorOscillator,
@@ -659,7 +666,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'Envelopes',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.Envelopes,
@@ -668,7 +675,7 @@ export class DefaultIndicatorRegistry {
     })
 
     // Tier 6
-    this.register({
+    add({
       type: 'MACross',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.MACross,
@@ -676,7 +683,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'EMACross',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.EMACross,
@@ -684,7 +691,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'MAWithEMACross',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.MAWithEMACross,
@@ -692,7 +699,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'MovingAverageChannel',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.MovingAverageChannel,
@@ -700,7 +707,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'MovingAverageMultiple',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.MovingAverageMultiple,
@@ -708,7 +715,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'GuppyMMA',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.GuppyMMA,
@@ -716,7 +723,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'MovingAverageHamming',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.MovingAverageHamming,
@@ -724,7 +731,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'PriceChannel',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.PriceChannel,
@@ -732,7 +739,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'LinearRegressionCurve',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.LinearRegressionCurve,
@@ -740,7 +747,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'LinearRegressionSlope',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.LinearRegressionSlope,
@@ -748,7 +755,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'AccumulativeSwingIndex',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.AccumulativeSwingIndex,
@@ -756,7 +763,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: true,
     })
 
-    this.register({
+    add({
       type: 'PriceOscillator',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.PriceOscillator,
@@ -764,7 +771,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'DirectionalMovement',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.DirectionalMovement,
@@ -772,7 +779,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'AveragePrice',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.AveragePrice,
@@ -780,7 +787,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'MedianPrice',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.MedianPrice,
@@ -788,7 +795,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'TypicalPrice',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.TypicalPrice,
@@ -796,7 +803,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'FiftyTwoWeekHighLow',
       pane: 'overlay',
       compute: INDICATOR_COMPUTE_DISPATCH.FiftyTwoWeekHighLow,
@@ -804,7 +811,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'TrendStrengthIndex',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.TrendStrengthIndex,
@@ -812,7 +819,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'RankCorrelationIndex',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.RankCorrelationIndex,
@@ -820,7 +827,7 @@ export class DefaultIndicatorRegistry {
       supportsIncremental: false,
     })
 
-    this.register({
+    add({
       type: 'MajorityRule',
       pane: 'separate',
       compute: INDICATOR_COMPUTE_DISPATCH.MajorityRule,

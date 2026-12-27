@@ -9,6 +9,8 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **`priceToY` for indicator presenters.** The scale the candles are drawn on.
   A custom overlay that uses it stays on the candles on every scale.
+  Code that calls a presenter itself, without a chart, may leave it out and gets
+  the scale it always had, but TypeScript asks for it.
 
 - **`forEachOnScreen` and `rangeOfValues`** in `/indicators`, for presenters of
   your own: the values on screen and where they stand, and the range of a pane.
