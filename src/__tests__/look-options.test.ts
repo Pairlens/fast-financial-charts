@@ -205,7 +205,9 @@ describe('volume under the candles', () => {
   test('is as faint as always, whatever the opacity of its colour', () => {
     const colors: Array<ReadonlyArray<number>> = []
     renderVolumePass({
-      bars,
+      bars: bars.map((bar, index) =>
+        index % 2 ? bar : { ...bar, close: bar.open - 1 },
+      ),
       viewport,
       theme: resolveTheme({
         indicator: { volume: { up: '#ff000026', down: '#ff0000' } },
