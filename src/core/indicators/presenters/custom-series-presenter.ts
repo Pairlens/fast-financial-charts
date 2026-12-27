@@ -1,13 +1,14 @@
-import { computeNumericRange, valueToY } from '../../data/scales'
-import { findBarIndexByTs } from '../../data/binary-search'
+import { valueToY } from '../../data/scales'
+import { viewportSpan } from '../../data/viewport-slicer'
+import { forEachOnScreen, rangeOfValues } from './on-screen'
 import { drawTitleLabel } from './utils'
+import type { ScreenPoint } from './utils'
 import type {
   ChartTheme,
   IndicatorPresenter,
   IndicatorPresenterContext,
   NumericRange,
 } from '../../../types'
-import { isIndexVisible } from '../../data/viewport-slicer'
 
 export type CustomRenderSeriesSpec = {
   key: string
@@ -97,43 +98,31 @@ export const resolveCustomSeriesColor = (
   }
 }
 
-type ScreenPoint = { x: number; y: number }
-
 /**
  * Convert one value-key into screen-space polyline segments. NaN/undefined
- * values (and off-viewport gaps) terminate the current segment so lines
- * break instead of connecting across missing data.
+ * values terminate the current segment so lines break instead of connecting
+ * across missing data.
  */
 const toSegments = (
   context: IndicatorPresenterContext,
   key: string,
   yFromValue: (value: number) => number,
 ): Array<Array<ScreenPoint>> => {
-  const { bars, values, viewport, width } = context
-  const total = Math.max(1, viewport.endIndex - viewport.startIndex + 1)
   const segments: Array<Array<ScreenPoint>> = []
   let current: Array<ScreenPoint> | null = null
 
-  for (const point of values) {
+  forEachOnScreen(context, (point, x) => {
     const numeric = Number(point[key])
     if (!Number.isFinite(numeric)) {
       current = null
-      continue
+      return
     }
-
-    const index = findBarIndexByTs(bars, point.ts)
-    if (!isIndexVisible(viewport, index)) {
-      current = null
-      continue
-    }
-
-    const x = ((index - viewport.startIndex + 0.5) / total) * width
     if (!current) {
       current = []
       segments.push(current)
     }
     current.push({ x, y: yFromValue(numeric) })
-  }
+  })
 
   return segments
 }
@@ -199,25 +188,16 @@ const drawHistogram = (
   color: string,
   yFromValue: (value: number) => number,
 ): void => {
-  const { ctx, bars, values, viewport, width, height, theme } = context
-  const total = Math.max(1, viewport.endIndex - viewport.startIndex + 1)
-  const barWidth = Math.max(1, (width / total) * 0.6)
+  const { ctx, viewport, width, height, theme } = context
+  const barWidth = Math.max(1, (width / viewportSpan(viewport)) * 0.6)
   const baseY = Math.min(height, Math.max(0, yFromValue(0)))
 
   ctx.save()
 
-  for (const point of values) {
+  forEachOnScreen(context, (point, x) => {
     const numeric = Number(point[spec.key])
-    if (!Number.isFinite(numeric)) {
-      continue
-    }
+    if (!Number.isFinite(numeric)) return
 
-    const index = findBarIndexByTs(bars, point.ts)
-    if (!isIndexVisible(viewport, index)) {
-      continue
-    }
-
-    const x = ((index - viewport.startIndex + 0.5) / total) * width
     const y = yFromValue(numeric)
     ctx.fillStyle = spec.upDown
       ? numeric >= 0
@@ -230,7 +210,7 @@ const drawHistogram = (
       barWidth,
       Math.max(1, Math.abs(baseY - y)),
     )
-  }
+  })
 
   ctx.restore()
 }
@@ -271,24 +251,12 @@ const computeSpecRange = (
   context: IndicatorPresenterContext,
   spec: CustomRenderSpec,
 ): NumericRange => {
-  const numeric: Array<number> = []
-
-  for (const point of context.values) {
-    for (const series of spec.series) {
-      const value = Number(point[series.key])
-      if (Number.isFinite(value)) {
-        numeric.push(value)
-      }
-    }
-  }
-
-  for (const hline of spec.hlines ?? []) {
-    if (Number.isFinite(hline.value)) {
-      numeric.push(hline.value)
-    }
-  }
-
-  return computeNumericRange(numeric, { min: -1, max: 1 }, 0.08)
+  return rangeOfValues(
+    context.values,
+    spec.series.map((series) => series.key),
+    { min: -1, max: 1 },
+    { including: spec.hlines?.map((hline) => hline.value) },
+  )
 }
 
 /**

@@ -1,19 +1,14 @@
-import { SMALLEST_LOG_PRICE } from '../../../data/scales'
-
 /**
- * Shared GLSL uniform block and helpers for GPU-side NDC viewport transforms.
- * Prepended to all vertex shaders that need price/index → NDC conversion.
+ * From the numbers in a buffer to clip space, for every shader that draws bars.
  *
- * u_mode encoding: 0=normal, 1=logarithmic, 2=percentage, 3=indexedTo100
- * Thresholds (0.5, 1.5, 2.5) avoid floating-point integer equality issues.
+ * A bar comes in as its index and a price as its value on the scale (see
+ * `ViewportUniforms`), so moving or zooming the chart is a new factor and offset.
  */
 export const VIEWPORT_UNIFORMS_GLSL = `
 uniform float u_xScale;
 uniform float u_xOffset;
 uniform float u_yScale;
 uniform float u_yOffset;
-uniform float u_mode;
-uniform float u_basePrice;
 uniform float u_viewportW;
 uniform float u_viewportH;
 
@@ -33,21 +28,7 @@ float snapY(float ndcY) {
 
 // Not clamped to the plot: the GPU clips, and a line that leaves through the
 // top has to keep its angle until it does.
-float priceToNdcY(float price) {
-  float value = price;
-  if (u_mode > 2.5) {
-    // indexedTo100: (price / basePrice) * 100
-    value = u_basePrice == 0.0 ? 100.0 : (price / u_basePrice) * 100.0;
-  } else if (u_mode > 1.5) {
-    // percentage: ((price - basePrice) / basePrice) * 100
-    value = u_basePrice == 0.0
-      ? 0.0
-      : ((price - u_basePrice) / u_basePrice) * 100.0;
-  } else if (u_mode > 0.5) {
-    // logarithmic: log(price)
-    value = log(max(${SMALLEST_LOG_PRICE}, price));
-  }
-  // else normal: identity
+float valueToNdcY(float value) {
   return value * u_yScale + u_yOffset;
 }
 

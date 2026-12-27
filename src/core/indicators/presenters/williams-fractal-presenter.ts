@@ -1,26 +1,13 @@
-import { findBarIndexByTs } from '../../data/binary-search'
+import { forEachOnScreen } from './on-screen'
 import type { IndicatorPresenter } from '../../../types'
-import { isIndexVisible } from '../../data/viewport-slicer'
 
 export const williamsFractalPresenter: IndicatorPresenter = (context) => {
-  const { ctx, width, theme } = context
-  const total = Math.max(
-    1,
-    context.viewport.endIndex - context.viewport.startIndex + 1,
-  )
+  const { ctx, theme } = context
 
   ctx.save()
   const size = 4
 
-  for (const point of context.values) {
-    const index = findBarIndexByTs(context.bars, point.ts)
-    if (
-      !isIndexVisible(context.viewport, index)
-    ) {
-      continue
-    }
-
-    const x = ((index - context.viewport.startIndex + 0.5) / total) * width
+  forEachOnScreen(context, (point, x) => {
     const upVal = Number(point.up)
     const downVal = Number(point.down)
 
@@ -47,7 +34,7 @@ export const williamsFractalPresenter: IndicatorPresenter = (context) => {
       ctx.closePath()
       ctx.fill()
     }
-  }
+  })
 
   ctx.restore()
 }

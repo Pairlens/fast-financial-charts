@@ -24,6 +24,36 @@ export const isPriceTransformChartType = (
   chartType === 'pointFigure'
 
 /**
+ * Heikin-Ashi: every bar is an average of itself and the one before, which
+ * takes the noise out of a trend. One for each bar, unlike the types above.
+ */
+export const heikinAshiBar = (
+  bar: ChartBar,
+  previous: ChartBar | undefined,
+): ChartBar => {
+  const close = (bar.open + bar.high + bar.low + bar.close) / 4
+  const open = previous
+    ? (previous.open + previous.close) / 2
+    : (bar.open + bar.close) / 2
+  return {
+    ts: bar.ts,
+    open,
+    high: Math.max(bar.high, open, close),
+    low: Math.min(bar.low, open, close),
+    close,
+    volume: bar.volume,
+  }
+}
+
+export const toHeikinAshiBars = (bars: Array<ChartBar>): Array<ChartBar> => {
+  const averaged: Array<ChartBar> = []
+  for (const bar of bars) {
+    averaged.push(heikinAshiBar(bar, averaged[averaged.length - 1]))
+  }
+  return averaged
+}
+
+/**
  * Simple ATR: arithmetic mean of the true range over the last `period` bars.
  * Falls back to 1% of the last close when fewer than 2 bars are available or
  * the computed ATR is degenerate (0 / non-finite).

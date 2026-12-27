@@ -1,51 +1,31 @@
-import { findBarIndexByTs } from '../../data/binary-search'
-import { fillBetweenLines, strokeLine } from './utils'
+import { fillBetweenLines, strokeLine, toMultiLinePoints } from './utils'
+import type { ScreenPoint } from './utils'
 import type { IndicatorPresenter } from '../../../types'
-import { isIndexVisible } from '../../data/viewport-slicer'
 
 export const ichimokuPresenter: IndicatorPresenter = (context) => {
-  const { ctx, width, theme } = context
-  const total = Math.max(
-    1,
-    context.viewport.endIndex - context.viewport.startIndex + 1,
-  )
+  const { ctx, theme } = context
   const ico = theme.indicator.ichimoku
 
-  const tenkan: Array<{ x: number; y: number }> = []
-  const kijun: Array<{ x: number; y: number }> = []
-  const senkouA: Array<{ x: number; y: number }> = []
-  const senkouB: Array<{ x: number; y: number }> = []
-  const chikou: Array<{ x: number; y: number }> = []
-
-  for (const point of context.values) {
-    const index = findBarIndexByTs(context.bars, point.ts)
-    if (
-      !isIndexVisible(context.viewport, index)
-    ) {
-      continue
-    }
-
-    const x = ((index - context.viewport.startIndex + 0.5) / total) * width
-
-    const tv = Number(point.tenkan)
-    const kv = Number(point.kijun)
-    const sa = Number(point.senkouA)
-    const sb = Number(point.senkouB)
-    const cv = Number(point.chikou)
-
-    if (Number.isFinite(tv)) tenkan.push({ x, y: context.priceToY(tv) })
-    if (Number.isFinite(kv)) kijun.push({ x, y: context.priceToY(kv) })
-    if (Number.isFinite(sa)) senkouA.push({ x, y: context.priceToY(sa) })
-    if (Number.isFinite(sb)) senkouB.push({ x, y: context.priceToY(sb) })
-    if (Number.isFinite(cv)) chikou.push({ x, y: context.priceToY(cv) })
-  }
+  const lines = toMultiLinePoints(
+    context.bars,
+    context.values,
+    context.viewport,
+    context.width,
+    ['tenkan', 'kijun', 'senkouA', 'senkouB', 'chikou'],
+    context.priceToY,
+  )
+  const tenkan = lines.get('tenkan') ?? []
+  const kijun = lines.get('kijun') ?? []
+  const senkouA = lines.get('senkouA') ?? []
+  const senkouB = lines.get('senkouB') ?? []
+  const chikou = lines.get('chikou') ?? []
 
   // Cloud fill (dual color based on which span is on top)
   if (senkouA.length > 1 && senkouB.length > 1) {
-    const bullSegA: Array<{ x: number; y: number }> = []
-    const bullSegB: Array<{ x: number; y: number }> = []
-    const bearSegA: Array<{ x: number; y: number }> = []
-    const bearSegB: Array<{ x: number; y: number }> = []
+    const bullSegA: Array<ScreenPoint> = []
+    const bullSegB: Array<ScreenPoint> = []
+    const bearSegA: Array<ScreenPoint> = []
+    const bearSegB: Array<ScreenPoint> = []
 
     // Higher on the screen is a higher price, except on an inverted scale.
     const inverted = context.priceToY(2) > context.priceToY(1)

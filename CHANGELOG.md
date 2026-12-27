@@ -12,6 +12,24 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Long histories cost no more than short ones.** Measured in Chromium without
+  a graphics card, as the time the page is busy: ticks on 20,000 bars with six
+  indicators 979 to 216 ms of every second, quotes on the same chart 481 to 112,
+  a pan step over 100,000 bars 66 to 13 ms.
+
+  - Only the bars on screen are drawn, and overlays and panes go through the
+    values on screen only.
+  - A tick rewrites its own bar for every chart type but Renko, line break, Kagi
+    and point and figure. It did so for some of them, and only while the price
+    stayed inside the visible range on a linear or logarithmic scale.
+  - A tick, a quote or a new indicator value draws the layers it is on and not
+    the whole chart.
+  - The indicator worker is sent the bars that changed and answers with the
+    values that changed. Every indicator used to be sent all bars, and send back
+    all values, about eleven times a second.
+
+- **45 kB less code** for all entry points together, and nothing of the API gone.
+
 - **Keyboard shortcuts go to one chart,** the one the pointer was on last. With
   several charts on a page, undo and delete worked in all of them at once.
 
@@ -109,6 +127,19 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **Every CSS colour works for candles, lines and volume:** `#rgb`, `rgb()`,
   names, `oklch()`. They came out black or not at all.
+
+- **Bitcoin keeps its cents.** Prices went to the graphics card with seven
+  digits, so with a plot a few dollars high a candle could stand a few pixels
+  off its price.
+
+- **The bars of the Volume pane stand under their candles.** With `rightOffset`,
+  or zoomed to a part of a bar, they were spread over the whole width.
+
+- **A tick is not lost while you pan.** The last candle could stay a tick behind
+  until the next one.
+
+- **Heikin-Ashi fits on the plot.** The scale was fitted to the bars it is made
+  from, and an average can be outside of them.
 
 - **An empty `series` clears the chart.** The last picture stayed.
 

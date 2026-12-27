@@ -1,9 +1,5 @@
 import { DEFAULT_DRAWING_COLOR, DEFAULT_DRAWING_LINE_WIDTH } from '../models'
-import type {
-  DrawingCreateContext,
-  DrawingObject,
-  DrawingPoint,
-} from '../../../types'
+import type { DrawingCreateContext, DrawingObject } from '../../../types'
 
 export const createRectangleDrawing = (
   context: DrawingCreateContext,
@@ -16,19 +12,5 @@ export const createRectangleDrawing = (
     lineWidth: DEFAULT_DRAWING_LINE_WIDTH,
     visible: true,
     seriesId: context.seriesId,
-  }
-}
-
-export const updateRectangleDrawingEnd = (
-  drawing: DrawingObject,
-  point: DrawingPoint,
-): DrawingObject => {
-  if (drawing.type !== 'rectangle') {
-    return drawing
-  }
-
-  return {
-    ...drawing,
-    points: [drawing.points[0], point],
   }
 }

@@ -41,6 +41,11 @@ export type PriceProjection = PriceFrame & {
   toScale: (price: number) => number
   /** The number the axis shows at a distance from the top of the plot. */
   scaleAt: (y: number) => number
+  /**
+   * How much of the plot a price that is one higher takes, as a share of its
+   * height. On a logarithmic scale it is for one more of the logarithm.
+   */
+  sharePerUnit: number
 }
 
 export const createPriceProjection = (
@@ -75,6 +80,7 @@ export const createPriceProjection = (
       return (1 - position) * plotHeight
     },
     toPrice: (y) => inversePriceForMode(scaleAt(y), basePrice, mode),
+    sharePerUnit: isLog ? 1 / spread : (toScale(1) - toScale(0)) / spread,
   }
 }
 

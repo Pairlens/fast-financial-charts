@@ -161,7 +161,7 @@ Everything below is configured through props on one component (or the equivalent
 | [Extensibility](docs/API.md#extensibility-indicators-and-drawings)       | Custom indicators, drawing shapes, series primitives, and custom series types                                         |
 | [Depth chart](docs/API.md#tree-shakeable-entry-points)                   | `<DepthChart />` ships alongside the financial chart                                                                  |
 
-Eleven tree-shakeable entry points (`/react`, `/mcp`, `/indicators`, `/drawings`, `/theme`, ...) share one module graph; a React candlestick chart with indicators lands well under the ~616 kB unminified full bundle. [Entry point list](docs/API.md#tree-shakeable-entry-points).
+Eleven tree-shakeable entry points (`/react`, `/mcp`, `/indicators`, `/drawings`, `/theme`, ...) share one module graph; a React candlestick chart with indicators lands well under the ~574 kB unminified full bundle. [Entry point list](docs/API.md#tree-shakeable-entry-points).
 
 ## Documentation
 

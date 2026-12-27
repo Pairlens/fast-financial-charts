@@ -86,4 +86,48 @@ describe('chart store snapshots', () => {
       expect(full.priceScaleMode).toBe(store.getSnapshotLite().priceScaleMode)
     }
   })
+
+  test('says whether ticks changed the last bar or added one', () => {
+    const bars = makeBars(30)
+    const store = new ChartStore({
+      props: {
+        series: [{ id: 'primary', bars }],
+        timeframe: '1m',
+        compareMode: 'indexed',
+        indicators: [],
+        drawings: [],
+        activeTool: null,
+        defaultViewport: undefined,
+        viewport: undefined,
+        theme: undefined,
+        performance: undefined,
+        interaction: undefined,
+        plugins: undefined,
+      },
+    })
+    const told: Array<[string, boolean]> = []
+    store.subscribe({
+      onStateChange: (reason, onlyLastBars) => {
+        told.push([reason, onlyLastBars])
+      },
+    })
+    const { ts } = bars[29]
+    const tick = (after: number, price: number) => ({
+      seriesId: 'primary',
+      ts: ts + after,
+      price,
+    })
+
+    store.applyTick(tick(1_000, 130))
+    store.applyTicks([tick(2_000, 131), tick(3_000, 129)])
+    store.applyTick(tick(61_000, 132))
+    store.applyTicks([tick(62_000, 133), tick(122_000, 134)])
+
+    expect(told.filter(([reason]) => reason === 'data')).toEqual([
+      ['data', true],
+      ['data', true],
+      ['data', false],
+      ['data', false],
+    ])
+  })
 })

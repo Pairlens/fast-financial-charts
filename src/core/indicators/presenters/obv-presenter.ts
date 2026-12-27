@@ -1,14 +1,12 @@
-import { computeNumericRange, valueToY } from '../../data/scales'
+import { valueToY } from '../../data/scales'
+import { rangeOfValues } from './on-screen'
 import { drawTitleLabel, strokeLine, toLinePoints } from './utils'
 import type { IndicatorPresenter } from '../../../types'
 
 export const obvPresenter: IndicatorPresenter = (context) => {
   const { ctx, width, height, theme, indicator } = context
 
-  const numericValues = context.values
-    .map((p) => Number(p.value))
-    .filter((v) => Number.isFinite(v))
-  const range = computeNumericRange(numericValues, { min: 0, max: 1 })
+  const range = rangeOfValues(context.values, ['value'], { min: 0, max: 1 })
 
   const points = toLinePoints(
     context.bars,

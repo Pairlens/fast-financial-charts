@@ -1,19 +1,18 @@
 export const DirtyFlags = {
   NONE: 0,
+  /** Bars, or how they are drawn: they go to the graphics card again. */
   GEOMETRY: 1 << 0,
+  /** What lies over the bars: axis labels, lines, drawings, overlays. */
   OVERLAY: 1 << 1,
+  /** The crosshair. */
   UI: 1 << 2,
+  /** Values of indicators, on the chart and in their panes. */
   INDICATORS: 1 << 3,
-  /** Viewport changed but data didn't — uniform-only update, no buffer rebuild. */
+  /** Where one looks, in time or in price. The bars are the same. */
   VIEWPORT: 1 << 4,
-  /**
-   * Only the last bar mutated (same-bucket live tick) — incremental instance
-   * update via bufferSubData, no full geometry rebuild. Superseded by
-   * GEOMETRY/VIEWPORT when either is also dirty (full path wins).
-   */
+  /** A live tick: the last bar moved, and with it everything at its price. */
   LAST_BAR: 1 << 5,
-  /** All full-rebuild flags (intentionally excludes LAST_BAR — GEOMETRY supersedes it). */
-  ALL: (1 << 5) - 1,
+  ALL: (1 << 6) - 1,
 } as const
 
 export type DirtyFlag = number

@@ -1,9 +1,5 @@
 import { DEFAULT_DRAWING_COLOR, DEFAULT_DRAWING_LINE_WIDTH } from '../models'
-import type {
-  DrawingCreateContext,
-  DrawingObject,
-  DrawingPoint,
-} from '../../../types'
+import type { DrawingCreateContext, DrawingObject } from '../../../types'
 
 export const createVerticalLineDrawing = (
   context: DrawingCreateContext,
@@ -16,19 +12,5 @@ export const createVerticalLineDrawing = (
     lineWidth: DEFAULT_DRAWING_LINE_WIDTH,
     visible: true,
     seriesId: context.seriesId,
-  }
-}
-
-export const updateVerticalLineTs = (
-  drawing: DrawingObject,
-  point: DrawingPoint,
-): DrawingObject => {
-  if (drawing.type !== 'vline') {
-    return drawing
-  }
-
-  return {
-    ...drawing,
-    ts: point.ts,
   }
 }

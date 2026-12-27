@@ -2,21 +2,17 @@ import { describe, expect, test } from 'bun:test'
 
 import {
   computeSimpleAtr,
+  heikinAshiBar,
   isPriceTransformChartType,
+  toHeikinAshiBars,
   toKagiBars,
   toLineBreakBars,
   toPointFigureBars,
   toRenkoBars,
   transformBarsForChartType,
 } from '../core/data/price-transforms'
-import {
-  createPricePassState,
-  renderPricePass,
-} from '../core/render/webgl/passes/price-pass'
-import { FLOATS_PER_INSTANCE } from '../core/render/webgl/programs/candle-program'
-import { BAR_FLOATS_PER_INSTANCE } from '../core/render/webgl/programs/bar-program'
-import { THEME_TOKENS } from '../core/theme/tokens'
-import type { ChartBar, ChartSeriesInput, ChartType } from '../types'
+import { createFakeChart } from './fake-chart'
+import type { ChartBar } from '../types'
 
 const BASE_TS = 1_700_000_000_000
 
@@ -251,327 +247,58 @@ describe('transformBarsForChartType', () => {
   })
 })
 
-// ── Render integration (mirrors extended-chart-types.test.ts harness) ──
+describe('toHeikinAshiBars', () => {
+  test('each bar opens in the middle of the one before', () => {
+    const bars = barsFromCloses([100, 104, 102])
+    const averaged = toHeikinAshiBars(bars)
 
-class MockCandleProgram {
-  drawCount = 0
-  drawWithCachedCount = 0
-  lastInstanceCount = 0
-  updateCalls: Array<{ firstInstance: number; instanceCount: number }> = []
+    expect(averaged).toHaveLength(3)
+    averaged.forEach((bar, index) => {
+      const { open, high, low, close } = bars[index]
+      expect(bar.close).toBeCloseTo((open + high + low + close) / 4, 9)
+      expect(bar.high).toBeGreaterThanOrEqual(Math.max(bar.open, bar.close))
+      expect(bar.low).toBeLessThanOrEqual(Math.min(bar.open, bar.close))
+      if (index === 0) return
+      const before = averaged[index - 1]
+      expect(bar.open).toBeCloseTo((before.open + before.close) / 2, 9)
+    })
+  })
 
-  private buffer = new Float32Array(0)
-
-  ensureBuffer(count: number): Float32Array {
-    const needed = count * FLOATS_PER_INSTANCE
-    if (this.buffer.length < needed) {
-      this.buffer = new Float32Array(needed)
-    }
-    return this.buffer
-  }
-
-  updateInstances(firstInstance: number, instanceCount: number): void {
-    this.updateCalls.push({ firstInstance, instanceCount })
-  }
-
-  bufferSlice(floatStart: number, floatEnd: number): Float32Array {
-    return this.buffer.slice(floatStart, floatEnd)
-  }
-
-  drawInterleaved(instanceCount: number): void {
-    this.drawCount += 1
-    this.lastInstanceCount = instanceCount
-  }
-
-  drawWithCachedBuffer(instanceCount: number): void {
-    this.drawWithCachedCount += 1
-    this.lastInstanceCount = instanceCount
-  }
-}
-
-class MockBarProgram {
-  drawCount = 0
-
-  private buffer = new Float32Array(0)
-
-  ensureBuffer(count: number): Float32Array {
-    const needed = count * BAR_FLOATS_PER_INSTANCE
-    if (this.buffer.length < needed) {
-      this.buffer = new Float32Array(needed)
-    }
-    return this.buffer
-  }
-
-  updateInstances(): void {}
-
-  drawInterleaved(): void {
-    this.drawCount += 1
-  }
-
-  drawWithCachedBuffer(): void {}
-}
-
-class MockLineProgram {
-  draws: Array<Float32Array> = []
-
-  draw(points: Float32Array): void {
-    this.draws.push(points)
-  }
-}
-
-class MockAreaProgram {
-  drawCount = 0
-
-  ensureBuffer(vertexCount: number): Float32Array {
-    return new Float32Array(vertexCount * 2)
-  }
-
-  drawInterleaved(): void {
-    this.drawCount += 1
-  }
-
-  drawWithCachedBuffer(): void {}
-}
-
-class MockThickLineProgram {
-  drawCount = 0
-
-  ensureBuffer(vertexCount: number): Float32Array {
-    return new Float32Array(vertexCount * 7)
-  }
-
-  drawInterleaved(): void {
-    this.drawCount += 1
-  }
-
-  drawWithCachedBuffer(): void {}
-}
-
-type Programs = {
-  candle: MockCandleProgram
-  bar: MockBarProgram
-  line: MockLineProgram
-  area: MockAreaProgram
-  thickLine: MockThickLineProgram
-}
-
-const makePrograms = (): Programs => ({
-  candle: new MockCandleProgram(),
-  bar: new MockBarProgram(),
-  line: new MockLineProgram(),
-  area: new MockAreaProgram(),
-  thickLine: new MockThickLineProgram(),
+  test('the last one can be made alone', () => {
+    const bars = barsFromCloses([100, 104, 102, 107])
+    const averaged = toHeikinAshiBars(bars)
+    expect(heikinAshiBar(bars[3], averaged[2])).toEqual(averaged[3])
+  })
 })
 
-const makeSeries = (id: string, bars: Array<ChartBar>): ChartSeriesInput => ({
-  id,
-  bars,
-})
+describe('charts of bars made from others', () => {
+  const BRICKS = ['renko', 'lineBreak', 'kagi', 'pointFigure'] as const
 
-const render = (
-  programs: Programs,
-  state: ReturnType<typeof createPricePassState>,
-  series: Array<ChartSeriesInput>,
-  chartType: ChartType,
-  options?: { lastBarOnly?: boolean; viewportOnly?: boolean },
-) => {
-  const barCount = series[0]?.bars.length ?? 0
-  return renderPricePass({
-    series,
-    viewport: { startIndex: 0, endIndex: Math.max(0, barCount - 1) },
-    compareMode: 'indexed',
-    chartType,
-    priceScaleMode: 'normal',
-    theme: THEME_TOKENS,
-    candleProgram: programs.candle as never,
-    barProgram: programs.bar as never,
-    lineProgram: programs.line as never,
-    areaProgram: programs.area as never,
-    thickLineProgram: programs.thickLine as never,
-    lastBarOnly: options?.lastBarOnly,
-    viewportOnly: options?.viewportOnly,
-    canvasPixelWidth: 1920,
-    canvasPixelHeight: 1080,
-    dpr: 1,
-    state,
-  })
-}
+  test.each([...BRICKS])('%s: draws what it made, up to the newest bar', (type) => {
+    const bars = makeTrendingBars(40)
+    const made = transformBarsForChartType(bars, type)
+    expect(made.length).toBeGreaterThan(0)
 
-describe('price-transform chart types — render integration', () => {
-  test('renko renders transformed bricks through the candle program', () => {
-    const programs = makePrograms()
-    const state = createPricePassState()
-    const bars = makeTrendingBars(30)
-    const expectedBricks = toRenkoBars(bars)
-    expect(expectedBricks.length).toBeGreaterThan(0)
+    const { candle, bar, thickLine, result } = createFakeChart().render(bars, type)
 
-    const result = render(
-      programs,
-      state,
-      [makeSeries('BTC-USD', bars)],
-      'renko',
-    )
+    // A body and a wick each, and the last one on the last bar of the chart.
+    expect(candle).toHaveLength(1)
+    expect(candle[0].items).toHaveLength(made.length * 2)
+    expect(candle[0].items[0][4]).toBe(bars.length - made.length)
+    expect(candle[0].items.at(-1)![4]).toBe(bars.length - 1)
+    expect(bar).toHaveLength(0)
+    expect(thickLine).toHaveLength(0)
 
-    // 2 instances (body + wick) per brick — N:M, not per source bar
-    expect(programs.candle.drawCount).toBe(1)
-    expect(programs.candle.lastInstanceCount).toBe(expectedBricks.length * 2)
-    expect(programs.bar.drawCount).toBe(0)
-    expect(programs.thickLine.drawCount).toBe(0)
-
-    // Bricks are right-aligned: first brick x-index = sourceCount - brickCount
-    const indexOffset = bars.length - expectedBricks.length
-    const body = programs.candle.bufferSlice(0, FLOATS_PER_INSTANCE)
-    expect(body[0]).toBeCloseTo(expectedBricks[0].open, 4)
-    expect(body[3]).toBeCloseTo(expectedBricks[0].close, 4)
-    expect(body[4]).toBe(indexOffset)
-    expect(body[5]).toBe(0)
-
-    // Last brick lands on the last source bar's x-index
-    const lastStart = (expectedBricks.length - 1) * 2 * FLOATS_PER_INSTANCE
-    const lastBody = programs.candle.bufferSlice(
-      lastStart,
-      lastStart + FLOATS_PER_INSTANCE,
-    )
-    expect(lastBody[4]).toBe(bars.length - 1)
-
-    // y-range and visible bars come from the transformed series
-    expect(result.primaryVisibleBars).toHaveLength(expectedBricks.length)
-    expect(result.frame.range.max).toBeGreaterThan(result.frame.range.min)
-    const brickMax = Math.max(...expectedBricks.map((b) => b.high))
-    const brickMin = Math.min(...expectedBricks.map((b) => b.low))
-    expect(result.frame.range.max).toBeGreaterThanOrEqual(brickMax)
-    expect(result.frame.range.min).toBeLessThanOrEqual(brickMin)
+    const { min, max } = result.frame.range
+    expect(max).toBeGreaterThanOrEqual(Math.max(...made.map((b) => b.high)))
+    expect(min).toBeLessThanOrEqual(Math.min(...made.map((b) => b.low)))
   })
 
-  test('lineBreak renders transformed lines through the candle program', () => {
-    const programs = makePrograms()
-    const state = createPricePassState()
-    const bars = makeTrendingBars(25)
-    const expectedLines = toLineBreakBars(bars)
-    expect(expectedLines.length).toBeGreaterThan(0)
-
-    const result = render(
-      programs,
-      state,
-      [makeSeries('BTC-USD', bars)],
-      'lineBreak',
-    )
-
-    expect(programs.candle.drawCount).toBe(1)
-    expect(programs.candle.lastInstanceCount).toBe(expectedLines.length * 2)
-    expect(result.primaryVisibleBars).toHaveLength(expectedLines.length)
-  })
-
-  test('kagi and pointFigure render their transformed series', () => {
-    for (const chartType of ['kagi', 'pointFigure'] as const) {
-      const programs = makePrograms()
-      const state = createPricePassState()
-      const bars = makeTrendingBars(40)
-      const expected = transformBarsForChartType(bars, chartType)
-      expect(expected.length).toBeGreaterThan(0)
-
-      const result = render(
-        programs,
-        state,
-        [makeSeries('BTC-USD', bars)],
-        chartType,
-      )
-
-      expect(programs.candle.drawCount).toBe(1)
-      expect(programs.candle.lastInstanceCount).toBe(expected.length * 2)
-      expect(result.primaryVisibleBars).toHaveLength(expected.length)
-      expect(Number.isFinite(result.frame.range.min)).toBe(true)
-      expect(Number.isFinite(result.frame.range.max)).toBe(true)
-    }
-  })
-
-  test('viewportOnly redraws reuse the cached transform and buffer', () => {
-    const programs = makePrograms()
-    const state = createPricePassState()
-    const bars = makeTrendingBars(30)
-    const series = [makeSeries('BTC-USD', bars)]
-
-    const first = render(programs, state, series, 'renko')
-    const second = render(programs, state, series, 'renko', {
-      viewportOnly: true,
-    })
-
-    expect(programs.candle.drawCount).toBe(1)
-    expect(programs.candle.drawWithCachedCount).toBe(1)
-    expect(second.primaryVisibleBars).toHaveLength(
-      first.primaryVisibleBars.length,
-    )
-    expect(second.frame.range.min).toBeCloseTo(first.frame.range.min, 6)
-    expect(second.frame.range.max).toBeCloseTo(first.frame.range.max, 6)
-  })
-
-  test('lastBarOnly ticks take the full-rebuild path (no partial patch)', () => {
-    const programs = makePrograms()
-    const state = createPricePassState()
-    const bars = makeTrendingBars(30)
-
-    render(programs, state, [makeSeries('BTC-USD', bars)], 'renko')
-    bars[29] = { ...bars[29], close: bars[29].close + 5 }
-    render(programs, state, [makeSeries('BTC-USD', bars)], 'renko', {
-      lastBarOnly: true,
-    })
-
-    // A tick can change the brick count, so no bufferSubData patching
-    expect(programs.candle.updateCalls).toHaveLength(0)
-    expect(programs.candle.drawCount).toBe(2)
-  })
-
-  test('switching from a transform type to candles invalidates the cache', () => {
-    const programs = makePrograms()
-    const state = createPricePassState()
-    const bars = makeTrendingBars(20)
-    const series = [makeSeries('BTC-USD', bars)]
-
-    render(programs, state, series, 'renko')
-    render(programs, state, series, 'candles', { lastBarOnly: true })
-
-    expect(programs.candle.updateCalls).toHaveLength(0)
-    expect(programs.candle.lastInstanceCount).toBe(bars.length * 2)
-  })
-
-  test('transform types fall back to line rendering in compare mode', () => {
-    for (const chartType of [
-      'renko',
-      'lineBreak',
-      'kagi',
-      'pointFigure',
-    ] as const) {
-      const programs = makePrograms()
-      const state = createPricePassState()
-
-      render(
-        programs,
-        state,
-        [
-          makeSeries('BTC-USD', makeTrendingBars(20)),
-          makeSeries('ETH-USD', makeTrendingBars(20, 50)),
-        ],
-        chartType,
-      )
-
-      expect(programs.line.draws.length).toBe(2)
-      expect(programs.candle.drawCount).toBe(0)
-    }
-  })
-
-  test('flat data producing zero bricks renders without throwing', () => {
-    const programs = makePrograms()
-    const state = createPricePassState()
+  test('a price that never moved makes no bricks, and no fault', () => {
     const flat = barsFromCloses(Array.from({ length: 10 }, () => 100))
+    const { candle, result } = createFakeChart().render(flat, 'renko')
 
-    const result = render(
-      programs,
-      state,
-      [makeSeries('BTC-USD', flat)],
-      'renko',
-    )
-
-    expect(programs.candle.lastInstanceCount).toBe(0)
-    expect(result.primaryVisibleBars).toHaveLength(0)
+    expect(candle.flatMap((draw) => draw.items)).toHaveLength(0)
     expect(Number.isFinite(result.frame.range.min)).toBe(true)
     expect(Number.isFinite(result.frame.range.max)).toBe(true)
   })

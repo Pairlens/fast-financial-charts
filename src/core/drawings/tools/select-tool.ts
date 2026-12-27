@@ -1,10 +1,4 @@
-import type { DrawingHit, DrawingObject } from '../../../types'
-
-export const sortHitsByDistance = (
-  hits: Array<DrawingHit>,
-): Array<DrawingHit> => {
-  return hits.slice().sort((left, right) => left.distance - right.distance)
-}
+import type { DrawingObject } from '../../../types'
 
 export const findDrawingById = (
   drawings: Array<DrawingObject>,
