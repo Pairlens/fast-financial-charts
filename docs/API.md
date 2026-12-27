@@ -628,7 +628,16 @@ const rayShape: DrawingShapeDefinition = {
 
 ### Series primitives
 
-Attach custom Canvas2D rendering to a series at four z-order layers (`behindGrid`, `behindSeries`, `afterSeries`, `topmost`). Primitives can render in the chart pane, price axis, and/or time axis:
+Attach custom Canvas2D rendering to a series, on one of four layers:
+
+| `zOrder` | Where it is drawn |
+| --- | --- |
+| `behindGrid` | on the background, under the grid lines |
+| `behindSeries` | over the grid lines, under the candles and the volume |
+| `afterSeries` (default) | over the candles and the indicators, under the drawings |
+| `topmost` | over the drawings |
+
+Primitives can render in the chart pane, price axis, and/or time axis. An axis renderer has its 0, 0 in the top left corner of that axis, and is drawn over it on every layer.
 
 ```tsx
 import type { SeriesPrimitiveInput } from '@pairlens/fast-financial-charts/types'
@@ -826,8 +835,8 @@ The chart uses a layered canvas stack:
 
 From back to front:
 
-- Grid canvas (Canvas2D): the background and the grid lines.
 - Main canvas (WebGL2): the series and its volume.
+- Grid canvas (Canvas2D), below the candles: the background, the grid lines and the primitives of `behindGrid` and `behindSeries`.
 - Overlay canvas (Canvas2D): overlay indicators, drawings, primitives, custom series, price lines, markers and the axes.
 - UI canvas (Canvas2D): the crosshair, handles and hover.
 - Indicator canvas and indicator UI canvas (Canvas2D): the panes below the chart and the crosshair on them.
@@ -839,6 +848,8 @@ From back to front:
 | New indicator values | Overlay, panes |
 | Bid and ask, a drawing, a price line | Overlay |
 | The pointer moves | UI |
+
+With a primitive behind the candles the grid canvas goes along with the overlay.
 
 Why this split:
 

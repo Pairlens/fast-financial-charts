@@ -66,6 +66,11 @@ export type PrimitiveTimeAxisRenderContext = {
 
 /**
  * Z-order layer for primitive rendering relative to chart content.
+ *
+ * - `behindGrid`: on the background, under the grid lines.
+ * - `behindSeries`: over the grid lines, under the candles and the volume.
+ * - `afterSeries`: over the candles and the indicators, under the drawings.
+ * - `topmost`: over the drawings.
  */
 export type PrimitiveZOrder =
   | 'behindGrid'
@@ -86,9 +91,9 @@ export type SeriesPrimitive = {
   zOrder?: PrimitiveZOrder
   /** Canvas2D renderer for the chart pane area */
   paneRenderer?: (ctx: PrimitivePaneRenderContext) => void
-  /** Canvas2D renderer for the price axis area */
+  /** Canvas2D renderer for the price axis area; 0, 0 is its top left corner */
   priceAxisRenderer?: (ctx: PrimitivePriceAxisRenderContext) => void
-  /** Canvas2D renderer for the time axis area */
+  /** Canvas2D renderer for the time axis area; 0, 0 is its top left corner */
   timeAxisRenderer?: (ctx: PrimitiveTimeAxisRenderContext) => void
   /** Optional target pane (for multi-pane layouts) */
   paneId?: PaneId
