@@ -1,13 +1,14 @@
 // End-to-end consumer smoke test.
 //
 // Packs the package exactly as npm would publish it, installs the tarball into
-// a throwaway project, and proves the three things a consumer actually needs:
+// a throwaway project, and proves the four things a consumer actually needs:
 //
 //   1. `import` works under Node ESM for every subpath export.
 //   2. `require` works under CommonJS for every subpath export.
 //   3. A bundler with no TypeScript loader configured (esbuild, standing in for
 //      webpack/Vite/Next.js) can resolve and bundle the whole module graph.
-//   4. TypeScript finds types under both `bundler` and `node16` resolution.
+//   4. TypeScript finds types under both `bundler` and `node16` resolution, in
+//      each major version people still build with.
 
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -32,6 +33,10 @@ const SUBPATHS = {
   './react/financial-chart': null,
   './react/depth-chart': null,
 }
+
+// The compiler that writes our declarations is newer than the one many projects
+// read them with.
+const TYPESCRIPT_VERSIONS = { 'typescript-5': '^5.9.3', 'typescript-6': '^6.0.0', 'typescript-7': '^7.1.2' }
 
 const log = (message) => console.log(`[smoke] ${message}`)
 const run = (cmd, args, cwd) =>
@@ -76,13 +81,15 @@ try {
         type: 'module',
         dependencies: {
           [PKG.name]: `file:${tarball}`,
-          react: '^19.2.0',
-          'react-dom': '^19.2.0',
+          react: '^19.3.1',
+          'react-dom': '^19.3.1',
         },
         devDependencies: {
-          '@types/react': '^19.2.14',
-          esbuild: '^0.25.0',
-          typescript: '^5.9.3',
+          '@types/react': '^19.3.4',
+          esbuild: '^0.28.2',
+          ...Object.fromEntries(
+            Object.entries(TYPESCRIPT_VERSIONS).map(([name, range]) => [name, `npm:typescript@${range}`]),
+          ),
         },
       },
       null,
@@ -186,15 +193,15 @@ try {
         2,
       ),
     )
-    log(
-      `typechecking consumer with moduleResolution=${moduleResolution}` +
-        (skipLibCheck ? '' : ' (skipLibCheck off)'),
-    )
-    run(
-      path.join(app, 'node_modules', '.bin', 'tsc'),
-      ['--project', `tsconfig.${moduleResolution}.json`],
-      app,
-    )
+    for (const name of Object.keys(TYPESCRIPT_VERSIONS)) {
+      const home = path.join(app, 'node_modules', name)
+      const { version, bin } = JSON.parse(fs.readFileSync(path.join(home, 'package.json'), 'utf8'))
+      log(
+        `typechecking consumer with TypeScript ${version}, moduleResolution=${moduleResolution}` +
+          (skipLibCheck ? '' : ' (skipLibCheck off)'),
+      )
+      run('node', [path.join(home, bin.tsc), '--project', `tsconfig.${moduleResolution}.json`], app)
+    }
   }
 
   log('all consumer checks passed')

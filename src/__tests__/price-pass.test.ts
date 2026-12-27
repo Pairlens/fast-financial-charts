@@ -18,7 +18,6 @@ import type {
   ChartViewport,
   NumericRange,
 } from '../types'
-import type { PriceScaleMode } from '../types/viewport'
 
 class MockCandleProgram {
   drawCount = 0
@@ -131,6 +130,27 @@ class MockAreaProgram {
   }
 }
 
+class MockThickLineProgram {
+  drawCount = 0
+
+  private buffer = new Float32Array(0)
+
+  ensureBuffer(vertexCount: number): Float32Array {
+    if (this.buffer.length < vertexCount * 8) {
+      this.buffer = new Float32Array(vertexCount * 8)
+    }
+    return this.buffer
+  }
+
+  drawInterleaved(): void {
+    this.drawCount += 1
+  }
+
+  drawWithCachedBuffer(): void {
+    this.drawCount += 1
+  }
+}
+
 const makeSeriesFromBars = (
   id: string,
   bars: Array<ChartBar>,
@@ -158,6 +178,8 @@ describe('price pass', () => {
       barProgram: bar as never,
       lineProgram: line as never,
       areaProgram: area as never,
+      thickLineProgram: new MockThickLineProgram() as never,
+      dpr: 1,
       canvasPixelWidth: 1920,
       canvasPixelHeight: 1080,
       state,
@@ -207,6 +229,8 @@ describe('price pass', () => {
       barProgram: bar as never,
       lineProgram: line as never,
       areaProgram: area as never,
+      thickLineProgram: new MockThickLineProgram() as never,
+      dpr: 1,
       canvasPixelWidth: 1920,
       canvasPixelHeight: 1080,
       state,
@@ -240,6 +264,8 @@ describe('price pass', () => {
       barProgram: bar as never,
       lineProgram: line as never,
       areaProgram: area as never,
+      thickLineProgram: new MockThickLineProgram() as never,
+      dpr: 1,
       canvasPixelWidth: 1920,
       canvasPixelHeight: 1080,
       state,
@@ -260,6 +286,8 @@ describe('price pass', () => {
       barProgram: bar as never,
       lineProgram: line as never,
       areaProgram: area as never,
+      thickLineProgram: new MockThickLineProgram() as never,
+      dpr: 1,
       viewportOnly: true,
       canvasPixelWidth: 1920,
       canvasPixelHeight: 1080,
@@ -300,6 +328,8 @@ describe('price pass', () => {
         barProgram: bar as never,
         lineProgram: line as never,
         areaProgram: area as never,
+        thickLineProgram: new MockThickLineProgram() as never,
+        dpr: 1,
         viewportOnly,
         canvasPixelWidth: 1920,
         canvasPixelHeight: 1080,
@@ -372,6 +402,8 @@ describe('price pass — last-bar incremental path', () => {
       barProgram: programs.bar as never,
       lineProgram: programs.line as never,
       areaProgram: programs.area as never,
+      thickLineProgram: new MockThickLineProgram() as never,
+      dpr: 1,
       lastBarOnly: options?.lastBarOnly,
       viewportOnly: options?.viewportOnly,
       canvasPixelWidth: 1920,

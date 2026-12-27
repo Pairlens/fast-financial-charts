@@ -175,8 +175,8 @@ Eleven tree-shakeable entry points (`/react`, `/mcp`, `/indicators`, `/drawings`
 From package root:
 
 ```bash
-bun run typecheck        # tsc --noEmit over src
-bun run test             # 274 unit + benchmark tests
+bun run typecheck        # tsc over src and its tests
+bun run test             # unit + benchmark tests
 bun run build            # emit dist/esm + dist/cjs into ./dist
 bun run lint:package     # publint --strict + are-the-types-wrong
 bun run smoke            # pack, install into a clean project, import/require/bundle/typecheck it
