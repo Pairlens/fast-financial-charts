@@ -1,0 +1,81 @@
+{
+  "name": "@pairlens/fast-financial-charts",
+  "version": "3.0.0",
+  "description": "WebGL2 financial charts for the web: 91 indicators, 42 drawing tools, multi-pane layouts, live tick streaming, and an MCP tool surface for AI agents. No dependencies, no framework, with packages for React, Svelte and Solid.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Pairlens/fast-financial-charts.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://pairlens.finance/charts",
+  "bugs": {
+    "url": "https://github.com/Pairlens/fast-financial-charts/issues"
+  },
+  "keywords": [
+    "charts",
+    "charting",
+    "financial",
+    "candlestick",
+    "trading",
+    "webgl",
+    "indicators",
+    "typescript",
+    "mcp"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20.19"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./types": {
+      "types": "./dist/types/index.d.ts",
+      "default": "./dist/types/index.js"
+    },
+    "./depth-chart": {
+      "types": "./dist/depth-chart.d.ts",
+      "default": "./dist/depth-chart.js"
+    },
+    "./indicators": {
+      "types": "./dist/indicators.d.ts",
+      "default": "./dist/indicators.js"
+    },
+    "./drawings": {
+      "types": "./dist/drawings.d.ts",
+      "default": "./dist/drawings.js"
+    },
+    "./theme": {
+      "types": "./dist/theme.d.ts",
+      "default": "./dist/theme.js"
+    },
+    "./mcp": {
+      "types": "./dist/mcp.d.ts",
+      "default": "./dist/mcp.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "CHANGELOG.md",
+    "INDICATORS.md"
+  ],
+  "scripts": {
+    "build": "node ../../scripts/build.mjs",
+    "typecheck": "tsc && tsc --project tsconfig.test.json",
+    "test": "bun test src/__tests__/*.test.ts",
+    "lint:package": "publint --strict && attw --pack . --profile esm-only",
+    "prepack": "node ../../scripts/prepack.mjs"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0"
+  }
+}
