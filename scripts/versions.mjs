@@ -1,11 +1,12 @@
 // All packages have the same version, and the wrappers ask for a core that is
-// at least as new as they are.
+// at least as new as they are. The badge in the README says it too.
 //
 //   node scripts/versions.mjs          fails when that is not so
 //   node scripts/versions.mjs 3.1.0    makes it so
 
 import fs from 'node:fs'
 import path from 'node:path'
+import { badges } from './lib/badges.mjs'
 import { CORE, PACKAGES, ROOT, readJson } from './lib/packages.mjs'
 
 const [wanted] = process.argv.slice(2)
@@ -37,6 +38,16 @@ for (const file of manifests) {
   if (JSON.stringify(manifest) === before) continue
   if (wanted) {
     fs.writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`)
+  } else {
+    isInStep = false
+    console.error(`${path.relative(ROOT, file)} is not at ${version}`)
+  }
+}
+
+for (const [file, svg] of badges(version)) {
+  if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') === svg) continue
+  if (wanted) {
+    fs.writeFileSync(file, svg)
   } else {
     isInStep = false
     console.error(`${path.relative(ROOT, file)} is not at ${version}`)
