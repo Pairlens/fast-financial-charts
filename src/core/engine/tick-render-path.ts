@@ -14,10 +14,11 @@ export type TickRenderFlagsInput = {
   changedBars: ReadonlyArray<ChartBar | undefined>
   priceScaleMode: PriceScaleMode
   /**
-   * The y-range currently rendered (post-margin, as used for the GPU
-   * uniforms). Ticks that extend beyond it must re-fit the axis.
+   * The range the axis fitted itself to, in the units of the scale. Ticks that
+   * extend beyond it must re-fit the axis. Null when no tick can move the axis:
+   * somebody dragged it to a range of their own.
    */
-  currentYRange: NumericRange
+  fittedRange: NumericRange | null
 }
 
 /**
@@ -54,16 +55,18 @@ export const resolveTickRenderFlags = (
     return null
   }
 
-  const { min, max } = input.currentYRange
-  if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) {
+  if (input.changedBars.includes(undefined)) {
     return null
   }
 
-  for (const bar of input.changedBars) {
-    if (!bar) {
+  if (input.fittedRange) {
+    // An inverted axis counts down: its `min` is the higher price.
+    const low = Math.min(input.fittedRange.min, input.fittedRange.max)
+    const high = Math.max(input.fittedRange.min, input.fittedRange.max)
+    if (!Number.isFinite(low) || !Number.isFinite(high) || low === high) {
       return null
     }
-    if (bar.high > max || bar.low < min) {
+    if (input.changedBars.some((bar) => bar!.high > high || bar!.low < low)) {
       return null
     }
   }

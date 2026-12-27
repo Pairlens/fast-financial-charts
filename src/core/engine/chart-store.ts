@@ -487,6 +487,12 @@ export class ChartStore {
     this.state.indicators = nextIndicators.map((indicator) =>
       normalizeIndicatorInput(indicator),
     )
+    for (const [id, result] of this.state.indicatorResults) {
+      const next = this.state.indicators.find((item) => item.id === id)
+      if (!next || next.type !== result.indicator.type) {
+        this.state.indicatorResults.delete(id)
+      }
+    }
     this.emitEvent({
       type: 'indicatorsChange',
       payload: {
@@ -552,7 +558,7 @@ export class ChartStore {
       },
       ...this.state.indicators.slice(index + 1),
     ]
-    this.state.indicatorResults.delete(id)
+    // The values there are stay on screen until the new ones are computed.
     this.emitEvent({
       type: 'indicatorsChange',
       payload: {
@@ -574,18 +580,31 @@ export class ChartStore {
     this.emitStateChange('indicator-config')
   }
 
-  setIndicatorComputations(computations: Array<IndicatorComputation>): void {
-    // Zero-indicator charts recompute on every live tick; emitting
-    // 'indicators' for an empty→empty transition triggers layout/overlay
-    // work downstream for no visible change.
-    if (computations.length === 0 && this.state.indicatorResults.size === 0) {
-      return
+  /** Values that came in. An indicator that is gone by now stays gone. */
+  addIndicatorComputations(computations: Array<IndicatorComputation>): void {
+    const added = new Map(
+      computations.map((computation) => [computation.indicator.id, computation]),
+    )
+    const results = new Map<string, IndicatorComputation>()
+    let changed = false
+    for (const { id } of this.state.indicators) {
+      const next = added.get(id)
+      const result = next ?? this.state.indicatorResults.get(id)
+      if (next) changed = true
+      if (result) results.set(id, result)
     }
-    this.state.indicatorResults.clear()
-    for (const computation of computations) {
-      this.state.indicatorResults.set(computation.indicator.id, computation)
-    }
+    if (!changed) return
+    this.state.indicatorResults = results
     this.emitStateChange('indicators')
+  }
+
+  /** Values that are not true any more. */
+  dropIndicatorComputations(indicatorIds: Array<string>): void {
+    let changed = false
+    for (const id of indicatorIds) {
+      if (this.state.indicatorResults.delete(id)) changed = true
+    }
+    if (changed) this.emitStateChange('indicators')
   }
 
   setDrawing(drawing: DrawingObject): void {

@@ -1,3 +1,4 @@
+import { parseColor } from '../color'
 import { findBarIndexByTs } from '../../../data/binary-search'
 import { compareSeries } from '../../../data/compare-series'
 import { createPriceProjection } from '../../../data/price-projection'
@@ -726,26 +727,6 @@ const updateLastBarRangeInstance = (
   candleProgram.updateInstances(lastIndex, 1)
 }
 
-// ── Cached hex→RGBA parse (avoids per-frame string parsing) ──
-
-const hexColorCache = new Map<string, [number, number, number, number]>()
-
-const hexToColor = (hex: string): [number, number, number, number] => {
-  let cached = hexColorCache.get(hex)
-  if (cached) {
-    return cached
-  }
-  const normalized = hex.startsWith('#') ? hex.slice(1) : hex
-  cached = [
-    Number.parseInt(normalized.slice(0, 2), 16) / 255,
-    Number.parseInt(normalized.slice(2, 4), 16) / 255,
-    Number.parseInt(normalized.slice(4, 6), 16) / 255,
-    1,
-  ]
-  hexColorCache.set(hex, cached)
-  return cached
-}
-
 export const renderPricePass = (input: PricePassInput): PricePassResult => {
   const state = input.state
   const visibleSeries = input.series.filter((item) => item.visible !== false)
@@ -811,7 +792,7 @@ export const renderPricePass = (input: PricePassInput): PricePassResult => {
       }
 
       if (offset >= 4) {
-        input.lineProgram.draw(buf.subarray(0, offset), hexToColor(color))
+        input.lineProgram.draw(buf.subarray(0, offset), parseColor(color))
       }
     }
 
@@ -901,8 +882,8 @@ export const renderPricePass = (input: PricePassInput): PricePassResult => {
     input.candleProgram[drawMethod](
       state.cachedCandleInstanceCount,
       {
-        up: hexToColor(input.theme.upCandle),
-        down: hexToColor(input.theme.downCandle),
+        up: parseColor(input.theme.upCandle),
+        down: parseColor(input.theme.downCandle),
       },
       transformedUniforms,
     )
@@ -947,7 +928,7 @@ export const renderPricePass = (input: PricePassInput): PricePassResult => {
     }
 
     const seriesColor = primarySeries.color ?? '#4aa8ff'
-    const [r, g, b] = hexToColor(seriesColor)
+    const [r, g, b] = parseColor(seriesColor)
 
     // Area gradient fill (render first, line draws on top)
     if (input.chartType === 'area') {
@@ -990,7 +971,7 @@ export const renderPricePass = (input: PricePassInput): PricePassResult => {
   if (input.chartType === 'hlcArea') {
     const bars = primarySeries.bars
     const seriesColor = primarySeries.color ?? '#4aa8ff'
-    const [r, g, b] = hexToColor(seriesColor)
+    const [r, g, b] = parseColor(seriesColor)
 
     // Translucent band between high and low (render first, lines on top)
     const bandVertexCount = fillHlcBandBuffer(bars, input.areaProgram)
@@ -1026,8 +1007,8 @@ export const renderPricePass = (input: PricePassInput): PricePassResult => {
       }
     }
 
-    const [ur, ug, ub] = hexToColor(input.theme.upCandle)
-    const [dr, dg, db] = hexToColor(input.theme.downCandle)
+    const [ur, ug, ub] = parseColor(input.theme.upCandle)
+    const [dr, dg, db] = parseColor(input.theme.downCandle)
     drawFieldLine('high', [ur, ug, ub, 0.9])
     drawFieldLine('low', [dr, dg, db, 0.9])
     drawFieldLine('close', [r, g, b, 1.0])
@@ -1074,8 +1055,8 @@ export const renderPricePass = (input: PricePassInput): PricePassResult => {
     input.candleProgram[drawMethod](
       state.cachedRangeInstanceCount,
       {
-        up: hexToColor(input.theme.upCandle),
-        down: hexToColor(input.theme.downCandle),
+        up: parseColor(input.theme.upCandle),
+        down: parseColor(input.theme.downCandle),
       },
       viewportUniforms,
     )
@@ -1114,8 +1095,8 @@ export const renderPricePass = (input: PricePassInput): PricePassResult => {
     input.candleProgram[drawMethod](
       state.cachedHistogramInstanceCount,
       {
-        up: hexToColor(input.theme.upCandle),
-        down: hexToColor(input.theme.downCandle),
+        up: parseColor(input.theme.upCandle),
+        down: parseColor(input.theme.downCandle),
       },
       viewportUniforms,
     )
@@ -1148,8 +1129,8 @@ export const renderPricePass = (input: PricePassInput): PricePassResult => {
     input.barProgram[drawMethod](
       state.cachedBarInstanceCount,
       {
-        up: hexToColor(input.theme.upCandle),
-        down: hexToColor(input.theme.downCandle),
+        up: parseColor(input.theme.upCandle),
+        down: parseColor(input.theme.downCandle),
       },
       viewportUniforms,
     )
@@ -1200,8 +1181,8 @@ export const renderPricePass = (input: PricePassInput): PricePassResult => {
   input.candleProgram[drawMethod](
     state.cachedCandleInstanceCount,
     {
-      up: hexToColor(input.theme.upCandle),
-      down: hexToColor(input.theme.downCandle),
+      up: parseColor(input.theme.upCandle),
+      down: parseColor(input.theme.downCandle),
     },
     viewportUniforms,
   )

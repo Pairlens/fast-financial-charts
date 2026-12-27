@@ -11,10 +11,42 @@ export type ContextLossHandler = {
   detach: () => void
 }
 
+/** Contexts that are given back in a moment, unless their canvas is used again. */
+const leaving = new Map<HTMLCanvasElement, ReturnType<typeof setTimeout>>()
+
+const keepWebGLContext = (canvas: HTMLCanvasElement): void => {
+  clearTimeout(leaving.get(canvas))
+  leaving.delete(canvas)
+}
+
+/**
+ * Give the context of a closed chart back. A browser holds about 16 of them and
+ * takes the oldest away for a new one, whether its chart is still on screen or
+ * not; the ones of closed charts count until the garbage collector comes.
+ *
+ * Not right away: React's StrictMode closes a chart and opens it again on the
+ * same canvas, and a canvas never gets a second context. One that is still in
+ * the page may be opened again later, so it keeps its context too.
+ */
+export const releaseWebGLContext = (context: WebGLContext): void => {
+  const { canvas, gl } = context
+  keepWebGLContext(canvas)
+  leaving.set(
+    canvas,
+    setTimeout(() => {
+      leaving.delete(canvas)
+      if (!canvas.isConnected) {
+        gl.getExtension('WEBGL_lose_context')?.loseContext()
+      }
+    }, 0),
+  )
+}
+
 export const createWebGLContext = (
   canvas: HTMLCanvasElement,
   enableHiDpi: boolean,
 ): WebGLContext => {
+  keepWebGLContext(canvas)
   const gl = canvas.getContext('webgl2', {
     antialias: false,
     alpha: true,
@@ -92,23 +124,6 @@ export const resizeWebGLCanvas = (
   context.canvas.style.height = `${height}px`
 
   context.gl.viewport(0, 0, pixelWidth, pixelHeight)
-}
-
-export const toRgba = (
-  color: string,
-  alpha = 1,
-): [number, number, number, number] => {
-  const hex = color.replace('#', '')
-  if (hex.length !== 6) {
-    return [1, 1, 1, alpha]
-  }
-
-  return [
-    Number.parseInt(hex.slice(0, 2), 16) / 255,
-    Number.parseInt(hex.slice(2, 4), 16) / 255,
-    Number.parseInt(hex.slice(4, 6), 16) / 255,
-    alpha,
-  ]
 }
 
 export const clearWebGL = (

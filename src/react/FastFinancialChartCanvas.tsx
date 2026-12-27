@@ -5,16 +5,15 @@ import {
   useImperativeHandle,
   useLayoutEffect,
   useRef,
+  useState,
 } from 'react'
 
 import { ChartEngine } from '../index'
+import { createController } from './controller'
 import type {
   ChartSnapshotLite,
   FastFinancialChartProps,
   FastFinancialChartRef,
-  SeriesReplaceUpdate,
-  SnapshotOptions,
-  TickUpdate,
 } from '../types'
 
 type FastFinancialChartCanvasProps = FastFinancialChartProps & {
@@ -47,6 +46,12 @@ export const FastFinancialChartCanvas = memo(
       const indicatorUiCanvasRef = useRef<HTMLCanvasElement>(null)
       const indicatorContainerRef = useRef<HTMLDivElement>(null)
       const engineRef = useRef<ChartEngine | null>(null)
+      // One controller for the ref and for onReady. It asks for the engine on
+      // every call, so one that a host has kept goes on working after React has
+      // opened the chart a second time (StrictMode).
+      const [controller] = useState(() =>
+        createController(() => engineRef.current),
+      )
 
       // Keep the latest callback props in a ref so the engine (constructed once)
       // always delegates to the current closures instead of first-render ones.
@@ -99,55 +104,7 @@ export const FastFinancialChartCanvas = memo(
         })
 
         engineRef.current = engine
-        onReady?.({
-          applyTick: (update) => {
-            engine.applyTick(update)
-          },
-          appendBar: (update) => {
-            engine.appendBar(update)
-          },
-          setSeries: (update) => {
-            engine.setSeries(update)
-          },
-          applyTicks: (updates) => {
-            engine.applyTicks(updates)
-          },
-          executeCommand: (command) => engine.executeCommand(command),
-          getSnapshot: (options?: SnapshotOptions) =>
-            engine.getSnapshot(options),
-          getMcpSchema: () => engine.getMcpSchema(),
-          subscribe: (listener) => engine.subscribe(listener),
-          getCapabilities: () => engine.getCapabilities(),
-          fitContent: () => engine.fitContent(),
-          scrollToPosition: (barIndex, animated) =>
-            engine.scrollToPosition(barIndex, animated),
-          priceToCoordinate: (price) => engine.priceToCoordinate(price),
-          coordinateToPrice: (y) => engine.coordinateToPrice(y),
-          timeToCoordinate: (ts) => engine.timeToCoordinate(ts),
-          coordinateToTime: (x) => engine.coordinateToTime(x),
-          data: (seriesId) => engine.data(seriesId),
-          dataByIndex: (index, seriesId) => engine.dataByIndex(index, seriesId),
-          pop: (count, seriesId) => engine.pop(count, seriesId),
-          seriesOrder: () => engine.seriesOrder(),
-          setSeriesOrder: (orderedIds) => engine.setSeriesOrder(orderedIds),
-          takeScreenshot: (options) => engine.takeScreenshot(options),
-          addPane: (input) => engine.addPane(input),
-          removePane: (paneId) => engine.removePane(paneId),
-          swapPanes: (paneId1, paneId2) => engine.swapPanes(paneId1, paneId2),
-          getPaneLayout: () => engine.getPaneLayout(),
-          addPrimitive: (input) => engine.addPrimitive(input),
-          removePrimitive: (id) => engine.removePrimitive(id),
-          listPrimitives: () => engine.listPrimitives(),
-          addCustomSeries: (input) => engine.addCustomSeries(input),
-          removeCustomSeries: (id) => engine.removeCustomSeries(id),
-          updateCustomSeriesData: (id, bars) =>
-            engine.updateCustomSeriesData(id, bars),
-          listCustomSeries: () => engine.listCustomSeries(),
-          registerIndicatorDefinition: (definition) =>
-            engine.registerIndicatorDefinition(definition),
-          unregisterIndicatorDefinition: (type) =>
-            engine.unregisterIndicatorDefinition(type),
-        })
+        onReady?.(controller)
 
         return () => {
           engine.dispose()
@@ -171,152 +128,7 @@ export const FastFinancialChartCanvas = memo(
         }
       })
 
-      useImperativeHandle(
-        ref,
-        () => ({
-          applyTick: (update: TickUpdate) => {
-            engineRef.current?.applyTick(update)
-          },
-          applyTicks: (updates) => {
-            engineRef.current?.applyTicks(updates)
-          },
-          appendBar: (update) => {
-            engineRef.current?.appendBar(update)
-          },
-          setSeries: (update: SeriesReplaceUpdate) => {
-            engineRef.current?.setSeries(update)
-          },
-          executeCommand: (command) => {
-            const engine = engineRef.current
-            if (!engine) {
-              return {
-                ok: false,
-                error: 'Chart engine not initialized',
-              }
-            }
-
-            return engine.executeCommand(command)
-          },
-          getSnapshot: (options?: SnapshotOptions) => {
-            const engine = engineRef.current
-            if (!engine) {
-              throw new Error('Chart engine not initialized')
-            }
-
-            return engine.getSnapshot(options)
-          },
-          getMcpSchema: () => {
-            return engineRef.current?.getMcpSchema() ?? []
-          },
-          subscribe: (listener) => {
-            return engineRef.current?.subscribe(listener) ?? (() => undefined)
-          },
-          getCapabilities: () => {
-            return (
-              engineRef.current?.getCapabilities() ?? {
-                chartTypes: ['candles', 'heikinAshi', 'line', 'area'],
-                compareModes: ['indexed', 'price', 'dual-axis'],
-                priceScaleModes: [
-                  'normal',
-                  'logarithmic',
-                  'percentage',
-                  'indexedTo100',
-                ],
-                drawingTools: [
-                  'select',
-                  'line',
-                  'rectangle',
-                  'circle',
-                  'hline',
-                  'vline',
-                ],
-                indicatorTypes: [],
-                mcpTools: [],
-              }
-            )
-          },
-          fitContent: () => {
-            engineRef.current?.fitContent()
-          },
-          scrollToPosition: (barIndex, animated) => {
-            engineRef.current?.scrollToPosition(barIndex, animated)
-          },
-          priceToCoordinate: (price) => {
-            return engineRef.current?.priceToCoordinate(price) ?? null
-          },
-          coordinateToPrice: (y) => {
-            return engineRef.current?.coordinateToPrice(y) ?? null
-          },
-          timeToCoordinate: (ts) => {
-            return engineRef.current?.timeToCoordinate(ts) ?? null
-          },
-          coordinateToTime: (x) => {
-            return engineRef.current?.coordinateToTime(x) ?? null
-          },
-          data: (seriesId) => {
-            return engineRef.current?.data(seriesId) ?? []
-          },
-          dataByIndex: (index, seriesId) => {
-            return engineRef.current?.dataByIndex(index, seriesId) ?? null
-          },
-          pop: (count, seriesId) => {
-            return engineRef.current?.pop(count, seriesId) ?? 0
-          },
-          seriesOrder: () => {
-            return engineRef.current?.seriesOrder() ?? []
-          },
-          setSeriesOrder: (orderedIds) => {
-            engineRef.current?.setSeriesOrder(orderedIds)
-          },
-          takeScreenshot: (options) => {
-            return engineRef.current?.takeScreenshot(options) ?? { dataUrl: '' }
-          },
-          addPane: (input) => {
-            return engineRef.current?.addPane(input) ?? ''
-          },
-          removePane: (paneId) => {
-            return engineRef.current?.removePane(paneId) ?? false
-          },
-          swapPanes: (paneId1, paneId2) => {
-            return engineRef.current?.swapPanes(paneId1, paneId2) ?? false
-          },
-          getPaneLayout: () => {
-            return (
-              engineRef.current?.getPaneLayout() ?? { panes: [], layout: null }
-            )
-          },
-          addPrimitive: (input) => {
-            return engineRef.current?.addPrimitive(input) ?? ''
-          },
-          removePrimitive: (id) => {
-            return engineRef.current?.removePrimitive(id) ?? false
-          },
-          listPrimitives: () => {
-            return engineRef.current?.listPrimitives() ?? []
-          },
-          addCustomSeries: (input) => {
-            return engineRef.current?.addCustomSeries(input) ?? ''
-          },
-          removeCustomSeries: (id) => {
-            return engineRef.current?.removeCustomSeries(id) ?? false
-          },
-          updateCustomSeriesData: (id, bars) => {
-            return engineRef.current?.updateCustomSeriesData(id, bars) ?? false
-          },
-          listCustomSeries: () => {
-            return engineRef.current?.listCustomSeries() ?? []
-          },
-          registerIndicatorDefinition: (definition) => {
-            engineRef.current?.registerIndicatorDefinition(definition)
-          },
-          unregisterIndicatorDefinition: (type) => {
-            return (
-              engineRef.current?.unregisterIndicatorDefinition(type) ?? false
-            )
-          },
-        }),
-        [],
-      )
+      useImperativeHandle(ref, () => controller, [controller])
 
       return (
         <div

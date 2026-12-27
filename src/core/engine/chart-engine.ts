@@ -19,9 +19,11 @@ import {
   computeCustomIndicator,
   isCustomIndicatorType,
 } from '../indicators/custom-compute'
+import { IndicatorRunner } from '../indicators/indicator-runner'
 import { createIndicatorWorkerClient } from '../indicators/worker/worker-client'
 import { createMcpToolSchemas } from '../mcp/schema'
 import { renderBaselinePass } from '../render/canvas2d/baseline-pass'
+import { createDrawApart } from '../render/canvas2d/draw-apart'
 import { renderGridPass } from '../render/canvas2d/grid-pass'
 import { renderDrawingsPass } from '../render/canvas2d/drawings-pass'
 import { renderMarkersPass } from '../render/canvas2d/markers-pass'
@@ -42,6 +44,7 @@ import {
   attachContextLossHandler,
   clearWebGL,
   createWebGLContext,
+  releaseWebGLContext,
   resizeWebGLCanvas,
 } from '../render/webgl/context'
 import {
@@ -70,6 +73,12 @@ import {
 import type { SpanLimits } from './zoom-math'
 import { resolveTickRenderFlags } from './tick-render-path'
 import { RafScheduler } from './raf-scheduler'
+import {
+  hasKeyboard,
+  joinKeyboard,
+  leaveKeyboard,
+  takeKeyboard,
+} from './keyboard-owner'
 import { DirtyFlags, hasDirtyFlag } from './dirty-flags'
 import { ChartStore } from './chart-store'
 import { CommandBus } from './command-bus'
@@ -98,6 +107,7 @@ import type {
   IndicatorInstance,
   IndicatorInstanceInput,
   IndicatorType,
+  IndicatorValuePoint,
   MCPToolSchema,
   MouseEventParams,
   NumericRange,
@@ -219,6 +229,9 @@ const cloneDrawings = (
   return drawings.map((drawing) => cloneDrawing(drawing))
 }
 
+/** A pointer that stood still this long before it was let go throws nothing. */
+const PAN_REST_MS = 60
+
 const isLeftClick = (event: PointerEvent): boolean => event.button === 0
 
 const isEditableTarget = (target: EventTarget | null): boolean => {
@@ -320,6 +333,8 @@ export class ChartEngine {
 
   private snapshotThrottleMs = 100
 
+  private snapshotTimer: ReturnType<typeof setTimeout> | null = null
+
   private lastSnapshotNotifyAt = 0
 
   private readonly externalEventListeners = new Set<
@@ -409,9 +424,15 @@ export class ChartEngine {
   // no-op guard (devicePixelRatio is never 0).
   private lastResizeDpr = 0
 
-  private indicatorComputeTimer: ReturnType<typeof setTimeout> | null = null
+  private readonly indicatorRunner = new IndicatorRunner({
+    indicators: () => this.store.getStateRef().indicators,
+    compute: (indicator) => this.computeIndicator(indicator),
+    current: (id) => this.store.getStateRef().indicatorResults.get(id),
+    onComputed: (computations) => this.showIndicatorValues(computations),
+    onDropped: (ids) => this.store.dropIndicatorComputations(ids),
+  })
 
-  private indicatorComputeVersion = 0
+  private readonly drawApart = createDrawApart()
 
   private readonly paneManager = new PaneManager()
 
@@ -428,7 +449,10 @@ export class ChartEngine {
     startRange: { min: 0, max: 1 } as NumericRange,
   }
 
-  /** Cached bounding rect – invalidated on resize only (avoids per-frame layout recalc) */
+  /**
+   * Where the chart is on the page. Measured once per visit of the pointer, not
+   * per move, which would lay out the page every time.
+   */
   private cachedCanvasRect: DOMRect | null = null
 
   // ── Touch / pinch state ──
@@ -485,13 +509,8 @@ export class ChartEngine {
 
   // ── Viewport animation ──
 
-  private viewportAnimation: {
-    startViewport: ChartViewport
-    endViewport: ChartViewport
-    startTime: number
-    duration: number
-    rafId: number
-  } | null = null
+  /** The frame of a running scrollToPosition, if there is one. */
+  private viewportAnimation: number | null = null
 
   constructor(options: ChartEngineOptions) {
     this.elements = options.elements
@@ -662,7 +681,7 @@ export class ChartEngine {
       this.store.getStateRef().drawings,
     )
     this.resize()
-    this.scheduleIndicatorCompute(true)
+    this.indicatorRunner.run()
   }
 
   private handleStoreStateChange(reason: ChartStateChangeReason): void {
@@ -690,12 +709,12 @@ export class ChartEngine {
         // indicator container (it may need to appear or disappear).
         this.resize()
         if (reason === 'indicator-config') {
-          this.scheduleIndicatorCompute()
+          this.indicatorRunner.schedule()
         }
         return
       case 'data':
         this.markDirty(DirtyFlags.ALL)
-        this.scheduleIndicatorCompute()
+        this.indicatorRunner.schedule()
         return
       case 'interaction':
         this.markDirty(DirtyFlags.UI | DirtyFlags.OVERLAY)
@@ -788,7 +807,7 @@ export class ChartEngine {
   }
 
   private resize(): void {
-    this.cachedCanvasRect = null // invalidate cached rect on resize
+    this.forgetCanvasRect()
     // Recompute DPR: the window may have moved to a monitor with a different
     // pixel ratio (which triggers a resize). Guarded for headless test envs.
     if (this.store.performance.enableHiDpi && typeof window !== 'undefined') {
@@ -889,10 +908,15 @@ export class ChartEngine {
   }
 
   private attachDomListeners(): void {
+    this.elements.uiCanvas.addEventListener('pointerenter', this.onPointerEnter)
     this.elements.uiCanvas.addEventListener('pointermove', this.onPointerMove)
     this.elements.uiCanvas.addEventListener('pointerdown', this.onPointerDown)
     this.elements.uiCanvas.addEventListener('pointerup', this.onPointerUp)
     this.elements.uiCanvas.addEventListener('pointerleave', this.onPointerLeave)
+    this.elements.uiCanvas.addEventListener(
+      'pointercancel',
+      this.onPointerLeave,
+    )
     this.elements.uiCanvas.addEventListener('wheel', this.onWheel, {
       passive: false,
     })
@@ -904,10 +928,20 @@ export class ChartEngine {
       passive: false,
     })
     this.elements.uiCanvas.addEventListener('touchend', this.onTouchEnd)
+    this.elements.uiCanvas.addEventListener('touchcancel', this.onTouchEnd)
     window.addEventListener('keydown', this.onKeyDown)
+    window.addEventListener('scroll', this.forgetCanvasRect, {
+      capture: true,
+      passive: true,
+    })
+    joinKeyboard(this)
   }
 
   private detachDomListeners(): void {
+    this.elements.uiCanvas.removeEventListener(
+      'pointerenter',
+      this.onPointerEnter,
+    )
     this.elements.uiCanvas.removeEventListener(
       'pointermove',
       this.onPointerMove,
@@ -921,6 +955,10 @@ export class ChartEngine {
       'pointerleave',
       this.onPointerLeave,
     )
+    this.elements.uiCanvas.removeEventListener(
+      'pointercancel',
+      this.onPointerLeave,
+    )
     this.elements.uiCanvas.removeEventListener('wheel', this.onWheel)
     this.elements.uiCanvas.removeEventListener(
       'contextmenu',
@@ -929,7 +967,22 @@ export class ChartEngine {
     this.elements.uiCanvas.removeEventListener('touchstart', this.onTouchStart)
     this.elements.uiCanvas.removeEventListener('touchmove', this.onTouchMove)
     this.elements.uiCanvas.removeEventListener('touchend', this.onTouchEnd)
+    this.elements.uiCanvas.removeEventListener('touchcancel', this.onTouchEnd)
     window.removeEventListener('keydown', this.onKeyDown)
+    window.removeEventListener('scroll', this.forgetCanvasRect, {
+      capture: true,
+    })
+    leaveKeyboard(this)
+  }
+
+  /** The chart is somewhere else on the page now, or may be. */
+  private readonly forgetCanvasRect = (): void => {
+    this.cachedCanvasRect = null
+  }
+
+  private readonly onPointerEnter = (): void => {
+    this.forgetCanvasRect()
+    if (this.store.interaction.keyboardShortcuts) takeKeyboard(this)
   }
 
   private readonly onPointerMove = (event: PointerEvent): void => {
@@ -954,7 +1007,11 @@ export class ChartEngine {
       }
     }
 
-    this.crosshair = { x, y, visible: crosshairVisible }
+    this.crosshair = {
+      x,
+      y,
+      visible: crosshairVisible && this.isOnChart(x, y),
+    }
 
     const point = this.toDrawingPoint(x, y)
 
@@ -1144,9 +1201,11 @@ export class ChartEngine {
 
   private readonly onPointerDown = (event: PointerEvent): void => {
     this.stopInertia()
+    this.onPointerEnter()
     if (!isLeftClick(event)) {
       return
     }
+    this.holdPointer(event.pointerId)
 
     const rect = this.getCanvasRect()
     const x = event.clientX - rect.left
@@ -1329,6 +1388,27 @@ export class ChartEngine {
     }
   }
 
+  /**
+   * Keep hearing this pointer until it is let go, also where it leaves the
+   * chart: a drag to the edge goes on there.
+   */
+  private holdPointer(pointerId: number): void {
+    try {
+      this.elements.uiCanvas.setPointerCapture(pointerId)
+    } catch {
+      // An event made by a script has no pointer to hold.
+    }
+  }
+
+  private isOnChart(x: number, y: number): boolean {
+    return (
+      x >= 0 &&
+      y >= 0 &&
+      x <= this.currentLayout.width &&
+      y <= this.currentLayout.height
+    )
+  }
+
   private resetPointerDrag(): void {
     if (this.isDraggingDrawing) {
       this.endDrawingDrag()
@@ -1426,9 +1506,13 @@ export class ChartEngine {
     const x = event.clientX - rect.left
     const y = event.clientY - rect.top
     const mouseParams = this.buildMouseEventParams(x, y)
+    // The right button has its own event, and a drag that ends next to the
+    // chart is no click on it.
+    const isClick = isLeftClick(event) && this.isOnChart(x, y)
     let isDoubleClick = false
 
     if (
+      isClick &&
       now - this.lastClickTime < 350 &&
       Math.abs(x - this.lastClickX) < 8 &&
       Math.abs(y - this.lastClickY) < 8
@@ -1474,18 +1558,22 @@ export class ChartEngine {
     }
 
     // Emit click event (single click only, not on double-click)
-    if (!isDoubleClick) {
+    if (isClick && !isDoubleClick) {
       this.store.emitEvent({ type: 'click', payload: mouseParams })
       this.latestProps.onClick?.(mouseParams)
     }
 
-    this.lastClickTime = now
-    this.lastClickX = x
-    this.lastClickY = y
+    if (isClick) {
+      this.lastClickTime = now
+      this.lastClickX = x
+      this.lastClickY = y
+    }
 
     // ── Inertial scrolling ──
+    // Not after the pointer has come to rest: then the chart is where it was put.
     if (
       this.pointerDrag.mode === 'pan' &&
+      now - this.lastPanTime < PAN_REST_MS &&
       Math.abs(this.panVelocity) > 0.5 &&
       this.store.interaction.kineticScroll?.mouse !== false
     ) {
@@ -1563,31 +1651,34 @@ export class ChartEngine {
 
   private startInertia(): void {
     if (this.inertiaRaf) cancelAnimationFrame(this.inertiaRaf)
-    const decay = 0.92
-    const step = (): void => {
+    let last = performance.now()
+    const step = (now: number): void => {
       // Fractional bars per frame: the tail eases out instead of stepping.
       if (Math.abs(this.panVelocity) < 0.05) {
         this.panVelocity = 0
         this.inertiaRaf = null
         return
       }
-      this.panVelocity *= decay
-      const state = this.store.getStateRef()
-      const vp = state.viewport
-      const shift = this.panVelocity
+      // By time and not by frame, or a 120 Hz screen would throw twice as fast.
+      const frames = Math.min(4, Math.max(0, now - last) / 16)
+      last = now
+      this.panVelocity *= Math.pow(0.92, frames)
+      const { viewport } = this.store.getStateRef()
+      const shift = this.panVelocity * frames
       this.store.setViewport({
-        startIndex: vp.startIndex + shift,
-        endIndex: vp.endIndex + shift,
+        startIndex: viewport.startIndex + shift,
+        endIndex: viewport.endIndex + shift,
       })
       this.inertiaRaf = requestAnimationFrame(step)
     }
     this.inertiaRaf = requestAnimationFrame(step)
   }
 
-  /** Stop every viewport motion: pan inertia and the wheel-zoom glide. */
+  /** Stop every viewport motion: pan, wheel-zoom glide and scrollToPosition. */
   private stopInertia(): void {
     this.stopPanInertia()
     this.cancelZoomGlide()
+    this.cancelViewportAnimation()
   }
 
   private stopPanInertia(): void {
@@ -1800,6 +1891,7 @@ export class ChartEngine {
     }
 
     this.stopPanInertia()
+    this.cancelViewportAnimation()
     const viewport = this.store.getStateRef().viewport
     const ratio = Math.max(0, Math.min(1, x / plotWidth))
     // Anchor on what is under the cursor NOW, mid-glide included, so moving
@@ -1860,7 +1952,7 @@ export class ChartEngine {
   }
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
-    if (!this.store.interaction.keyboardShortcuts) {
+    if (!this.store.interaction.keyboardShortcuts || !hasKeyboard(this)) {
       return
     }
 
@@ -2128,55 +2220,35 @@ export class ChartEngine {
       endIndex: barIndex - half + span,
     }
 
+    this.stopInertia()
     if (!animated) {
-      this.cancelViewportAnimation()
       this.store.setViewport(endViewport)
       return
     }
 
-    this.cancelViewportAnimation()
+    const from = { ...state.viewport }
     const startTime = performance.now()
     const duration = 300 // ms
 
     const step = (): void => {
-      const elapsed = performance.now() - startTime
-      const t = Math.min(1, elapsed / duration)
+      const t = Math.min(1, (performance.now() - startTime) / duration)
       // Ease-out cubic
       const eased = 1 - Math.pow(1 - t, 3)
-
-      const startVp = state.viewport
-      const currentStart =
-        startVp.startIndex +
-        (endViewport.startIndex - startVp.startIndex) * eased
-      const currentEnd =
-        startVp.endIndex + (endViewport.endIndex - startVp.endIndex) * eased
-      this.store.setViewport({ startIndex: currentStart, endIndex: currentEnd })
-
-      if (t < 1) {
-        this.viewportAnimation = {
-          startViewport: startVp,
-          endViewport,
-          startTime,
-          duration,
-          rafId: requestAnimationFrame(step),
-        }
-      } else {
-        this.viewportAnimation = null
-      }
+      this.store.setViewport({
+        startIndex:
+          from.startIndex + (endViewport.startIndex - from.startIndex) * eased,
+        endIndex:
+          from.endIndex + (endViewport.endIndex - from.endIndex) * eased,
+      })
+      this.viewportAnimation = t < 1 ? requestAnimationFrame(step) : null
     }
 
-    this.viewportAnimation = {
-      startViewport: state.viewport,
-      endViewport,
-      startTime,
-      duration,
-      rafId: requestAnimationFrame(step),
-    }
+    this.viewportAnimation = requestAnimationFrame(step)
   }
 
   private cancelViewportAnimation(): void {
-    if (this.viewportAnimation) {
-      cancelAnimationFrame(this.viewportAnimation.rafId)
+    if (this.viewportAnimation !== null) {
+      cancelAnimationFrame(this.viewportAnimation)
       this.viewportAnimation = null
     }
   }
@@ -2301,14 +2373,20 @@ export class ChartEngine {
         continue
       }
 
-      const hit = definition.hitTest({
-        drawing,
-        x,
-        y,
-        bars: primary.bars,
-        toX,
-        toY,
-      })
+      let hit: ReturnType<typeof definition.hitTest>
+      try {
+        hit = definition.hitTest({
+          drawing,
+          x,
+          y,
+          bars: primary.bars,
+          toX,
+          toY,
+        })
+      } catch {
+        // It cannot be drawn either, and there the console hears about it.
+        continue
+      }
 
       if (!hit) {
         if (drawing.type === 'hline') {
@@ -2413,85 +2491,38 @@ export class ChartEngine {
     return definition.onShift(drawing, deltaTs, deltaPrice)
   }
 
-  private scheduleIndicatorCompute(immediate = false): void {
-    if (this.indicatorComputeTimer) {
-      clearTimeout(this.indicatorComputeTimer)
-      this.indicatorComputeTimer = null
-    }
+  /**
+   * Built-in indicators are computed in the worker, those of the host (whose
+   * compute may be async, a round-trip to Python for example) here.
+   */
+  private async computeIndicator(
+    indicator: IndicatorInstance,
+  ): Promise<Array<IndicatorValuePoint> | null> {
+    const series = this.store.seriesStore.getSeriesById(indicator.seriesId, {
+      clone: false,
+    })
+    if (!series) return null
 
-    const run = () => {
-      void this.computeIndicatorsAsync()
+    const request = {
+      requestId: buildIndicatorRequestId(),
+      indicator,
+      bars: series.bars,
+      timeframeMs: this.store.getTimeframeMs(),
     }
+    const response = isCustomIndicatorType(indicator.type)
+      ? await computeCustomIndicator(
+          this.store.indicatorRegistry.get(indicator.type),
+          // Ticks go on while the host computes; what it was given stays.
+          { ...request, bars: series.bars.slice() },
+        )
+      : await this.indicatorWorker.compute(request)
 
-    if (immediate) {
-      run()
-      return
-    }
-
-    this.indicatorComputeTimer = setTimeout(run, 90)
+    if (response.error) throw new Error(response.error)
+    return response.values
   }
 
-  private async computeIndicatorsAsync(): Promise<void> {
-    const state = this.store.getStateRef()
-    const indicators = state.indicators.slice()
-    const version = ++this.indicatorComputeVersion
-    const timeframeMs = this.store.getTimeframeMs()
-
-    const tasks = indicators.map(async (indicator) => {
-      const series = this.store.seriesStore.getSeriesById(indicator.seriesId, {
-        clone: false,
-      })
-      if (!series) {
-        return null
-      }
-
-      const request = {
-        requestId: buildIndicatorRequestId(),
-        indicator,
-        bars: series.bars,
-        timeframeMs,
-      }
-
-      // Built-in indicators compute in the worker; registry-defined custom
-      // indicators (whose compute may be async, e.g. a Python round-trip)
-      // compute on the main thread. Both partitions run concurrently and
-      // resolve to the same worker response shape (errors included), so a
-      // failing or unregistered custom type degrades exactly like a worker
-      // error and can never reject the batch.
-      const response = isCustomIndicatorType(indicator.type)
-        ? await computeCustomIndicator(
-            this.store.indicatorRegistry.get(indicator.type),
-            request,
-          )
-        : await this.indicatorWorker.compute(request)
-
-      if (response.error) {
-        return null
-      }
-
-      return {
-        indicator,
-        values: response.values,
-        computedAt: Date.now(),
-      }
-    })
-
-    const settled = await Promise.allSettled(tasks)
-    if (version !== this.indicatorComputeVersion) {
-      return
-    }
-
-    const computations: Array<IndicatorComputation> = []
-
-    for (const result of settled) {
-      if (result.status !== 'fulfilled' || !result.value) {
-        continue
-      }
-      computations.push(result.value)
-    }
-
-    this.store.setIndicatorComputations(computations)
-
+  private showIndicatorValues(computations: Array<IndicatorComputation>): void {
+    this.store.addIndicatorComputations(computations)
     for (const computation of computations) {
       this.store.emitEvent({
         type: 'indicatorComputeComplete',
@@ -2692,17 +2723,19 @@ export class ChartEngine {
         continue
       }
 
-      definition.presenter({
-        ctx: this.overlayContext,
-        width: plotWidth,
-        height: plotHeight,
-        viewport: this.getSeriesViewport(series.bars),
-        bars: series.bars,
-        values: computation.values,
-        indicator,
-        compareMode: this.store.getStateRef().compareMode,
-        theme: this.store.theme,
-        priceToY: this.projectionOf(series.id).toY,
+      this.drawApart(this.overlayContext, `Indicator ${indicator.type}`, () => {
+        definition.presenter({
+          ctx: this.overlayContext,
+          width: plotWidth,
+          height: plotHeight,
+          viewport: this.getSeriesViewport(series.bars),
+          bars: series.bars,
+          values: computation.values,
+          indicator,
+          compareMode: state.compareMode,
+          theme: this.store.theme,
+          priceToY: this.projectionOf(series.id).toY,
+        })
       })
     }
 
@@ -2893,28 +2926,30 @@ export class ChartEngine {
     this.indicatorContext.rect(0, 0, this.getPlotWidth(), height)
     this.indicatorContext.clip()
 
-    definition.presenter({
-      ctx: this.indicatorContext,
-      // Plot width, not canvas width: pane indicators must sit on the same
-      // bar-index → x mapping as the main chart, otherwise the shared
-      // crosshair points at a different bar in each pane.
-      width: this.getPlotWidth(),
-      height,
-      viewport: seriesViewport,
-      bars: series.bars,
-      values: computation.values,
-      indicator,
-      compareMode: this.store.getStateRef().compareMode,
-      theme: this.store.theme,
-      // A pane of its own has no price axis: prices fill its height.
-      priceToY: createPriceProjection(
-        {
-          range: computePriceRange(getVisibleBars(series.bars, seriesViewport)),
-          mode: 'normal',
-          basePrice: 0,
-        },
+    this.drawApart(this.indicatorContext, `Indicator ${indicator.type}`, () => {
+      definition.presenter({
+        ctx: this.indicatorContext,
+        // Plot width, not canvas width: pane indicators must sit on the same
+        // bar-index → x mapping as the main chart, otherwise the shared
+        // crosshair points at a different bar in each pane.
+        width: this.getPlotWidth(),
         height,
-      ).toY,
+        viewport: seriesViewport,
+        bars: series.bars,
+        values: computation.values,
+        indicator,
+        compareMode: this.store.getStateRef().compareMode,
+        theme: this.store.theme,
+        // A pane of its own has no price axis: prices fill its height.
+        priceToY: createPriceProjection(
+          {
+            range: computePriceRange(getVisibleBars(series.bars, seriesViewport)),
+            mode: 'normal',
+            basePrice: 0,
+          },
+          height,
+        ).toY,
+      })
     })
 
     this.indicatorContext.restore() // plot-area clip
@@ -2932,7 +2967,6 @@ export class ChartEngine {
   ): void {
     const visibleSeries = this.customSeriesStore.visible()
     if (visibleSeries.length === 0) return
-
 
     // Same reason as the overlay indicators: keep custom ink out of the gutter.
     this.overlayContext.save()
@@ -2957,40 +2991,42 @@ export class ChartEngine {
 
       if (visibleBars.length === 0) continue
 
-      // On the chart's scale, unless the definition brings a range of its own.
-      const ownRange = definition.priceRange?.(visibleBars)
-      const mode = this.priceProjection.mode
-      const projection = ownRange
-        ? createPriceProjection(
-            {
-              range: ownRange,
-              mode: mode === 'logarithmic' ? mode : 'normal',
-              basePrice: 0,
-            },
-            plotHeight,
-          )
-        : this.priceProjection
+      this.drawApart(this.overlayContext, `Series ${instance.type}`, () => {
+        // On the chart's scale, unless the definition brings a range of its own.
+        const ownRange = definition.priceRange?.(visibleBars)
+        const mode = this.priceProjection.mode
+        const projection = ownRange
+          ? createPriceProjection(
+              {
+                range: ownRange,
+                mode: mode === 'logarithmic' ? mode : 'normal',
+                basePrice: 0,
+              },
+              plotHeight,
+            )
+          : this.priceProjection
 
-      const coords = createCoordinateHelpers(
-        viewport,
-        projection,
-        plotWidth,
-        [], // custom series don't use ChartBar[] for coords — they use their own bar format
-      )
+        const coords = createCoordinateHelpers(
+          viewport,
+          projection,
+          plotWidth,
+          [], // custom series don't use ChartBar[] for coords — they use their own bar format
+        )
 
-      definition.renderer({
-        ctx: this.overlayContext,
-        width: plotWidth,
-        height: plotHeight,
-        viewport,
-        bars,
-        visibleBars,
-        visibleStartIndex: startIndex,
-        priceRange: projection.range,
-        priceScaleMode: projection.mode,
-        theme: this.store.theme,
-        coords,
-        color: instance.color ?? definition.defaultColor ?? '#2196F3',
+        definition.renderer({
+          ctx: this.overlayContext,
+          width: plotWidth,
+          height: plotHeight,
+          viewport,
+          bars,
+          visibleBars,
+          visibleStartIndex: startIndex,
+          priceRange: projection.range,
+          priceScaleMode: projection.mode,
+          theme: this.store.theme,
+          coords,
+          color: instance.color ?? definition.defaultColor ?? '#2196F3',
+        })
       })
     }
 
@@ -3028,43 +3064,45 @@ export class ChartEngine {
       })
       if (!series) continue
 
-      if (primitive.paneRenderer) {
-        primitive.paneRenderer({
-          ctx: this.overlayContext,
-          width: plotWidth,
-          height: plotHeight,
-          viewport,
-          bars,
-          priceRange: projection.range,
-          priceScaleMode: projection.mode,
-          theme: this.store.theme,
-          coords,
-        })
-      }
+      this.drawApart(this.overlayContext, `Primitive ${primitive.id}`, () => {
+        if (primitive.paneRenderer) {
+          primitive.paneRenderer({
+            ctx: this.overlayContext,
+            width: plotWidth,
+            height: plotHeight,
+            viewport,
+            bars,
+            priceRange: projection.range,
+            priceScaleMode: projection.mode,
+            theme: this.store.theme,
+            coords,
+          })
+        }
 
-      if (primitive.priceAxisRenderer) {
-        primitive.priceAxisRenderer({
-          ctx: this.overlayContext,
-          width: priceAxisWidth,
-          height: plotHeight,
-          priceRange: projection.range,
-          priceScaleMode: projection.mode,
-          theme: this.store.theme,
-          coords,
-        })
-      }
+        if (primitive.priceAxisRenderer) {
+          primitive.priceAxisRenderer({
+            ctx: this.overlayContext,
+            width: priceAxisWidth,
+            height: plotHeight,
+            priceRange: projection.range,
+            priceScaleMode: projection.mode,
+            theme: this.store.theme,
+            coords,
+          })
+        }
 
-      if (primitive.timeAxisRenderer) {
-        primitive.timeAxisRenderer({
-          ctx: this.overlayContext,
-          width: plotWidth,
-          height: this.store.theme.layout.timeAxisHeight,
-          viewport,
-          bars,
-          theme: this.store.theme,
-          coords,
-        })
-      }
+        if (primitive.timeAxisRenderer) {
+          primitive.timeAxisRenderer({
+            ctx: this.overlayContext,
+            width: plotWidth,
+            height: this.store.theme.layout.timeAxisHeight,
+            viewport,
+            bars,
+            theme: this.store.theme,
+            coords,
+          })
+        }
+      })
     }
   }
 
@@ -3078,6 +3116,9 @@ export class ChartEngine {
     const primarySeries = this.store.seriesStore.getPrimarySeriesRef()
 
     if (!primarySeries) {
+      this.clearAllLayers()
+      this.emitSnapshotIfNeeded()
+      this.dirtyFlags = DirtyFlags.NONE
       return
     }
 
@@ -3334,6 +3375,7 @@ export class ChartEngine {
         drawingRegistry: this.drawingRegistry,
         theme: this.store.theme,
         projection: this.priceProjection,
+        drawApart: this.drawApart,
       })
 
       // Z-order: topmost — renders above everything including drawings
@@ -3390,6 +3432,17 @@ export class ChartEngine {
     this.dirtyFlags = DirtyFlags.NONE
   }
 
+  /** Without a series there is nothing to show, the last picture included. */
+  private clearAllLayers(): void {
+    const { width, mainHeight, indicatorHeight } = this.currentLayout
+    clearWebGL(this.webgl, [0, 0, 0, 0])
+    this.gridContext.clearRect(0, 0, width, mainHeight)
+    this.overlayContext.clearRect(0, 0, width, mainHeight)
+    this.uiContext.clearRect(0, 0, width, mainHeight)
+    this.indicatorContext.clearRect(0, 0, width, indicatorHeight)
+    this.indicatorUiContext.clearRect(0, 0, width, indicatorHeight)
+  }
+
   /**
    * A range somebody dragged the axis to counts in the units of its scale.
    * After a change from prices to percent, or to an inverted axis, it would
@@ -3419,10 +3472,18 @@ export class ChartEngine {
 
     const now =
       typeof performance !== 'undefined' ? performance.now() : Date.now()
-    if (!force && now - this.lastSnapshotNotifyAt < this.snapshotThrottleMs) {
+    const wait = this.lastSnapshotNotifyAt + this.snapshotThrottleMs - now
+    if (!force && wait > 0) {
+      // The last change of a burst has to arrive too.
+      this.snapshotTimer ??= setTimeout(
+        () => this.emitSnapshotIfNeeded(true),
+        wait,
+      )
       return
     }
 
+    if (this.snapshotTimer !== null) clearTimeout(this.snapshotTimer)
+    this.snapshotTimer = null
     this.lastSnapshotNotifyAt = now
     const snapshot = this.store.getSnapshotLite()
     this.callbacks?.onSnapshot?.(snapshot)
@@ -3481,7 +3542,7 @@ export class ChartEngine {
       nextProps.indicators !== previousProps.indicators
     ) {
       this.store.setIndicators(nextProps.indicators)
-      this.scheduleIndicatorCompute(true)
+      this.indicatorRunner.run()
     }
 
     if (
@@ -3679,7 +3740,7 @@ export class ChartEngine {
       appended,
       changedBars,
       priceScaleMode: this.priceProjection.mode,
-      currentYRange: this.priceRangeOverride ?? this.priceProjection.range,
+      fittedRange: this.priceRangeOverride ? null : this.priceProjection.range,
     })
 
     if (nextFlags !== null) {
@@ -3761,12 +3822,12 @@ export class ChartEngine {
         )
       }
     }
-    this.scheduleIndicatorCompute(true)
+    this.indicatorRunner.run()
   }
 
   setIndicators(indicators: Array<IndicatorInstanceInput>): void {
     this.store.setIndicators(indicators)
-    this.scheduleIndicatorCompute(true)
+    this.indicatorRunner.run()
   }
 
   /**
@@ -3776,7 +3837,8 @@ export class ChartEngine {
    */
   registerIndicatorDefinition(definition: IndicatorDefinition): void {
     this.store.indicatorRegistry.register(definition)
-    this.scheduleIndicatorCompute()
+    this.indicatorRunner.forgetType(definition.type)
+    this.indicatorRunner.schedule()
   }
 
   /**
@@ -3787,7 +3849,13 @@ export class ChartEngine {
   unregisterIndicatorDefinition(type: IndicatorType): boolean {
     const removed = this.store.indicatorRegistry.remove(type)
     if (removed) {
-      this.scheduleIndicatorCompute()
+      this.indicatorRunner.forgetType(type)
+      this.store.dropIndicatorComputations(
+        this.store
+          .getStateRef()
+          .indicators.filter((indicator) => indicator.type === type)
+          .map((indicator) => indicator.id),
+      )
     }
     return removed
   }
@@ -4133,13 +4201,9 @@ export class ChartEngine {
       this.resizeObserver = null
     }
 
-    if (this.indicatorComputeTimer) {
-      clearTimeout(this.indicatorComputeTimer)
-      this.indicatorComputeTimer = null
-    }
-
+    this.indicatorRunner.dispose()
+    if (this.snapshotTimer !== null) clearTimeout(this.snapshotTimer)
     this.stopInertia()
-    this.cancelViewportAnimation()
     this.contextLossHandler.detach()
     this.scheduler.dispose()
     this.indicatorWorker.dispose()
@@ -4151,5 +4215,6 @@ export class ChartEngine {
     this.lineProgram.dispose()
     this.areaProgram.dispose()
     this.thickLineProgram.dispose()
+    releaseWebGLContext(this.webgl)
   }
 }
