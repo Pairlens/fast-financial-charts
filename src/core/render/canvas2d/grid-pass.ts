@@ -46,13 +46,16 @@ export const renderGridPass = (input: GridPassInput): void => {
   ctx.strokeStyle = theme.grid
   ctx.lineWidth = 1
 
-  for (let row = 0; row <= gridRows; row += 1) {
+  // Between the edges: a line along the top or the bottom is a border.
+  for (let row = 1; row < gridRows; row += 1) {
     const y = (row / gridRows) * chartHeight
     ctx.beginPath()
     ctx.moveTo(0, y)
     ctx.lineTo(chartWidth, y)
     ctx.stroke()
   }
+
+  if (gridColumns === 0) return
 
   const ticks = input.timeTicks
   if (ticks && ticks.length > 0) {

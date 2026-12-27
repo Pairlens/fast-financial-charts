@@ -36,6 +36,12 @@ export class PaneManager {
   /** Fraction of total height reserved for user panes (default 0.28) */
   private userPanesRatio = 0.28
 
+  /** Whether the panes take more height the more there are of them. */
+  grows = false
+
+  /** True once somebody has dragged the divider: their size stays. */
+  private sizedByHand = false
+
   // ── Public API ────────────────────────────────────────────────
 
   addPane(input?: PaneInput): PaneId {
@@ -109,12 +115,17 @@ export class PaneManager {
     return this.panes.length
   }
 
-  getUserPanesRatio(): number {
+  /** Share of the height for this many panes under the chart. */
+  getUserPanesRatio(count = this.panes.length): number {
+    if (this.grows && !this.sizedByHand) {
+      return Math.min(56, 8 + 16 * count) / 100
+    }
     return this.userPanesRatio
   }
 
   setUserPanesRatio(ratio: number): void {
     this.userPanesRatio = Math.max(0.12, Math.min(0.65, ratio))
+    this.sizedByHand = true
     this.invalidateLayout()
   }
 
@@ -150,10 +161,9 @@ export class PaneManager {
       }
     }
 
-    const clampedRatio = Math.max(0.12, Math.min(0.65, this.userPanesRatio))
     const userPanesHeight = Math.max(
       this.panes.length * DEFAULT_MIN_HEIGHT,
-      Math.floor(totalHeight * clampedRatio),
+      Math.floor(totalHeight * this.getUserPanesRatio()),
     )
     const mainHeight = Math.max(1, totalHeight - userPanesHeight)
 

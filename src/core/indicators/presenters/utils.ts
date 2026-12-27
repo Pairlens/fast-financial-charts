@@ -120,6 +120,7 @@ export const drawTitleLabel = (
   color: string,
   theme: ChartTheme,
 ): void => {
+  if (theme.layout.indicatorTitles === false) return
   ctx.save()
   ctx.textAlign = 'left'
   ctx.fillStyle = color

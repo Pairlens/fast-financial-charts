@@ -5,8 +5,8 @@ import type {
   ChartViewport,
 } from '../../../../types'
 import { visibleBarRange } from '../../../data/viewport-slicer'
-import { parseColor } from '../color'
-import type { Rgba } from '../color'
+import { parseColor } from '../../color'
+import type { Rgba } from '../../color'
 
 type VolumePassInput = {
   bars: Array<ChartBar>

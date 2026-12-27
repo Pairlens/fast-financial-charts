@@ -28,11 +28,11 @@ export const computeMultiPaneLayout = (
   }
 
   // Otherwise check if any indicators need a 'separate' pane (legacy behavior)
-  const hasSeparate = indicators.some(
+  const separateCount = indicators.filter(
     (indicator) => indicator.visible && indicator.pane === 'separate',
-  )
+  ).length
 
-  if (!hasSeparate) {
+  if (separateCount === 0) {
     return {
       mainHeight: Math.max(1, totalHeight),
       indicatorHeight: 0,
@@ -42,9 +42,8 @@ export const computeMultiPaneLayout = (
 
   // Auto-create a default pane when legacy 'separate' indicators exist
   // but no explicit panes were configured
-  const ratio = paneManager.getUserPanesRatio()
-  const clampedRatio = Math.max(0.12, Math.min(0.65, ratio))
-  const indicatorHeight = Math.max(120, Math.floor(totalHeight * clampedRatio))
+  const ratio = paneManager.getUserPanesRatio(separateCount)
+  const indicatorHeight = Math.max(120, Math.floor(totalHeight * ratio))
 
   return {
     mainHeight: Math.max(1, totalHeight - indicatorHeight),

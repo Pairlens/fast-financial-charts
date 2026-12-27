@@ -1,5 +1,7 @@
 import { findBarIndexByTs } from '../../data/binary-search'
 import { isOnPlot } from '../../data/price-projection'
+import { fade } from '../color'
+import { drawPriceTag, fillLabelBox, labelFont } from './labels'
 import type { PriceProjection } from '../../data/price-projection'
 import type {
   ChartBar,
@@ -103,7 +105,7 @@ export const renderUiOverlayPass = (input: UiOverlayPassInput): void => {
 
   // ── Vertical crosshair line ──
   if (vertLine?.visible !== false) {
-    input.ctx.strokeStyle = vertLine?.color ?? `${input.theme.crosshair}66`
+    input.ctx.strokeStyle = vertLine?.color ?? fade(input.theme.crosshair, 0.4)
     input.ctx.lineWidth = vertLine?.width ?? 1
     input.ctx.setLineDash(toDash(vertLine?.style))
     input.ctx.beginPath()
@@ -114,7 +116,7 @@ export const renderUiOverlayPass = (input: UiOverlayPassInput): void => {
 
   // ── Horizontal crosshair line ──
   if (horzLine?.visible !== false) {
-    input.ctx.strokeStyle = horzLine?.color ?? `${input.theme.crosshair}66`
+    input.ctx.strokeStyle = horzLine?.color ?? fade(input.theme.crosshair, 0.4)
     input.ctx.lineWidth = horzLine?.width ?? 1
     input.ctx.setLineDash(toDash(horzLine?.style))
     input.ctx.beginPath()
@@ -150,27 +152,19 @@ export const renderUiOverlayPass = (input: UiOverlayPassInput): void => {
     input.crosshair.y >= 0 &&
     input.crosshair.y <= chartHeight
   ) {
-    input.ctx.fillStyle =
-      horzLine?.labelBackgroundColor ?? `${input.theme.crosshair}cc`
-    input.ctx.fillRect(
-      chartWidth + 1,
-      input.crosshair.y - 8,
-      priceAxisW - 2,
-      16,
-    )
-    input.ctx.fillStyle = input.theme.hudText
-    input.ctx.font = `${input.theme.fontSizeAxis}px ${input.theme.fontFamilyMono}`
-    input.ctx.textAlign = 'right'
-    input.ctx.fillText(
-      formatCrosshairPrice(
+    drawPriceTag(input.ctx, input.theme, {
+      text: formatCrosshairPrice(
         projection.scaleAt(input.crosshair.y),
         projection.mode,
         input.pricePrecision ?? 2,
         input.priceFormatter,
       ),
-      input.width - 6,
-      input.crosshair.y + 4,
-    )
+      y: input.crosshair.y,
+      axisX: chartWidth,
+      axisWidth: priceAxisW,
+      color: horzLine?.labelBackgroundColor ?? fade(input.theme.crosshair, 0.8),
+      ink: input.theme.hudText,
+    })
   }
 
   // ── Datapoint indicator dot ──
@@ -201,10 +195,12 @@ export const renderUiOverlayPass = (input: UiOverlayPassInput): void => {
       input.tickMarkFormatter,
       input.timeFormatter,
     )
-    input.ctx.font = `${Math.max(8, input.theme.fontSizeAxis - 1)}px ${input.theme.fontFamilyMono}`
-    const labelWidth = input.ctx.measureText(label).width + 8
-    input.ctx.fillStyle = `${input.theme.crosshair}cc`
-    input.ctx.fillRect(
+    input.ctx.font = labelFont(input.theme)
+    const labelWidth = input.ctx.measureText(label).width + 12
+    input.ctx.fillStyle = fade(input.theme.crosshair, 0.8)
+    fillLabelBox(
+      input.ctx,
+      input.theme,
       input.crosshair.x - labelWidth / 2,
       chartHeight + 1,
       labelWidth,
@@ -212,7 +208,9 @@ export const renderUiOverlayPass = (input: UiOverlayPassInput): void => {
     )
     input.ctx.fillStyle = input.theme.hudText
     input.ctx.textAlign = 'center'
-    input.ctx.fillText(label, input.crosshair.x, input.height - 6)
+    input.ctx.textBaseline = 'middle'
+    input.ctx.fillText(label, input.crosshair.x, chartHeight + timeAxisH / 2)
+    input.ctx.textBaseline = 'alphabetic'
   }
 
   if (input.hoveredDrawing) {
@@ -249,7 +247,7 @@ export const renderUiOverlayPass = (input: UiOverlayPassInput): void => {
     input.ctx.fillStyle = input.theme.hudBg
     input.ctx.fillRect(x + 6, y - 16, 72, 14)
     input.ctx.fillStyle = input.theme.hudText
-    input.ctx.font = `${input.theme.fontSizeHud}px ${input.theme.fontFamilyMono}`
+    input.ctx.font = `${input.theme.fontSizeHud}px ${input.theme.fontFamilyLabel ?? input.theme.fontFamilyMono}`
     input.ctx.textAlign = 'left'
     input.ctx.fillText(input.hoveredDrawing.type.toUpperCase(), x + 9, y - 6)
   }

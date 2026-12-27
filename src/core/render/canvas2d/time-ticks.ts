@@ -1,4 +1,5 @@
 import { findBarIndexByTs } from '../../data/binary-search'
+import { labelFont } from './labels'
 import type { ChartBar, ChartTheme } from '../../../types'
 import type { ChartViewport, TimeTickType } from '../../../types/viewport'
 
@@ -151,7 +152,7 @@ const MAX_WIDTH_CACHE = 512
 
 /** Font used for time-axis labels. Shared so measurement matches rendering. */
 export const timeAxisFont = (theme: ChartTheme): string =>
-  `${Math.max(8, theme.fontSizeAxis - 1)}px ${theme.fontFamilyMono}`
+  labelFont(theme)
 
 /**
  * Builds a memoized `measureText` for one font. The axis redraws on every live

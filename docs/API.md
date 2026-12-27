@@ -441,6 +441,26 @@ Provide partial theme input and override only what you need:
 
 Theme updates are supported at runtime and trigger only the relevant overlay/UI redraw paths.
 
+### Labels, grid and panes
+
+All of these are optional. Without them the chart looks the way it did before they existed.
+
+| Field | What it does | Default |
+| --- | --- | --- |
+| `fontFamilyLabel` | Face of words and dates: the time axis, titles of price lines, marker texts | `fontFamilyMono` |
+| `fontSizeLabel` | Their size in CSS pixels | one less than `fontSizeAxis` |
+| `axisLabelText` | Text on the filled tags of the price axis | white on the last price, `axisBackground` on the others |
+| `layout.labelHeight` | Height of those tags | `16` |
+| `layout.labelRadius` | Corners of the tags on both axes and of the crosshair's | `0` |
+| `layout.gridColumns` | `0` leaves out the vertical lines and the line above the time axis | `8` |
+| `layout.indicatorTitles` | `false` when your app shows the names of its indicators itself | `true` |
+| `layout.indicatorPanes` | `'grow'` gives the panes under the chart more height the more there are: 24% for one and 16% for each more, up to 56%, until somebody drags the divider | `'fixed'`, 28% for all of them |
+| `indicator.supertrend.up` | `'line'` draws SuperTrend and Parabolic SAR in the colour of the indicator, on both sides of the price | a colour |
+
+A price line can carry its title as a solid tag next to the axis: `{ price, color, title: 'Entry', titleChip: true }`.
+
+To lay names of your own over the indicator panes, look for the element with `data-chart-panes`. It is as high as the panes are.
+
 ### Theme presets
 
 ```tsx

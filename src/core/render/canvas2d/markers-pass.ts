@@ -1,4 +1,5 @@
 import { findBarIndexByTs } from '../../data/binary-search'
+import { labelFont } from './labels'
 import type {
   ChartBar,
   ChartTheme,
@@ -118,7 +119,7 @@ export const renderMarkersPass = (input: MarkersPassInput): void => {
     // Text label below/above the shape
     if (marker.text) {
       ctx.fillStyle = marker.color
-      ctx.font = `${Math.max(8, theme.fontSizeAxis - 2)}px ${theme.fontFamilyMono}`
+      ctx.font = labelFont(theme, 1)
       ctx.textAlign = 'center'
       const textY =
         marker.position === 'belowBar' ? y + size / 2 + 12 : y - size / 2 - 4

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { parseColor } from '../core/render/webgl/color'
+import { fade, parseColor } from '../core/render/color'
 
 describe('parseColor', () => {
   test('reads every notation of a hex colour', () => {
@@ -17,5 +17,13 @@ describe('parseColor', () => {
     for (const color of ['', 'nonsense', '#12', '#12345', 'rgb(1, 2, 3)']) {
       expect(parseColor(color).every(Number.isFinite)).toBe(true)
     }
+  })
+})
+
+describe('fade', () => {
+  test('makes a colour see-through, whichever way it is written', () => {
+    expect(fade('#ff8000', 0.4)).toBe('rgba(255, 128, 0, 0.4)')
+    expect(fade('#f80', 0.4)).toBe('rgba(255, 136, 0, 0.4)')
+    expect(fade('#ff800000', 0.4)).toBe('rgba(255, 128, 0, 0)')
   })
 })

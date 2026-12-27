@@ -4,6 +4,7 @@ import type {
   ChartViewport,
 } from '../../../types'
 import type { PriceProjection } from '../../data/price-projection'
+import { fade } from '../color'
 import { visibleBarRange } from '../../data/viewport-slicer'
 
 export type BaselinePassInput = {
@@ -132,7 +133,7 @@ export const renderBaselinePass = (input: BaselinePassInput): void => {
   ctx.restore()
 
   // ── Baseline reference line ──
-  ctx.strokeStyle = `${topLine}66`
+  ctx.strokeStyle = fade(topLine, 0.4)
   ctx.lineWidth = 1
   ctx.setLineDash([4, 3])
   ctx.beginPath()
