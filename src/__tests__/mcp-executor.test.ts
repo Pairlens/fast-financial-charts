@@ -37,6 +37,7 @@ const createController = () => {
       timeframe: '1m',
       compareMode: 'indexed',
       chartType: 'candles',
+      priceScaleMode: 'normal',
       viewport: { startIndex: 0, endIndex: 1 },
       indicators: [],
       drawings: [],
