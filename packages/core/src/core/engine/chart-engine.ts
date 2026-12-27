@@ -56,6 +56,7 @@ import type {
   SeriesReplaceUpdate,
   SnapshotOptions,
   TickUpdate,
+  VisibleTimeRangeChangePayload,
 } from '../../types'
 import type {
   CustomSeriesBar,
@@ -104,6 +105,10 @@ export class ChartEngine {
 
   /** The tool the host knows of. */
   private knownTool: DrawingToolType | null
+
+  /** The window the host knows of, and what was in it. */
+  private knownViewport: ChartViewport
+  private knownTimeRange: VisibleTimeRangeChangePayload | null = null
 
   /** What the host wants to see of a chart that has no bars yet. */
   private awaitedViewport: ChartViewport | null = null
@@ -175,6 +180,7 @@ export class ChartEngine {
     if (this.store.seriesStore.isEmpty && options.viewport) {
       this.awaitedViewport = options.viewport
     }
+    this.knownViewport = this.store.getStateRef().viewport
 
     for (const definition of options.plugins?.drawings ?? []) {
       this.drawingRegistry.register(definition)
@@ -261,15 +267,8 @@ export class ChartEngine {
         this.options.onDrawingsChange?.(drawings, reason)
       },
       onViewportChange: (viewport) => {
-        // One that was asked for past what there is comes out different.
-        if (
-          this.setting !== 'viewport' ||
-          !sameContent(viewport, this.options.viewport)
-        ) {
-          if (this.options.viewport) this.told.viewport.add(viewport)
-          this.options.onViewportChange?.(viewport)
-        }
-        this.emitVisibleTimeRangeChange(viewport)
+        this.tellOfViewport(viewport)
+        this.tellOfTimeRange(viewport)
       },
     })
 
@@ -452,7 +451,21 @@ export class ChartEngine {
     this.markDirty(DirtyFlags.ALL)
   }
 
-  private emitVisibleTimeRangeChange(viewport: ChartViewport): void {
+  /**
+   * Bars that come in may leave the window where it is. A host that renders for
+   * every word, and makes new lists each time, would be told of it for ever.
+   */
+  private tellOfViewport(viewport: ChartViewport): void {
+    // One that was asked for past what there is comes out different.
+    const isAsked = this.setting === 'viewport'
+    const known = isAsked ? this.options.viewport : this.knownViewport
+    this.knownViewport = viewport
+    if (sameContent(viewport, known)) return
+    if (this.options.viewport) this.told.viewport.add(viewport)
+    this.options.onViewportChange?.(viewport)
+  }
+
+  private tellOfTimeRange(viewport: ChartViewport): void {
     const { bars } = this.plot
     const visible = visibleBarRange(viewport, bars.length)
     const payload = {
@@ -460,6 +473,8 @@ export class ChartEngine {
       from: bars[visible.start]?.ts ?? null,
       to: bars[visible.end]?.ts ?? null,
     }
+    if (sameContent(payload, this.knownTimeRange)) return
+    this.knownTimeRange = payload
     this.store.emitEvent({ type: 'visibleTimeRangeChange', payload })
     this.options.onVisibleTimeRangeChange?.(payload)
   }

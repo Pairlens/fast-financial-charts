@@ -260,6 +260,29 @@ describe('what the host hears', () => {
     expect(told).toEqual([chart.getSnapshot().viewport])
   })
 
+  test('of a window and of what is in it only when they are others', () => {
+    const windows: Array<unknown> = []
+    const ranges: Array<unknown> = []
+    const { chart } = setUp({
+      onViewportChange: (viewport) => windows.push(viewport),
+      onVisibleTimeRangeChange: ({ to }) => ranges.push(to),
+    })
+    chart.setOptions({ viewport: { startIndex: 100, endIndex: 150 } })
+    windows.length = 0
+    ranges.length = 0
+
+    // A page that makes its bars anew each time it renders.
+    const again = () => bars.map((bar) => ({ ...bar }))
+    chart.setOptions({ series: [{ id: 'BTC', bars: again() }] })
+    expect(windows).toEqual([])
+    expect(ranges).toEqual([])
+
+    const later = again().map((bar) => ({ ...bar, ts: bar.ts + 60_000 }))
+    chart.setOptions({ series: [{ id: 'BTC', bars: later }] })
+    expect(windows).toEqual([])
+    expect(ranges).toEqual([bars[151].ts])
+  })
+
   describe('and hears them back', () => {
     const draw = () => {
       const told: Array<Array<DrawingObject>> = []

@@ -8,11 +8,13 @@ import {
   openBrowser,
   openPage,
   paintedPixels,
+  pixelsOf,
   serveRendered,
   until,
 } from './page.mjs'
 
-const CASES = process.env.CASES?.split(',') ?? ['react', 'svelte', 'solid']
+const ALL = ['react', 'svelte', 'solid', 'vue']
+const CASES = process.env.CASES?.split(',') ?? ALL
 
 let browser
 
@@ -102,6 +104,16 @@ for (const name of CASES) {
       assert.equal(await ask(() => window.page.drawings()[0].color), '#ff0000')
     })
 
+    test('and that the page changes again', async () => {
+      const red = () => pixelsOf(visit.page, 'overlay', [255, 0, 0])
+      const blue = () => pixelsOf(visit.page, 'overlay', [0, 0, 255])
+      await until('a red line', async () => (await red()) > 500)
+      await ask(() => window.page.paint('#0000ff'))
+      await until('a blue one', async () => (await blue()) > 500)
+      assert.equal(await red(), 0)
+      assert.equal(await ask(() => window.page.drawings()[0].price), 105)
+    })
+
     test('the bars on screen, both ways', async () => {
       await ask(() => window.page.look({ startIndex: 20, endIndex: 60 }))
       const shown = () =>
@@ -151,7 +163,7 @@ for (const name of CASES) {
       await until('another picture', async () => (await picture()) !== before)
     })
 
-    if (name === 'react') {
+    if (name === 'react' || name === 'vue') {
       test('a pointer that moves renders nothing around the chart', async () => {
         const box = await visit.page.locator('[data-chart]').boundingBox()
         const renders = await ask(() => window.page.renders())
@@ -163,7 +175,7 @@ for (const name of CASES) {
         assert.equal(await tool.getAttribute('data-renders'), toolRenders)
       })
 
-      test('<Activity> puts a chart away and gets it back', async () => {
+      test('<Activity> and <KeepAlive> put a chart away and get it back', async () => {
         const charts = (number) =>
           until(`${number} charts`, async () => {
             return (await count('[data-chart]')) === number

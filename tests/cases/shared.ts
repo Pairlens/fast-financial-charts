@@ -1,4 +1,4 @@
-// What the pages of all three frameworks begin with and can be asked to do.
+// What the pages of all frameworks begin with and can be asked to do.
 
 import type {
   Chart,
@@ -50,7 +50,7 @@ export const depthAt = (price: number): DepthChartData => ({
 
 /** What a test finds under `window.page`. */
 export type Page = {
-  /** The chart as the page got it, by `ref` or `bind:chart`. */
+  /** The chart as the page got it, by a `ref` or `bind:chart`. */
   chart: () => Chart | null | undefined
   /** What `onReady` and its clean-up have said. */
   log: Array<string>
@@ -65,11 +65,11 @@ export type Page = {
   again: () => void
   show: (isShown: boolean) => void
   moveBook: (price: number) => void
-  /** How often the component around the chart has rendered. React only. */
+  /** How often the component around the chart has rendered. React and Vue. */
   renders?: () => number
-  /** Another chart, inside <Activity>. React only. */
+  /** Another chart, inside <Activity> or <KeepAlive>. */
   setActivity?: (mode: 'visible' | 'hidden' | null) => void
-  second?: () => Chart | null
+  second?: () => Chart | null | undefined
 }
 
 declare global {

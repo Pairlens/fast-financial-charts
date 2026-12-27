@@ -1,0 +1,57 @@
+{
+  "name": "@pairlens/fast-financial-charts-vue",
+  "version": "3.0.0",
+  "description": "Vue 3 components for Fast Financial Charts: WebGL2 candlestick charts with 91 indicators, 42 drawing tools and live tick streaming.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Pairlens/fast-financial-charts.git",
+    "directory": "packages/vue"
+  },
+  "homepage": "https://pairlens.finance/charts",
+  "bugs": {
+    "url": "https://github.com/Pairlens/fast-financial-charts/issues"
+  },
+  "keywords": [
+    "vue",
+    "vue3",
+    "nuxt",
+    "charts",
+    "charting",
+    "financial",
+    "candlestick",
+    "trading",
+    "webgl",
+    "typescript"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "node ../../scripts/build.mjs",
+    "typecheck": "tsc",
+    "prepack": "node ../../scripts/prepack.mjs"
+  },
+  "peerDependencies": {
+    "@pairlens/fast-financial-charts": "^3.0.0",
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@pairlens/fast-financial-charts": "workspace:*",
+    "typescript": "^7.1.2",
+    "vue": "^3.5.48"
+  }
+}

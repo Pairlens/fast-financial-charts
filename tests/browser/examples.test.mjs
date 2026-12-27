@@ -13,7 +13,7 @@ import {
   until,
 } from './page.mjs'
 
-const ALL = ['vanilla', 'react', 'svelte', 'solid']
+const ALL = ['vanilla', 'react', 'svelte', 'solid', 'vue']
 const EXAMPLES = process.env.EXAMPLES?.split(',') ?? ALL
 
 let browser
@@ -44,7 +44,9 @@ for (const [name, how] of VISITS) {
 
     const button = (label) =>
       visit.page.getByRole('button', { name: label, exact: true })
-    const text = (id) => visit.page.getByTestId(id).textContent()
+    // Vue leaves a space where a line of its template ends.
+    const text = async (id) =>
+      (await visit.page.getByTestId(id).textContent()).trim()
     const drawn = () => visit.page.locator('output').textContent()
     const plot = async (x, y) => {
       const box = await visit.page.locator('[data-chart]').boundingBox()

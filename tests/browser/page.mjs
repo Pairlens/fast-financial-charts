@@ -102,6 +102,29 @@ export const paintedPixels = async (page, layer) => {
   return picture.evaluate(({ alpha }) => alpha.filter(Boolean).length)
 }
 
+/** How many pixels of a layer have this color, all of it. */
+export const pixelsOf = (page, layer, color) =>
+  page.evaluate(
+    ([name, [red, green, blue]]) => {
+      const canvas = document.querySelector(`[data-chart-layer="${name}"]`)
+      const { width, height } = canvas
+      const copy = new OffscreenCanvas(width, height).getContext('2d')
+      copy.drawImage(canvas, 0, 0)
+      const { data } = copy.getImageData(0, 0, width, height)
+      let count = 0
+      for (let at = 0; at < data.length; at += 4) {
+        const isIt =
+          data[at] === red &&
+          data[at + 1] === green &&
+          data[at + 2] === blue &&
+          data[at + 3] === 255
+        if (isIt) count += 1
+      }
+      return count
+    },
+    [layer, color],
+  )
+
 /** Where lines run across the plot, from 0 at the top to 1. The time axis is no line. */
 export const paintedRows = async (page, layer) => {
   const picture = await alphaOf(page, layer)
@@ -143,6 +166,10 @@ const CONFIGS = {
     plugins: [(await import('@solidjs/vite-plugin')).default({ ssr: true })],
     bundled: [],
   }),
+  vue: async () => ({
+    plugins: [(await import('@vitejs/plugin-vue')).default()],
+    bundled: ['vue'],
+  }),
 }
 
 /**
@@ -164,7 +191,9 @@ export const serveRendered = async (name) => {
     optimizeDeps: { noDiscovery: true, include: bundled },
     server: { middlewareMode: true, hmr: { server }, watch: null },
   })
-  const entry = name === 'svelte' ? '/server.ts' : '/server.tsx'
+  const entry = fs.existsSync(path.join(root, 'server.ts'))
+    ? '/server.ts'
+    : '/server.tsx'
   const respond = async (url) => {
     const template = await vite.transformIndexHtml(
       url,
