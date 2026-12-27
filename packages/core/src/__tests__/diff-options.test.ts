@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 
-import { diffChartOptions } from '../core/options/diff-options'
+import { diffOptions } from '../core/options/diff-options'
 import { sameContent } from '../core/options/same-content'
 import { makeBars } from './fixtures'
+import type { ChartOptions } from '../types'
 
 describe('sameContent', () => {
   test('looks into lists and plain objects', () => {
@@ -28,7 +29,7 @@ describe('sameContent', () => {
   })
 })
 
-describe('diffChartOptions', () => {
+describe('diffOptions', () => {
   const bars = makeBars(10)
 
   test('nothing new in new objects is null', () => {
@@ -40,12 +41,12 @@ describe('diffChartOptions', () => {
       ],
       theme: { background: '#000' },
     })
-    expect(diffChartOptions(written(), written())).toBeNull()
+    expect(diffOptions(written(), written())).toBeNull()
   })
 
   test('has what changed, and undefined for what is gone', () => {
     expect(
-      diffChartOptions(
+      diffOptions<ChartOptions>(
         { chartType: 'line', theme: { grid: '#111' }, timeframe: '1h' },
         { theme: { grid: '#222' }, timeframe: '1h' },
       ),
@@ -55,6 +56,6 @@ describe('diffChartOptions', () => {
   test('another list of bars is news, whatever is in it', () => {
     const before = { series: [{ id: 'BTC', bars }] }
     const now = { series: [{ id: 'BTC', bars: bars.slice() }] }
-    expect(diffChartOptions(before, now)).toEqual(now)
+    expect(diffOptions(before, now)).toEqual(now)
   })
 })

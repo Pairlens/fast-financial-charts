@@ -1,6 +1,6 @@
 import type { CustomSeriesBar } from './custom-series'
 import type { ChartBar } from './data'
-import type { DrawingObject, DrawingToolType } from './drawings'
+import type { DrawingObject } from './drawings'
 import type { IndicatorInstance } from './indicators'
 import type { ChartViewport } from './viewport'
 
@@ -220,12 +220,6 @@ export type ChartContextMenuPayload = {
   nearestBar: ChartBar | null
   nearestDrawing: DrawingObject | null
   selectedDrawingId: string | null
-}
-
-export type ChartTopBarPayload = {
-  viewport: ChartViewport
-  indicators: Array<IndicatorInstance>
-  activeTool: DrawingToolType | null
 }
 
 export type ChartHudPayload = {

@@ -259,6 +259,26 @@ describe('what the host hears', () => {
     expect(told).toEqual([chart.getSnapshot().viewport])
   })
 
+  test('an answer that comes late does not pull the chart back', () => {
+    const told: Array<Array<DrawingObject>> = []
+    const { chart } = setUp({
+      drawings: [],
+      onDrawingsChange: (next) => told.push(next),
+    })
+    const ids = () => chart.getSnapshot().drawings.map(({ id }) => id)
+    for (const id of ['a', 'b', 'c']) {
+      chart.executeCommand({ type: 'addDrawing', payload: line(id) })
+    }
+
+    chart.setOptions({ drawings: told[1] })
+    expect(ids()).toEqual(['a', 'b', 'c'])
+    chart.setOptions({ drawings: told[2] })
+
+    // Once it has caught up, an older list is a wish: undo, for example.
+    chart.setOptions({ drawings: told[0] })
+    expect(ids()).toEqual(['a'])
+  })
+
   test('of the last callback it gave', () => {
     const told: Array<string> = []
     const { chart } = setUp({ onDrawingsChange: () => told.push('first') })

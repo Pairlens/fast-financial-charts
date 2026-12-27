@@ -1,0 +1,89 @@
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: #0d0f14;
+  color: #e6e8ee;
+  font:
+    14px/1.4 system-ui,
+    sans-serif;
+}
+
+main {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: 100dvh;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.toolbar h1 {
+  margin: 0 8px 0 0;
+  font-size: 15px;
+}
+
+.toolbar output {
+  margin-left: auto;
+  color: #9aa1b1;
+}
+
+button,
+select {
+  border: 0;
+  border-radius: 6px;
+  padding: 6px 10px;
+  background: #1d2230;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button[aria-pressed='true'] {
+  background: #f3c33c;
+  color: #14161c;
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.chart {
+  height: 100%;
+  min-height: 0;
+}
+
+.prices {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  color: #9aa1b1;
+}
+
+.menu {
+  display: grid;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 8px;
+  background: #262c3c;
+}
+
+.menu button {
+  background: none;
+  text-align: left;
+}
+
+.menu button:hover {
+  background: #343b4f;
+}

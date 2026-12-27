@@ -1,6 +1,6 @@
 export * from './types'
 export { createChart } from './core/chart'
-export { diffChartOptions } from './core/options/diff-options'
+export { diffOptions } from './core/options/diff-options'
 export {
   DARK_THEME_TOKENS,
   LIGHT_THEME_TOKENS,

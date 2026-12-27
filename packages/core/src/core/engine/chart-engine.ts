@@ -28,6 +28,7 @@ import { PaneManager } from './pane-manager'
 import { Plot } from './plot'
 import { RafScheduler } from './raf-scheduler'
 import { StateSource } from './state-source'
+import { ToldValues } from './told-values'
 import { ViewportMotion } from './viewport-motion'
 import type {
   ChartBar,
@@ -91,6 +92,12 @@ export class ChartEngine {
 
   /** The option that is being set: its callback stays silent about that. */
   private setting: keyof ChartOptions | null = null
+
+  private readonly told = {
+    drawings: new ToldValues(),
+    indicators: new ToldValues(),
+    viewport: new ToldValues(),
+  }
 
   /** The tool the host knows of. */
   private knownTool: DrawingToolType | null
@@ -246,6 +253,7 @@ export class ChartEngine {
       onDrawingsChange: (drawings, reason) => {
         this.drawingHistory.record(drawings)
         if (this.setting === 'drawings') return
+        if (this.options.drawings) this.told.drawings.add(drawings)
         this.options.onDrawingsChange?.(drawings, reason)
       },
       onViewportChange: (viewport) => {
@@ -254,6 +262,7 @@ export class ChartEngine {
           this.setting !== 'viewport' ||
           !sameContent(viewport, this.options.viewport)
         ) {
+          if (this.options.viewport) this.told.viewport.add(viewport)
           this.options.onViewportChange?.(viewport)
         }
         this.emitVisibleTimeRangeChange(viewport)
@@ -301,7 +310,9 @@ export class ChartEngine {
       event.type === 'indicatorsChange' &&
       this.setting !== 'indicators'
     ) {
-      options.onIndicatorsChange?.(event.payload.indicators)
+      const { indicators } = event.payload
+      if (options.indicators) this.told.indicators.add(indicators)
+      options.onIndicatorsChange?.(indicators)
     }
     options.onEvent?.(event)
   }
@@ -487,18 +498,18 @@ export class ChartEngine {
     const symbol = store.seriesStore.getPrimarySeriesRef()?.id
     if (given('timeframe')) store.setTimeframe(options.timeframe)
     if (given('series')) this.showSeries(options, true)
-    if (given('indicators')) {
-      this.set('indicators', () => store.setIndicators(options.indicators ?? []))
+    const { indicators = [], drawings = [] } = options
+    if (given('indicators') && !this.told.indicators.isAnswer(indicators)) {
+      this.set('indicators', () => store.setIndicators(indicators))
     }
     if (given('timeframe') || given('series') || given('indicators')) {
       this.indicators.run()
     }
 
-    if (given('drawings')) {
+    if (given('drawings') && !this.told.drawings.isAnswer(drawings)) {
       this.set('drawings', () => {
-        const { drawings } = store.getStateRef()
-        if (sameContent(drawings, options.drawings ?? [])) return
-        store.setDrawings(options.drawings ?? [])
+        if (sameContent(drawings, store.getStateRef().drawings)) return
+        store.setDrawings(drawings)
       })
       // Undo must not bring back the drawings of another symbol.
       if (store.seriesStore.getPrimarySeriesRef()?.id !== symbol) {
@@ -538,6 +549,7 @@ export class ChartEngine {
   ): void {
     const barsLength = this.plot.bars.length
     if (viewport) {
+      if (this.told.viewport.isAnswer(viewport)) return
       if (barsLength === 0) this.awaitedViewport = viewport
       this.set('viewport', () => {
         if (sameContent(this.store.getStateRef().viewport, viewport)) return
