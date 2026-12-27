@@ -5,22 +5,17 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
+  all:
+    uses: ./.github/workflows/checks.yml
+
+  # The one name `main` asks for, whatever the jobs above are called.
   checks:
+    needs: all
+    if: always()
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: package.json
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      - run: bun install --frozen-lockfile
-      - run: bun run typecheck
-      - run: bun run test
-      - run: bun run build
-      - name: Lint published package shape
-        run: bun run lint:package
-      - name: Smoke-test the packed tarball in a clean consumer project
-        run: bun run smoke
+      - run: test "${{ needs.all.result }}" = success

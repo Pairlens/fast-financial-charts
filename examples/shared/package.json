@@ -1,0 +1,8 @@
+{
+  "name": "example-shared",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@pairlens/fast-financial-charts": "^3.0.0"
+  }
+}

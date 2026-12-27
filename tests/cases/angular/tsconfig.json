@@ -1,0 +1,14 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "importHelpers": true,
+    // See examples/angular.
+    "paths": { "@angular/*": ["./node_modules/@angular/*"] }
+  },
+  "angularCompilerOptions": {
+    "strictInjectionParameters": true,
+    "strictInputAccessModifiers": true,
+    "strictTemplates": true
+  },
+  "files": ["client.ts", "main.server.ts", "server.ts", "charts.worker.ts"]
+}

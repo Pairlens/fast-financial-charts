@@ -1,0 +1,61 @@
+{
+  "name": "@pairlens/fast-financial-charts-svelte",
+  "version": "3.0.0",
+  "description": "Svelte 5 components for Fast Financial Charts: WebGL2 candlestick charts with 91 indicators, 42 drawing tools and live tick streaming.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Pairlens/fast-financial-charts.git",
+    "directory": "packages/svelte"
+  },
+  "homepage": "https://pairlens.finance/charts",
+  "bugs": {
+    "url": "https://github.com/Pairlens/fast-financial-charts/issues"
+  },
+  "keywords": [
+    "svelte",
+    "charts",
+    "charting",
+    "financial",
+    "candlestick",
+    "trading",
+    "webgl",
+    "typescript"
+  ],
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "svelte": "./dist/src/index.js",
+      "default": "./dist/src/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/types/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "svelte-package --input src",
+    "typecheck": "svelte-check --fail-on-warnings",
+    "prepack": "node ../../scripts/prepack.mjs"
+  },
+  "peerDependencies": {
+    "@pairlens/fast-financial-charts": "^3.0.0",
+    "svelte": "^5.40.0"
+  },
+  "devDependencies": {
+    "@pairlens/fast-financial-charts": "workspace:*",
+    "@sveltejs/package": "^4.0.1",
+    "@sveltejs/ts-content-mapper": "^0.2.2",
+    "svelte": "^5.63.0",
+    "svelte-check": "^4.8.2",
+    "typescript": "^7.1.2"
+  }
+}

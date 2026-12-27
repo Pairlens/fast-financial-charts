@@ -1,0 +1,24 @@
+{
+  "name": "fast-financial-charts-tests-angular",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "ngc --noEmit"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.2",
+    "@angular/cli": "^22.3.2",
+    "@angular/common": "^22.3.4",
+    "@angular/compiler": "^22.3.4",
+    "@angular/compiler-cli": "^22.3.4",
+    "@angular/core": "^22.3.4",
+    "@angular/platform-browser": "^22.3.4",
+    "@angular/platform-server": "^22.3.4",
+    "@angular/ssr": "^22.3.2",
+    "@pairlens/fast-financial-charts": "workspace:*",
+    "@pairlens/fast-financial-charts-angular": "workspace:*",
+    "rxjs": "^7.8.2",
+    "tslib": "^2.9.1",
+    "typescript": "~6.0.3"
+  }
+}

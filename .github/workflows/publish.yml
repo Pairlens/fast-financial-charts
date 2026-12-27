@@ -7,11 +7,17 @@ on:
 
 permissions:
   contents: read
-  id-token: write # OIDC for npm trusted publishing + provenance
 
 jobs:
+  all:
+    uses: ./.github/workflows/checks.yml
+
   publish:
+    needs: all
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # OIDC for npm trusted publishing + provenance
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
@@ -21,29 +27,7 @@ jobs:
         with:
           node-version: 24
       - run: bun install --frozen-lockfile
-      - run: bun run typecheck
-      - run: bun run test
-      - run: bun run build
-      - name: Lint published package shape
-        run: bun run lint:package
-      - name: Smoke-test the packed tarball in a clean consumer project
-        run: bun run smoke
       # Trusted publishing (OIDC) requires npm >= 11.5.1
       - run: npm install -g npm@latest
-      - name: Resolve version
-        id: version
-        run: |
-          PKG_VERSION="$(jq -r .version package.json)"
-          echo "version=$PKG_VERSION" >> "$GITHUB_OUTPUT"
-          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME#v}" != "$PKG_VERSION" ]; then
-            echo "Tag $GITHUB_REF_NAME does not match package.json version $PKG_VERSION" >&2
-            exit 1
-          fi
-          if npm view "@pairlens/fast-financial-charts@$PKG_VERSION" version >/dev/null 2>&1; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "@pairlens/fast-financial-charts@$PKG_VERSION already published — skipping"
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-          fi
-      - run: npm publish --provenance
-        if: steps.version.outputs.exists == 'false'
+      - name: Publish what npm does not have yet
+        run: node scripts/publish.mjs

@@ -152,22 +152,22 @@ The full list of built-in indicators in `@pairlens/fast-financial-charts`, with 
 
 Each indicator follows a 3-file pattern:
 
-1. **Compute**: `src/core/indicators/compute/<name>.ts`
+1. **Compute**: `packages/core/src/core/indicators/compute/<name>.ts`
    - Pure function: `IndicatorComputeFn = ({ bars, params }) => IndicatorValuePoint[]`
    - Parse params with safe defaults: `Math.max(1, Number(params.xxx ?? default))`
    - Guard insufficient data: `if (bars.length < period) return []`
 
-2. **Presenter**: `src/core/indicators/presenters/<name>-presenter.ts`
+2. **Presenter**: `packages/core/src/core/indicators/presenters/<name>-presenter.ts`
    - Rendering function: `IndicatorPresenter = (context) => void`
    - Use shared utilities from `./utils.ts` (`toLinePoints`, `toMultiLinePoints`, `strokeLine`, `drawGuideLines`, etc.)
    - Overlay indicators use `computePriceRange`; separate-pane use `computeNumericRange` or fixed ranges
 
 3. **Wire up**: update these files:
-   - `src/types/indicators.ts`: add to `BuiltInIndicatorType` union
-   - `src/core/indicators/compute/dispatch.ts`: import + register compute function
-   - `src/core/indicators/registry.ts`: import presenter + register `IndicatorDefinition`
-   - `src/__tests__/indicators.test.ts`: add compute tests
-   - `src/types/theme.ts` + `src/core/theme/tokens.ts` + `src/core/theme/resolve-theme.ts`: only if new theme colors needed
+   - `packages/core/src/types/indicators.ts`: add to `BuiltInIndicatorType` union
+   - `packages/core/src/core/indicators/compute/dispatch.ts`: import + register compute function
+   - `packages/core/src/core/indicators/built-in.ts`: import presenter + register how it looks
+   - `packages/core/src/__tests__/indicators.test.ts`: add compute tests
+   - `packages/core/src/types/theme.ts` + `packages/core/src/core/theme/tokens.ts` + `packages/core/src/core/theme/resolve-theme.ts`: only if new theme colors needed
 
 ### Presenter coordinate space
 
@@ -175,10 +175,10 @@ Each indicator follows a 3-file pattern:
 price-axis gutter on the right is already subtracted, and for overlay indicators
 so is the time-axis gutter at the bottom. Map bars across `context.width` and
 prices across `context.height` and your series lines up with the candles, the
-grid, and the crosshair. Don't add the gutters back — anything drawn past
+grid, and the crosshair. Don't add the gutters back: anything drawn past
 `context.width` lands under the opaque price-axis panel.
 
-### Shared Presenter Utilities (`src/core/indicators/presenters/utils.ts`)
+### Shared Presenter Utilities (`packages/core/src/core/indicators/presenters/utils.ts`)
 
 | Utility                                                           | Use Case                                 |
 | ----------------------------------------------------------------- | ---------------------------------------- |

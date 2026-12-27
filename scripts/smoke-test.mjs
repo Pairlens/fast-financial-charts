@@ -1,215 +1,224 @@
-// End-to-end consumer smoke test.
+// What somebody gets who installs the packages.
 //
-// Packs the package exactly as npm would publish it, installs the tarball into
-// a throwaway project, and proves the four things a consumer actually needs:
+// Packs them exactly as npm would publish them, and with those files:
 //
-//   1. `import` works under Node ESM for every subpath export.
-//   2. `require` works under CommonJS for every subpath export.
-//   3. A bundler with no TypeScript loader configured (esbuild, standing in for
-//      webpack/Vite/Next.js) can resolve and bundle the whole module graph.
-//   4. TypeScript finds types under both `bundler` and `node16` resolution, in
-//      each major version people still build with.
+//   1. Copies every example out of this repository, installs it from the
+//      tarballs, builds it and checks its types. A name that is not
+//      exported, a file that was not packed or a peer that does not resolve
+//      fails here and nowhere else.
+//   2. Loads every entry point of the core in Node, with import and require.
+//   3. Bundles them with esbuild, which knows nothing of TypeScript.
+//   4. Reads the declarations with each major version of TypeScript that people
+//      still build with, both ways of finding modules, the declarations checked
+//      themselves and not only what they are used for.
 
-import { execFileSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
+import { CORE, PACKAGES, ROOT, WRAPPERS, readJson } from './lib/packages.mjs'
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
-
-/** Subpath -> a named export that must exist at runtime. */
-const SUBPATHS = {
-  '.': 'ChartEngine',
-  './types': null, // types-only module: it just has to load
-  './mcp': 'ChartMcpExecutor',
-  './indicators': null,
-  './drawings': null,
-  './theme': 'DEFAULT_CHART_THEME',
-  './financial-chart': null,
-  './depth-chart': null,
-  './react': 'FastFinancialChart',
-  './react/financial-chart': null,
-  './react/depth-chart': null,
+/** Entry points of the core -> something that has to be in there. */
+const ENTRIES = {
+  '': 'createChart',
+  '/types': null, // Nothing but types: it only has to load.
+  '/depth-chart': 'createDepthChart',
+  '/indicators': 'createDefaultIndicatorRegistry',
+  '/drawings': null,
+  '/theme': 'resolveTheme',
+  '/mcp': 'createChartMcpAdapter',
 }
 
-// The compiler that writes our declarations is newer than the one many projects
-// read them with.
-const TYPESCRIPT_VERSIONS = { 'typescript-5': '^5.9.3', 'typescript-6': '^6.0.0', 'typescript-7': '^7.1.2' }
+/** Is a worker, and listens as soon as it loads: for bundlers only. */
+const WORKER = `${CORE.name}/worker`
+
+const TYPESCRIPT = {
+  'typescript-5': '^5.9.3',
+  'typescript-6': '^6.0.0',
+  'typescript-7': '^7.1.2',
+}
 
 const log = (message) => console.log(`[smoke] ${message}`)
-const run = (cmd, args, cwd) =>
-  execFileSync(cmd, args, { cwd, stdio: 'inherit', env: process.env })
-const capture = (cmd, args, cwd) =>
-  execFileSync(cmd, args, { cwd, encoding: 'utf8', env: process.env })
 
-const specifier = (subpath) =>
-  subpath === '.' ? PKG.name : `${PKG.name}${subpath.slice(1)}`
+const exec = promisify(execFile)
+const run = async (command, args, cwd) => {
+  try {
+    const { stdout } = await exec(command, args, {
+      cwd,
+      maxBuffer: 64 * 1024 * 1024,
+    })
+    return stdout
+  } catch (error) {
+    throw new Error(
+      `${command} ${args.join(' ')}\n${error.stdout ?? ''}${error.stderr ?? ''}`,
+    )
+  }
+}
+const install = (cwd) =>
+  run('npm', ['install', '--no-audit', '--no-fund', '--loglevel=error'], cwd)
+const writeJson = (file, value) =>
+  fs.writeFileSync(file, JSON.stringify(value, null, 2))
 
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ffc-smoke-'))
-let failed = false
+/** Name of a package -> how to install the packed one. */
+const packed = {}
 
-try {
-  // -------------------------------------------------------------------------
-  // Pack the real tarball (prepack rebuilds dist, so this is never stale)
-  // -------------------------------------------------------------------------
-  log('packing tarball')
-  const packed = JSON.parse(capture('npm', ['pack', '--json', '--pack-destination', work], ROOT))
-  const tarball = path.join(work, packed[0].filename)
-  log(`${packed[0].filename} — ${(packed[0].size / 1024 / 1024).toFixed(2)} MB, ${packed[0].entryCount} files`)
+const pack = async () => {
+  // One after the other: the core is built first, and the others need it.
+  for (const { dir, name } of PACKAGES) {
+    const answer = JSON.parse(
+      await run('npm', ['pack', '--json', '--pack-destination', work], dir),
+    )
+    const [info] = Array.isArray(answer) ? answer : Object.values(answer)
+    const files = info.files.map((file) => file.path)
+    for (const needed of ['LICENSE', 'README.md', 'package.json']) {
+      if (!files.includes(needed)) throw new Error(`${name} has no ${needed}`)
+    }
+    if (files.some((file) => /(^src\/|\.tsx$|(?<!\.d(\.svelte)?)\.ts$)/.test(file))) {
+      throw new Error(`${name} ships its source`)
+    }
+    packed[name] = `file:${path.join(work, info.filename)}`
+    log(`${name}: ${(info.size / 1024).toFixed(0)} kB, ${files.length} files`)
+  }
+}
 
-  const shipsSource = packed[0].files.some((f) => f.path.startsWith('src/'))
-  const shipsJs = packed[0].files.some((f) => f.path.endsWith('.js'))
-  const shipsTypes = packed[0].files.some((f) => f.path.endsWith('.d.ts'))
-  if (shipsSource) throw new Error('tarball still ships raw TypeScript under src/')
-  if (!shipsJs) throw new Error('tarball ships no JavaScript')
-  if (!shipsTypes) throw new Error('tarball ships no type declarations')
+const checkExample = async (name) => {
+  const app = path.join(work, 'examples', name)
+  const manifest = readJson(path.join(app, 'package.json'))
+  for (const dependency of Object.keys(manifest.dependencies)) {
+    if (packed[dependency]) manifest.dependencies[dependency] = packed[dependency]
+  }
+  writeJson(path.join(app, 'package.json'), manifest)
+  await install(app)
+  await run('npm', ['run', 'build'], app)
+  await run('npm', ['run', 'typecheck'], app)
+  log(`example ${name}: installs, builds, and its types are right`)
+}
 
-  // -------------------------------------------------------------------------
-  // Throwaway consumer project
-  // -------------------------------------------------------------------------
-  const app = path.join(work, 'app')
-  fs.mkdirSync(app)
-  fs.writeFileSync(
-    path.join(app, 'package.json'),
-    JSON.stringify(
-      {
-        name: 'ffc-smoke-consumer',
-        version: '1.0.0',
-        private: true,
-        type: 'module',
-        dependencies: {
-          [PKG.name]: `file:${tarball}`,
-          react: '^19.3.1',
-          'react-dom': '^19.3.1',
-        },
-        devDependencies: {
-          '@types/react': '^19.3.4',
-          esbuild: '^0.28.2',
-          ...Object.fromEntries(
-            Object.entries(TYPESCRIPT_VERSIONS).map(([name, range]) => [name, `npm:typescript@${range}`]),
-          ),
-        },
-      },
-      null,
-      2,
-    ),
+const checkExamples = async () => {
+  const from = path.join(ROOT, 'examples')
+  const to = path.join(work, 'examples')
+  fs.cpSync(from, to, {
+    recursive: true,
+    filter: (file) => !/[\\/](node_modules|dist)$/.test(file),
+  })
+  fs.copyFileSync(
+    path.join(ROOT, 'tsconfig.base.json'),
+    path.join(work, 'tsconfig.base.json'),
   )
+  // What they share is next to them, and finds the core in one of them.
+  fs.symlinkSync(
+    path.join(to, 'vanilla/node_modules'),
+    path.join(to, 'shared/node_modules'),
+    'junction',
+  )
+  await checkExample('vanilla')
+  await Promise.all(WRAPPERS.map(({ folder }) => checkExample(folder)))
+}
 
-  log('installing tarball into a clean project')
-  run('npm', ['install', '--no-audit', '--no-fund', '--loglevel', 'error'], app)
+const checkCore = async () => {
+  const app = path.join(work, 'plain')
+  fs.mkdirSync(app)
+  const react = WRAPPERS.find(({ folder }) => folder === 'react').name
+  writeJson(path.join(app, 'package.json'), {
+    name: 'smoke',
+    private: true,
+    type: 'module',
+    dependencies: {
+      [CORE.name]: packed[CORE.name],
+      [react]: packed[react],
+      react: '^19.3.1',
+    },
+    devDependencies: {
+      '@types/react': '^19.3.4',
+      esbuild: '^0.28.2',
+      ...Object.fromEntries(
+        Object.entries(TYPESCRIPT).map(([name, range]) => [
+          name,
+          `npm:typescript@${range}`,
+        ]),
+      ),
+    },
+  })
+  await install(app)
 
-  // -------------------------------------------------------------------------
-  // 1. Node ESM
-  // -------------------------------------------------------------------------
-  const esmChecks = Object.entries(SUBPATHS)
-    .map(([subpath, expected]) => {
-      const check = expected
-        ? `if (typeof m[${JSON.stringify(expected)}] === 'undefined') throw new Error('missing export ${expected} from ${specifier(subpath)}')`
-        : `void m`
-      return `{ const m = await import(${JSON.stringify(specifier(subpath))}); ${check}; console.log('  esm ok  ${specifier(subpath)}') }`
-    })
+  const names = Object.keys(ENTRIES).map((entry) => `${CORE.name}${entry}`)
+  const checks = (load) =>
+    Object.entries(ENTRIES)
+      .map(([entry, needed]) => {
+        const name = JSON.stringify(`${CORE.name}${entry}`)
+        return needed
+          ? `if (!(${load}(${name})).${needed}) throw new Error('no ${needed} in ' + ${name})`
+          : `${load}(${name})`
+      })
+      .join('\n')
+  fs.writeFileSync(path.join(app, 'import.mjs'), checks('await import'))
+  fs.writeFileSync(path.join(app, 'require.cjs'), checks('require'))
+  await run('node', ['import.mjs'], app)
+  await run('node', ['require.cjs'], app)
+  log('Node: import and require of every entry point')
+
+  names.push(react, WORKER)
+  const everything = names
+    .map((name, at) => `export * as entry${at} from ${JSON.stringify(name)}`)
     .join('\n')
-  fs.writeFileSync(path.join(app, 'esm-check.mjs'), `${esmChecks}\n`)
-
-  log('checking Node ESM imports')
-  run('node', ['esm-check.mjs'], app)
-
-  // -------------------------------------------------------------------------
-  // 2. Node CommonJS
-  // -------------------------------------------------------------------------
-  const cjsChecks = Object.entries(SUBPATHS)
-    .map(([subpath, expected]) => {
-      const check = expected
-        ? `if (typeof m[${JSON.stringify(expected)}] === 'undefined') throw new Error('missing export ${expected} from ${specifier(subpath)}')`
-        : `void m`
-      return `{ const m = require(${JSON.stringify(specifier(subpath))}); ${check}; console.log('  cjs ok  ${specifier(subpath)}') }`
-    })
-    .join('\n')
-  fs.writeFileSync(path.join(app, 'cjs-check.cjs'), `${cjsChecks}\n`)
-
-  log('checking CommonJS requires')
-  run('node', ['cjs-check.cjs'], app)
-
-  // -------------------------------------------------------------------------
-  // 3. Bundler resolution with no TypeScript loader configured
-  // -------------------------------------------------------------------------
-  const bundleEntry = Object.keys(SUBPATHS)
-    .map((subpath, i) => `export * as ns${i} from ${JSON.stringify(specifier(subpath))}`)
-    .join('\n')
-  fs.writeFileSync(path.join(app, 'bundle-entry.js'), `${bundleEntry}\n`)
-
-  log('bundling for the browser (esbuild, no TS loader)')
-  run(
-    path.join(app, 'node_modules', '.bin', 'esbuild'),
+  fs.writeFileSync(path.join(app, 'everything.js'), everything)
+  fs.writeFileSync(path.join(app, 'everything.ts'), everything)
+  await run(
+    path.join(app, 'node_modules/.bin/esbuild'),
     [
-      'bundle-entry.js',
+      'everything.js',
       '--bundle',
       '--format=esm',
       '--platform=browser',
       '--target=es2022',
       '--external:react',
-      '--external:react-dom',
       '--outfile=bundle.js',
-      '--log-level=warning',
     ],
     app,
   )
-  const bundleSize = fs.statSync(path.join(app, 'bundle.js')).size
-  log(`bundle ok — ${(bundleSize / 1024).toFixed(0)} kB for all ${Object.keys(SUBPATHS).length} entry points`)
+  log('esbuild: every entry point')
 
-  // -------------------------------------------------------------------------
-  // 4. TypeScript resolution, both modern modes
-  // -------------------------------------------------------------------------
-  const tsEntry = Object.keys(SUBPATHS)
-    .map((subpath, i) => `import * as ns${i} from ${JSON.stringify(specifier(subpath))}\nexport const use${i} = ns${i}`)
-    .join('\n')
-  fs.writeFileSync(path.join(app, 'ts-check.ts'), `${tsEntry}\n`)
-
-  // The Bundler pass runs with skipLibCheck off, so the shipped .d.ts tree has
-  // to be internally consistent — not merely resolvable.
-  for (const [moduleKind, moduleResolution, skipLibCheck] of [
-    ['ESNext', 'Bundler', false],
-    ['Node16', 'Node16', true],
+  const versions = Object.keys(TYPESCRIPT)
+  for (const [module, moduleResolution] of [
+    ['ESNext', 'Bundler'],
+    ['Node20', 'Node16'],
   ]) {
-    fs.writeFileSync(
-      path.join(app, `tsconfig.${moduleResolution}.json`),
-      JSON.stringify(
-        {
-          compilerOptions: {
-            target: 'ES2022',
-            module: moduleKind,
-            moduleResolution,
-            jsx: 'react-jsx',
-            lib: ['ES2022', 'DOM', 'DOM.Iterable'],
-            strict: true,
-            skipLibCheck,
-            noEmit: true,
-          },
-          files: ['ts-check.ts'],
-        },
-        null,
-        2,
-      ),
+    const project = `tsconfig.${moduleResolution}.json`
+    writeJson(path.join(app, project), {
+      compilerOptions: {
+        target: 'ES2022',
+        module,
+        moduleResolution,
+        lib: ['ES2022', 'DOM', 'DOM.Iterable'],
+        types: [],
+        strict: true,
+        skipLibCheck: false,
+        noEmit: true,
+      },
+      files: ['everything.ts'],
+    })
+    await Promise.all(
+      versions.map(async (name) => {
+        const home = path.join(app, 'node_modules', name)
+        const { version, bin } = readJson(path.join(home, 'package.json'))
+        await run('node', [path.join(home, bin.tsc), '-p', project], app)
+        log(`TypeScript ${version}, moduleResolution ${moduleResolution}`)
+      }),
     )
-    for (const name of Object.keys(TYPESCRIPT_VERSIONS)) {
-      const home = path.join(app, 'node_modules', name)
-      const { version, bin } = JSON.parse(fs.readFileSync(path.join(home, 'package.json'), 'utf8'))
-      log(
-        `typechecking consumer with TypeScript ${version}, moduleResolution=${moduleResolution}` +
-          (skipLibCheck ? '' : ' (skipLibCheck off)'),
-      )
-      run('node', [path.join(home, bin.tsc), '--project', `tsconfig.${moduleResolution}.json`], app)
-    }
   }
+}
 
-  log('all consumer checks passed')
+let failed = false
+try {
+  await pack()
+  await Promise.all([checkExamples(), checkCore()])
+  log('all is well')
 } catch (error) {
   failed = true
   console.error(`[smoke] FAILED: ${error.message}`)
 } finally {
   fs.rmSync(work, { recursive: true, force: true })
 }
-
 process.exit(failed ? 1 : 0)
