@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import { createCoordinateHelpers } from '../core/primitives/coordinates'
 import { toLinePoints } from '../core/indicators/presenters/utils'
+import { createPriceProjection } from '../core/data/price-projection'
 import { toXFromTs } from '../core/drawings/transforms'
 import { computeViewportUniforms } from '../core/render/webgl/shaders/viewport-uniforms'
 import type { ChartBar } from '../types/data'
@@ -113,21 +114,22 @@ describe('plot coordinate space', () => {
       volume: 10,
     }))
 
+    const projection = createPriceProjection(
+      { range: { min: 90, max: 130 }, mode: 'normal', basePrice: 0 },
+      400,
+    )
     const helpers = createCoordinateHelpers(
       viewport,
-      { min: 90, max: 130 },
+      projection,
       PLOT_WIDTH,
-      400,
       bars,
-      'normal',
     )
 
     const drawingContext = {
       bars,
       viewport,
       width: PLOT_WIDTH,
-      height: 400,
-      range: { min: 90, max: 130 },
+      projection,
     }
 
     for (const index of [120, 250, 319]) {

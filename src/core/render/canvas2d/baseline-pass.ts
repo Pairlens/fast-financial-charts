@@ -1,26 +1,19 @@
-import { transformPriceForMode, valueToYScaled } from '../../data/scales'
 import type {
   BaselineConfig,
   ChartBar,
-  ChartTheme,
   ChartViewport,
-  NumericRange,
 } from '../../../types'
-import type { PriceScaleMode } from '../../../types/viewport'
+import type { PriceProjection } from '../../data/price-projection'
 import { visibleBarRange } from '../../data/viewport-slicer'
 
 export type BaselinePassInput = {
   ctx: CanvasRenderingContext2D
   width: number
-  height: number
   bars: Array<ChartBar>
   viewport: ChartViewport
-  yRange: NumericRange
-  theme: ChartTheme
+  projection: PriceProjection
   baseline: BaselineConfig
   priceAxisWidth: number
-  timeAxisHeight: number
-  priceScaleMode?: PriceScaleMode
 }
 
 /**
@@ -32,18 +25,15 @@ export const renderBaselinePass = (input: BaselinePassInput): void => {
   const {
     ctx,
     width,
-    height,
     bars,
     viewport,
-    yRange,
+    projection,
     baseline,
     priceAxisWidth,
-    timeAxisHeight,
   } = input
-  const mode = input.priceScaleMode ?? 'normal'
 
   const chartWidth = Math.max(1, width - priceAxisWidth)
-  const chartHeight = Math.max(1, height - timeAxisHeight)
+  const chartHeight = projection.height
 
   const { start, end } = visibleBarRange(viewport, bars.length)
   if (end < start) {
@@ -52,25 +42,18 @@ export const renderBaselinePass = (input: BaselinePassInput): void => {
 
   const total = Math.max(1, viewport.endIndex - viewport.startIndex + 1)
 
-  // Determine first visible bar's close as basePrice for transformed modes
-  const visibleBars = bars.slice(start, end + 1)
-  const basePrice = visibleBars[0]?.close ?? 0
-  const needsTransform = mode === 'percentage' || mode === 'indexedTo100'
-
-  const baseDisplayValue = needsTransform
-    ? transformPriceForMode(baseline.baseValue, basePrice, mode)
-    : baseline.baseValue
-  const baselineY = valueToYScaled(baseDisplayValue, yRange, chartHeight, mode)
+  // Kept on the plot: the two halves are clipped to it, and a base outside the
+  // visible range leaves the whole plot to one of them.
+  const baselineY = Math.max(
+    0,
+    Math.min(chartHeight, projection.toY(baseline.baseValue)),
+  )
 
   // Build points array
   const points: Array<{ x: number; y: number }> = []
   for (let index = start; index <= end; index += 1) {
-    const close = bars[index].close
-    const displayValue = needsTransform
-      ? transformPriceForMode(close, basePrice, mode)
-      : close
     const x = ((index - viewport.startIndex + 0.5) / total) * chartWidth
-    const y = valueToYScaled(displayValue, yRange, chartHeight, mode)
+    const y = projection.toY(bars[index].close)
     points.push({ x, y })
   }
 

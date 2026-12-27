@@ -1,12 +1,8 @@
-import { computePriceRange, valueToY } from '../../data/scales'
 import { strokeLine, toMultiLinePoints } from './utils'
 import type { IndicatorPresenter } from '../../../types'
-import { getVisibleBars } from '../../data/viewport-slicer'
 
 export const alligatorPresenter: IndicatorPresenter = (context) => {
-  const { width, height } = context
-  const visibleBars = getVisibleBars(context.bars, context.viewport)
-  const range = computePriceRange(visibleBars)
+  const { width } = context
 
   const lines = toMultiLinePoints(
     context.bars,
@@ -14,7 +10,7 @@ export const alligatorPresenter: IndicatorPresenter = (context) => {
     context.viewport,
     width,
     ['jaw', 'teeth', 'lips'],
-    (value) => valueToY(value, range, height),
+    context.priceToY,
   )
 
   // Jaw = blue, Teeth = red, Lips = green (standard Alligator colors)

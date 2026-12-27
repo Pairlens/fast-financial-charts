@@ -1,13 +1,10 @@
 import { findBarIndexByTs } from '../../data/binary-search'
-import { computePriceRange, valueToY } from '../../data/scales'
 import { drawTitleLabel, strokeColorSwitchingLine } from './utils'
 import type { IndicatorPresenter } from '../../../types'
-import { getVisibleBars, isIndexVisible } from '../../data/viewport-slicer'
+import { isIndexVisible } from '../../data/viewport-slicer'
 
 export const supertrendPresenter: IndicatorPresenter = (context) => {
-  const { ctx, width, height, theme, indicator } = context
-  const visibleBars = getVisibleBars(context.bars, context.viewport)
-  const range = computePriceRange(visibleBars)
+  const { ctx, width, theme, indicator } = context
   const total = Math.max(
     1,
     context.viewport.endIndex - context.viewport.startIndex + 1,
@@ -30,7 +27,7 @@ export const supertrendPresenter: IndicatorPresenter = (context) => {
     }
 
     const x = ((index - context.viewport.startIndex + 0.5) / total) * width
-    const y = valueToY(value, range, height)
+    const y = context.priceToY(value)
     const color =
       direction === 1
         ? theme.indicator.supertrend.up

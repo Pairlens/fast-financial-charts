@@ -1,12 +1,9 @@
-import { computePriceRange, valueToY } from '../../data/scales'
 import { findBarIndexByTs } from '../../data/binary-search'
 import { strokeLine } from './utils'
 import type { IndicatorPresenter } from '../../../types'
-import { getVisibleBars, isIndexVisible } from '../../data/viewport-slicer'
+import { isIndexVisible } from '../../data/viewport-slicer'
 
 export const bollingerPresenter: IndicatorPresenter = (context) => {
-  const visibleBars = getVisibleBars(context.bars, context.viewport)
-  const range = computePriceRange(visibleBars)
   const total = Math.max(
     1,
     context.viewport.endIndex - context.viewport.startIndex + 1,
@@ -35,9 +32,9 @@ export const bollingerPresenter: IndicatorPresenter = (context) => {
       Number.isFinite(middleValue) &&
       Number.isFinite(lowerValue)
     ) {
-      upper.push({ x, y: valueToY(upperValue, range, context.height) })
-      middle.push({ x, y: valueToY(middleValue, range, context.height) })
-      lower.push({ x, y: valueToY(lowerValue, range, context.height) })
+      upper.push({ x, y: context.priceToY(upperValue) })
+      middle.push({ x, y: context.priceToY(middleValue) })
+      lower.push({ x, y: context.priceToY(lowerValue) })
     }
   }
 

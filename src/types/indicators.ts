@@ -176,6 +176,13 @@ export type IndicatorPresenterContext = {
   indicator: IndicatorInstance
   compareMode: CompareMode
   theme: ChartTheme
+  /**
+   * Where a price is, in pixels from the top of the pane. On the price pane
+   * this is the chart's own scale, so an overlay stays on the candles on a
+   * logarithmic, percentage or inverted axis and while somebody drags it.
+   * A price outside the visible range is outside the pane; ink is clipped.
+   */
+  priceToY: (price: number) => number
 }
 
 export type IndicatorPresenter = (context: IndicatorPresenterContext) => void

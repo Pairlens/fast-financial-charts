@@ -424,8 +424,8 @@ describe('extended chart types — render paths', () => {
       expect(programs.candle.drawCount).toBe(0)
       expect(programs.thickLine.drawCount).toBe(0)
       expect(programs.area.drawCount).toBe(0)
-      expect(Number.isFinite(result.yRange.min)).toBe(true)
-      expect(Number.isFinite(result.yRange.max)).toBe(true)
+      expect(Number.isFinite(result.frame.range.min)).toBe(true)
+      expect(Number.isFinite(result.frame.range.max)).toBe(true)
     }
   })
 
@@ -448,7 +448,7 @@ describe('extended chart types — render paths', () => {
         chartType,
       )
       expect(result.primaryVisibleBars).toHaveLength(40)
-      expect(result.yRange.max).toBeGreaterThan(result.yRange.min)
+      expect(result.frame.range.max).toBeGreaterThan(result.frame.range.min)
     }
   })
 })

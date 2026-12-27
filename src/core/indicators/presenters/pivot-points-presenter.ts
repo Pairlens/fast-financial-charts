@@ -1,11 +1,7 @@
-import { computePriceRange, valueToY } from '../../data/scales'
 import type { IndicatorPresenter } from '../../../types'
-import { getVisibleBars } from '../../data/viewport-slicer'
 
 export const pivotPointsPresenter: IndicatorPresenter = (context) => {
   const { ctx, width, height, theme } = context
-  const visibleBars = getVisibleBars(context.bars, context.viewport)
-  const range = computePriceRange(visibleBars)
 
   // Use the last visible value to draw horizontal lines
   const lastPoint = context.values[context.values.length - 1]
@@ -32,7 +28,7 @@ export const pivotPointsPresenter: IndicatorPresenter = (context) => {
       continue
     }
 
-    const y = valueToY(value, range, height)
+    const y = context.priceToY(value)
     if (y < 0 || y > height) {
       continue
     }

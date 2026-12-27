@@ -1,112 +1,104 @@
 import type { ChartBar, NumericRange } from '../../types'
 import type { PriceScaleMode } from '../../types/viewport'
 
-export const toSafeRange = (range: NumericRange): NumericRange => {
-  if (
-    Number.isFinite(range.min) &&
-    Number.isFinite(range.max) &&
-    Math.abs(range.max - range.min) > 1e-10
-  ) {
-    return range
+/**
+ * What the logarithm of a price at or below zero is taken of. Low enough for a
+ * token with fifteen zeros behind the point, and a number the GPU can hold.
+ */
+export const SMALLEST_LOG_PRICE = 1e-18
+
+export const logOfPrice = (price: number): number =>
+  Math.log(Math.max(SMALLEST_LOG_PRICE, price))
+
+/**
+ * Whether a range has a height, measured against its own numbers. A fixed
+ * smallest distance would call every range of a token that costs
+ * 0.000000000004 flat.
+ */
+export const hasSpread = (range: NumericRange): boolean => {
+  const { min, max } = range
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return false
+  return Math.abs(max - min) > Math.max(Math.abs(min), Math.abs(max)) * 1e-12
+}
+
+export const toSafeRange = (range: NumericRange): NumericRange =>
+  hasSpread(range) ? range : { min: 0, max: 1 }
+
+/** Room above and below. A price that never moved gets the middle of the plot. */
+export const padRange = (range: NumericRange, paddingRatio: number): NumericRange => {
+  const { min, max } = range
+  const padding = hasSpread(range)
+    ? (max - min) * paddingRatio
+    : Math.abs(max) * 0.01 || 1
+  return { min: min - padding, max: max + padding }
+}
+
+const lowsAndHighs = (
+  bars: Array<ChartBar>,
+  aboveZero = false,
+): NumericRange | null => {
+  let min = Number.POSITIVE_INFINITY
+  let max = Number.NEGATIVE_INFINITY
+
+  for (const bar of bars) {
+    if (!aboveZero || bar.low > 0) min = Math.min(min, bar.low)
+    max = Math.max(max, bar.high)
   }
 
-  return {
-    min: 0,
-    max: 1,
-  }
+  return Number.isFinite(min) && Number.isFinite(max) ? { min, max } : null
 }
 
 export const computePriceRange = (
   bars: Array<ChartBar>,
   paddingRatio = 0.05,
 ): NumericRange => {
-  if (bars.length === 0) {
-    return { min: 0, max: 1 }
-  }
-
-  let min = Number.POSITIVE_INFINITY
-  let max = Number.NEGATIVE_INFINITY
-
-  for (const bar of bars) {
-    min = Math.min(min, bar.low)
-    max = Math.max(max, bar.high)
-  }
-
-  if (!Number.isFinite(min) || !Number.isFinite(max)) {
-    return { min: 0, max: 1 }
-  }
-
-  const spread = Math.max(1e-9, max - min)
-
-  return {
-    min: min - spread * paddingRatio,
-    max: max + spread * paddingRatio,
-  }
+  const range = lowsAndHighs(bars)
+  return range ? padRange(range, paddingRatio) : { min: 0, max: 1 }
 }
 
 /**
  * Compute price range adjusted for the active price scale mode.
- * For percentage/indexed modes, transforms bars into the target space
- * before computing min/max.
+ * For percentage/indexed modes, the range is in the units of the scale, counted
+ * from the first bar's close.
  */
 export const computePriceRangeForMode = (
   bars: Array<ChartBar>,
   mode: PriceScaleMode,
   paddingRatio = 0.05,
 ): NumericRange => {
+  if (mode === 'normal') {
+    return computePriceRange(bars, paddingRatio)
+  }
+
+  // A logarithm has no place for a low of zero, so one bad bar does not get to
+  // stretch the scale down to it.
+  const range = lowsAndHighs(bars, mode === 'logarithmic')
+
   if (mode === 'logarithmic') {
     // The padding is a share of what is drawn, and that is the logarithm. A
     // share of the prices ends below zero once they span enough.
-    const range = computePriceRange(bars, 0)
-    if (range.min > 0) {
+    if (range && range.min > 0 && hasSpread(range)) {
       const padding = Math.log(range.max / range.min) * paddingRatio
       return {
         min: range.min * Math.exp(-padding),
         max: range.max * Math.exp(padding),
       }
     }
-  }
-
-  if (mode === 'normal' || mode === 'logarithmic') {
     return computePriceRange(bars, paddingRatio)
   }
 
-  if (bars.length === 0) {
+  const basePrice = bars[0]?.close ?? 0
+  if (!range || basePrice === 0) {
     return mode === 'percentage' ? { min: -1, max: 1 } : { min: 99, max: 101 }
   }
 
-  const basePrice = bars[0].close
-  if (basePrice === 0) {
-    return mode === 'percentage' ? { min: -1, max: 1 } : { min: 99, max: 101 }
-  }
-
-  let min = Number.POSITIVE_INFINITY
-  let max = Number.NEGATIVE_INFINITY
-
-  for (const bar of bars) {
-    const highTransformed =
-      mode === 'percentage'
-        ? ((bar.high - basePrice) / basePrice) * 100
-        : (bar.high / basePrice) * 100
-    const lowTransformed =
-      mode === 'percentage'
-        ? ((bar.low - basePrice) / basePrice) * 100
-        : (bar.low / basePrice) * 100
-
-    min = Math.min(min, lowTransformed)
-    max = Math.max(max, highTransformed)
-  }
-
-  if (!Number.isFinite(min) || !Number.isFinite(max)) {
-    return mode === 'percentage' ? { min: -1, max: 1 } : { min: 99, max: 101 }
-  }
-
-  const spread = Math.max(1e-9, max - min)
-
-  return {
-    min: min - spread * paddingRatio,
-    max: max + spread * paddingRatio,
-  }
+  return padRange(
+    {
+      min: transformPriceForMode(range.min, basePrice, mode),
+      max: transformPriceForMode(range.max, basePrice, mode),
+    },
+    paddingRatio,
+  )
 }
 
 /**
@@ -187,136 +179,7 @@ export const valueToY = (
   return height - clamped * height
 }
 
-export const yToValue = (
-  y: number,
-  range: NumericRange,
-  height: number,
-): number => {
-  const safe = toSafeRange(range)
-  const ratio = 1 - y / Math.max(1, height)
-  return safe.min + ratio * (safe.max - safe.min)
-}
-
-// ── Logarithmic scale support ──
-
-export type PriceScale = 'linear' | 'log'
-
-const safeLog = (value: number): number => Math.log(Math.max(1e-10, value))
-
-export const valueToYLog = (
-  value: number,
-  range: NumericRange,
-  height: number,
-): number => {
-  const safe = toSafeRange(range)
-  const logMin = safeLog(safe.min)
-  const logMax = safeLog(safe.max)
-  const logSpread = logMax - logMin
-  if (Math.abs(logSpread) < 1e-10) return height / 2
-  const ratio = (safeLog(value) - logMin) / logSpread
-  const clamped = Math.max(0, Math.min(1, ratio))
-  return height - clamped * height
-}
-
-export const yToValueLog = (
-  y: number,
-  range: NumericRange,
-  height: number,
-): number => {
-  const safe = toSafeRange(range)
-  const logMin = safeLog(safe.min)
-  const logMax = safeLog(safe.max)
-  const ratio = 1 - y / Math.max(1, height)
-  return Math.exp(logMin + ratio * (logMax - logMin))
-}
-
-/** Unified value→Y converter that handles all price scale modes. */
-export const valueToYScaled = (
-  value: number,
-  range: NumericRange,
-  height: number,
-  scale: PriceScale | PriceScaleMode = 'linear',
-): number => {
-  if (scale === 'log' || scale === 'logarithmic') {
-    return valueToYLog(value, range, height)
-  }
-  return valueToY(value, range, height)
-}
-
-/** Unified Y→value converter that handles all price scale modes. */
-export const yToValueScaled = (
-  y: number,
-  range: NumericRange,
-  height: number,
-  scale: PriceScale | PriceScaleMode = 'linear',
-): number => {
-  if (scale === 'log' || scale === 'logarithmic') {
-    return yToValueLog(y, range, height)
-  }
-  return yToValue(y, range, height)
-}
-
-// ── Scale margins & inversion support ──
-
 export type ScaleMargins = { top: number; bottom: number }
-
-/**
- * Apply scale margins and optional inversion to a Y coordinate.
- * Margins shrink the usable area: top margin pushes the top down,
- * bottom margin pushes the bottom up.
- * Inverted flips the Y coordinate within the (possibly margined) area.
- */
-export const applyScaleTransform = (
-  y: number,
-  height: number,
-  margins?: ScaleMargins,
-  inverted?: boolean,
-): number => {
-  const marginTop = margins
-    ? Math.max(0, Math.min(0.5, margins.top)) * height
-    : 0
-  const marginBottom = margins
-    ? Math.max(0, Math.min(0.5, margins.bottom)) * height
-    : 0
-  const usableHeight = Math.max(1, height - marginTop - marginBottom)
-
-  // Map from [0, height] to [marginTop, marginTop + usableHeight]
-  const ratio = Math.max(0, Math.min(1, y / Math.max(1, height)))
-  let mapped = marginTop + ratio * usableHeight
-
-  if (inverted) {
-    mapped = height - mapped
-  }
-
-  return mapped
-}
-
-/**
- * Inverse of applyScaleTransform — map from screen Y back to logical Y.
- */
-export const inverseScaleTransform = (
-  screenY: number,
-  height: number,
-  margins?: ScaleMargins,
-  inverted?: boolean,
-): number => {
-  let y = screenY
-
-  if (inverted) {
-    y = height - y
-  }
-
-  const marginTop = margins
-    ? Math.max(0, Math.min(0.5, margins.top)) * height
-    : 0
-  const marginBottom = margins
-    ? Math.max(0, Math.min(0.5, margins.bottom)) * height
-    : 0
-  const usableHeight = Math.max(1, height - marginTop - marginBottom)
-
-  const ratio = Math.max(0, Math.min(1, (y - marginTop) / usableHeight))
-  return ratio * height
-}
 
 /**
  * Expand a price range to account for scale margins, and optionally invert.

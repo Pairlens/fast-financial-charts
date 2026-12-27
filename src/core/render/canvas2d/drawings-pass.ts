@@ -7,20 +7,23 @@ import type {
   ChartTheme,
   ChartViewport,
   DrawingObject,
-  NumericRange,
 } from '../../../types'
+import type { PriceProjection } from '../../data/price-projection'
 
 type DrawingsPassInput = {
   ctx: CanvasRenderingContext2D
+  /** Plot width, without the price axis. */
   width: number
-  height: number
+  /** Width of the whole canvas: the tag of a price level is on the axis. */
+  canvasWidth: number
   bars: Array<ChartBar>
   viewport: ChartViewport
   drawings: Array<DrawingObject>
   selectedDrawingId: string | null
   drawingRegistry: DrawingRegistry
   theme: ChartTheme
-  range: NumericRange
+  /** Where a price is, from the price pass of the same frame. */
+  projection: PriceProjection
 }
 
 export const renderDrawingsPass = (input: DrawingsPassInput): void => {
@@ -28,12 +31,19 @@ export const renderDrawingsPass = (input: DrawingsPassInput): void => {
     bars: input.bars,
     viewport: input.viewport,
     width: input.width,
-    height: input.height,
-    range: input.range,
+    projection: input.projection,
   }
+  const height = input.projection.height
 
   const toX = (ts: number) => toXFromTs(ts, transform)
   const toY = (price: number) => toYFromPrice(price, transform)
+
+  // An anchor can be far outside the plot. What is drawn towards it stops at
+  // the time axis.
+  input.ctx.save()
+  input.ctx.beginPath()
+  input.ctx.rect(0, 0, input.canvasWidth, height)
+  input.ctx.clip()
 
   for (const drawing of input.drawings) {
     if (!drawing.visible) {
@@ -49,7 +59,7 @@ export const renderDrawingsPass = (input: DrawingsPassInput): void => {
       ctx: input.ctx,
       drawing,
       width: input.width,
-      height: input.height,
+      height,
       bars: input.bars,
       toX,
       toY,
@@ -74,4 +84,6 @@ export const renderDrawingsPass = (input: DrawingsPassInput): void => {
 
     input.ctx.restore()
   }
+
+  input.ctx.restore()
 }

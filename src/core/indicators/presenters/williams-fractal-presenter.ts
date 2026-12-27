@@ -1,12 +1,9 @@
 import { findBarIndexByTs } from '../../data/binary-search'
-import { computePriceRange, valueToY } from '../../data/scales'
 import type { IndicatorPresenter } from '../../../types'
-import { getVisibleBars, isIndexVisible } from '../../data/viewport-slicer'
+import { isIndexVisible } from '../../data/viewport-slicer'
 
 export const williamsFractalPresenter: IndicatorPresenter = (context) => {
-  const { ctx, width, height, theme } = context
-  const visibleBars = getVisibleBars(context.bars, context.viewport)
-  const range = computePriceRange(visibleBars)
+  const { ctx, width, theme } = context
   const total = Math.max(
     1,
     context.viewport.endIndex - context.viewport.startIndex + 1,
@@ -29,7 +26,7 @@ export const williamsFractalPresenter: IndicatorPresenter = (context) => {
 
     // Up fractal: triangle above the high
     if (Number.isFinite(upVal)) {
-      const y = valueToY(upVal, range, height) - size - 2
+      const y = context.priceToY(upVal) - size - 2
       ctx.fillStyle = theme.downCandle
       ctx.beginPath()
       ctx.moveTo(x, y - size)
@@ -41,7 +38,7 @@ export const williamsFractalPresenter: IndicatorPresenter = (context) => {
 
     // Down fractal: triangle below the low
     if (Number.isFinite(downVal)) {
-      const y = valueToY(downVal, range, height) + size + 2
+      const y = context.priceToY(downVal) + size + 2
       ctx.fillStyle = theme.upCandle
       ctx.beginPath()
       ctx.moveTo(x, y + size)

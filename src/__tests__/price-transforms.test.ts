@@ -435,11 +435,11 @@ describe('price-transform chart types — render integration', () => {
 
     // y-range and visible bars come from the transformed series
     expect(result.primaryVisibleBars).toHaveLength(expectedBricks.length)
-    expect(result.yRange.max).toBeGreaterThan(result.yRange.min)
+    expect(result.frame.range.max).toBeGreaterThan(result.frame.range.min)
     const brickMax = Math.max(...expectedBricks.map((b) => b.high))
     const brickMin = Math.min(...expectedBricks.map((b) => b.low))
-    expect(result.yRange.max).toBeGreaterThanOrEqual(brickMax)
-    expect(result.yRange.min).toBeLessThanOrEqual(brickMin)
+    expect(result.frame.range.max).toBeGreaterThanOrEqual(brickMax)
+    expect(result.frame.range.min).toBeLessThanOrEqual(brickMin)
   })
 
   test('lineBreak renders transformed lines through the candle program', () => {
@@ -479,8 +479,8 @@ describe('price-transform chart types — render integration', () => {
       expect(programs.candle.drawCount).toBe(1)
       expect(programs.candle.lastInstanceCount).toBe(expected.length * 2)
       expect(result.primaryVisibleBars).toHaveLength(expected.length)
-      expect(Number.isFinite(result.yRange.min)).toBe(true)
-      expect(Number.isFinite(result.yRange.max)).toBe(true)
+      expect(Number.isFinite(result.frame.range.min)).toBe(true)
+      expect(Number.isFinite(result.frame.range.max)).toBe(true)
     }
   })
 
@@ -500,8 +500,8 @@ describe('price-transform chart types — render integration', () => {
     expect(second.primaryVisibleBars).toHaveLength(
       first.primaryVisibleBars.length,
     )
-    expect(second.yRange.min).toBeCloseTo(first.yRange.min, 6)
-    expect(second.yRange.max).toBeCloseTo(first.yRange.max, 6)
+    expect(second.frame.range.min).toBeCloseTo(first.frame.range.min, 6)
+    expect(second.frame.range.max).toBeCloseTo(first.frame.range.max, 6)
   })
 
   test('lastBarOnly ticks take the full-rebuild path (no partial patch)', () => {
@@ -572,7 +572,7 @@ describe('price-transform chart types — render integration', () => {
 
     expect(programs.candle.lastInstanceCount).toBe(0)
     expect(result.primaryVisibleBars).toHaveLength(0)
-    expect(Number.isFinite(result.yRange.min)).toBe(true)
-    expect(Number.isFinite(result.yRange.max)).toBe(true)
+    expect(Number.isFinite(result.frame.range.min)).toBe(true)
+    expect(Number.isFinite(result.frame.range.max)).toBe(true)
   })
 })

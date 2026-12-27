@@ -1,13 +1,10 @@
 import { findBarIndexByTs } from '../../data/binary-search'
-import { computePriceRange, valueToY } from '../../data/scales'
 import { fillBetweenLines, strokeLine } from './utils'
 import type { IndicatorPresenter } from '../../../types'
-import { getVisibleBars, isIndexVisible } from '../../data/viewport-slicer'
+import { isIndexVisible } from '../../data/viewport-slicer'
 
 export const createBandPresenter = (_label: string): IndicatorPresenter => {
   return (context) => {
-    const visibleBars = getVisibleBars(context.bars, context.viewport)
-    const range = computePriceRange(visibleBars)
     const total = Math.max(
       1,
       context.viewport.endIndex - context.viewport.startIndex + 1,
@@ -36,9 +33,9 @@ export const createBandPresenter = (_label: string): IndicatorPresenter => {
         Number.isFinite(middleVal) &&
         Number.isFinite(lowerVal)
       ) {
-        upper.push({ x, y: valueToY(upperVal, range, context.height) })
-        middle.push({ x, y: valueToY(middleVal, range, context.height) })
-        lower.push({ x, y: valueToY(lowerVal, range, context.height) })
+        upper.push({ x, y: context.priceToY(upperVal) })
+        middle.push({ x, y: context.priceToY(middleVal) })
+        lower.push({ x, y: context.priceToY(lowerVal) })
       }
     }
 

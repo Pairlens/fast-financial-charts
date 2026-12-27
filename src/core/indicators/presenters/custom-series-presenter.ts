@@ -1,8 +1,4 @@
-import {
-  computeNumericRange,
-  computePriceRange,
-  valueToY,
-} from '../../data/scales'
+import { computeNumericRange, valueToY } from '../../data/scales'
 import { findBarIndexByTs } from '../../data/binary-search'
 import { drawTitleLabel } from './utils'
 import type {
@@ -11,7 +7,7 @@ import type {
   IndicatorPresenterContext,
   NumericRange,
 } from '../../../types'
-import { getVisibleBars, isIndexVisible } from '../../data/viewport-slicer'
+import { isIndexVisible } from '../../data/viewport-slicer'
 
 export type CustomRenderSeriesSpec = {
   key: string
@@ -297,8 +293,8 @@ const computeSpecRange = (
 
 /**
  * Build a presenter for a registry-defined custom indicator from a generic
- * multi-series render spec. Works on the price pane (overlay) — where values
- * scale against the visible price range like the EMA presenter — and in
+ * multi-series render spec. Works on the price pane (overlay), where values
+ * are prices and sit where the chart puts that price, and in
  * separate/user panes, where values scale against their own numeric range
  * like the MACD presenter.
  */
@@ -309,12 +305,11 @@ export const createCustomIndicatorPresenter = (
     const { ctx, height, theme, indicator } = context
     const isOverlay = indicator.pane === 'overlay'
 
-    const range = isOverlay
-      ? computePriceRange(
-          getVisibleBars(context.bars, context.viewport),
-        )
-      : computeSpecRange(context, spec)
-    const yFromValue = (value: number): number => valueToY(value, range, height)
+    let yFromValue = context.priceToY
+    if (!isOverlay) {
+      const range = computeSpecRange(context, spec)
+      yFromValue = (value) => valueToY(value, range, height)
+    }
 
     if (spec.hlines && spec.hlines.length > 0) {
       drawHlines(context, spec.hlines, yFromValue)

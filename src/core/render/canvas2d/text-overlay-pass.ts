@@ -1,20 +1,16 @@
 import { findBarIndexByTs } from '../../data/binary-search'
-import {
-  transformPriceForMode,
-  valueToYScaled,
-  yToValueScaled,
-} from '../../data/scales'
+import { isOnPlot } from '../../data/price-projection'
 import {
   computeTimeAxisTicks,
   createTextMeasurer,
   timeAxisFont,
 } from './time-ticks'
 import type { TimeAxisTick } from './time-ticks'
+import type { PriceProjection } from '../../data/price-projection'
 import type {
   ChartBar,
   ChartTheme,
   ChartViewport,
-  NumericRange,
   PriceLine,
   WatermarkConfig,
 } from '../../../types'
@@ -23,7 +19,6 @@ import type {
   PriceScaleMode,
   TimeTickType,
 } from '../../../types/viewport'
-import { getVisibleBars } from '../../data/viewport-slicer'
 
 type TextOverlayPassInput = {
   ctx: CanvasRenderingContext2D
@@ -31,14 +26,14 @@ type TextOverlayPassInput = {
   height: number
   bars: Array<ChartBar>
   viewport: ChartViewport
-  yRange: NumericRange
+  /** Where a price is, from the price pass of the same frame. */
+  projection: PriceProjection
   theme: ChartTheme
   crosshair?: { x: number; y: number; visible: boolean }
   lastClose?: number | null
   /** Last bar for determining price direction (close vs open) */
   lastBar?: ChartBar | null
   pricePrecision?: number
-  priceScaleMode?: PriceScaleMode
   priceScale?: PriceScaleConfig
   tickMarkFormatter?: (time: number, tickType: TimeTickType) => string
   priceLines?: Array<PriceLine>
@@ -95,33 +90,10 @@ const formatPrice = (
   return price.toFixed(precision)
 }
 
-/**
- * Resolve a quote (bid/ask) price to its display-space Y coordinate, or null
- * when it falls outside the visible price range.
- */
-const quoteLineY = (
-  price: number,
-  bars: Array<ChartBar>,
-  viewport: ChartViewport,
-  yRange: NumericRange,
-  chartHeight: number,
-  mode: PriceScaleMode,
-): { y: number; displayPrice: number } | null => {
-  const visibleBars = getVisibleBars(bars, viewport)
-  const basePrice = visibleBars[0]?.close ?? 0
-  const displayPrice =
-    mode === 'percentage' || mode === 'indexedTo100'
-      ? transformPriceForMode(price, basePrice, mode)
-      : price
-  const y = valueToYScaled(displayPrice, yRange, chartHeight, mode)
-  if (y < 0 || y > chartHeight) return null
-  return { y, displayPrice }
-}
-
 export const renderTextOverlayPass = (input: TextOverlayPassInput): void => {
-  const { ctx, width, height, bars, viewport, yRange, theme } = input
+  const { ctx, width, height, bars, viewport, projection, theme } = input
   const precision = input.pricePrecision ?? 2
-  const mode = input.priceScaleMode ?? 'normal'
+  const mode = projection.mode
   const customPriceFmt = input.priceFormatter
   const ps = input.priceScale
   const priceAxisVisible = ps?.visible !== false
@@ -131,10 +103,42 @@ export const renderTextOverlayPass = (input: TextOverlayPassInput): void => {
   const timeAxisHeight = theme.layout.timeAxisHeight
   const gridRows = theme.layout.gridRows
 
-  ctx.clearRect(0, 0, width, height)
-
   const chartWidth = Math.max(1, width - priceAxisWidth)
-  const chartHeight = Math.max(1, height - timeAxisHeight)
+  const chartHeight = projection.height
+
+  /** Whether a price is on the plot. A line at any other price is not drawn. */
+  const isVisible = (price: number): boolean =>
+    isOnPlot(projection.toY(price), projection)
+
+  /**
+   * A filled tag on the price axis, at the height of its price. A price that
+   * is off the plot keeps its tag at the edge it left through.
+   */
+  const drawAxisLabel = (price: number, color: string, ink: string): void => {
+    const y = isVisible(price)
+      ? projection.toY(price)
+      : Math.max(8, Math.min(chartHeight - 8, projection.toY(price)))
+    ctx.fillStyle = color
+    ctx.fillRect(chartWidth + 1, y - 8, priceAxisWidth - 2, 16)
+    ctx.fillStyle = ink
+    ctx.font = `${theme.fontSizeAxis}px ${theme.fontFamilyMono}`
+    ctx.textAlign = 'right'
+    ctx.fillText(
+      formatPrice(projection.toScale(price), precision, mode, customPriceFmt),
+      width - 6,
+      y + 4,
+    )
+  }
+
+  const quotes = input.quoteLines
+    ? [
+        { price: input.quoteLines.ask, color: theme.downCandle },
+        { price: input.quoteLines.bid, color: theme.upCandle },
+      ]
+    : []
+  const priceLines = (input.priceLines ?? []).filter((line) =>
+    isVisible(line.price),
+  )
 
   ctx.save()
 
@@ -189,30 +193,18 @@ export const renderTextOverlayPass = (input: TextOverlayPassInput): void => {
     : 'up'
   const lastCloseColor = lastBarDir === 'up' ? theme.upCandle : theme.downCandle
 
-  if (input.lastClose != null) {
-    // For percentage/indexed modes, show the last close line at its display-space value
-    const visibleBars = getVisibleBars(bars, viewport)
-    const basePrice = visibleBars[0]?.close ?? 0
-    const lastCloseDisplay =
-      mode === 'percentage' || mode === 'indexedTo100'
-        ? transformPriceForMode(input.lastClose, basePrice, mode)
-        : input.lastClose
-    const lastCloseY = valueToYScaled(
-      lastCloseDisplay,
-      yRange,
-      chartHeight,
-      mode,
-    )
-    if (lastCloseY >= 0 && lastCloseY <= chartHeight) {
-      ctx.strokeStyle = `${lastCloseColor}88`
-      ctx.lineWidth = 1
-      ctx.setLineDash([3, 3])
-      ctx.beginPath()
-      ctx.moveTo(0, lastCloseY)
-      ctx.lineTo(chartWidth, lastCloseY)
-      ctx.stroke()
-      ctx.setLineDash([])
-    }
+  const lastClose = input.lastClose ?? null
+
+  if (lastClose !== null && isVisible(lastClose)) {
+    const y = projection.toY(lastClose)
+    ctx.strokeStyle = `${lastCloseColor}88`
+    ctx.lineWidth = 1
+    ctx.setLineDash([3, 3])
+    ctx.beginPath()
+    ctx.moveTo(0, y)
+    ctx.lineTo(chartWidth, y)
+    ctx.stroke()
+    ctx.setLineDash([])
   }
 
   // ── Bid/ask quote lines (TradingView "Bid and Ask" style) ──
@@ -221,83 +213,45 @@ export const renderTextOverlayPass = (input: TextOverlayPassInput): void => {
   // up color (matching the terminal's bid/ask readout). Axis labels are drawn
   // later, after the axis background fill, so they stay visible.
 
-  if (input.quoteLines) {
-    for (const [price, color] of [
-      [input.quoteLines.ask, theme.downCandle],
-      [input.quoteLines.bid, theme.upCandle],
-    ] as const) {
-      const resolved = quoteLineY(
-        price,
-        bars,
-        viewport,
-        yRange,
-        chartHeight,
-        mode,
-      )
-      if (!resolved) continue
-      ctx.strokeStyle = `${color}aa`
-      ctx.lineWidth = 1
-      ctx.setLineDash([2, 2])
-      ctx.beginPath()
-      ctx.moveTo(0, resolved.y)
-      ctx.lineTo(chartWidth, resolved.y)
-      ctx.stroke()
-      ctx.setLineDash([])
-    }
+  for (const { price, color } of quotes) {
+    if (!isVisible(price)) continue
+    const y = projection.toY(price)
+    ctx.strokeStyle = `${color}aa`
+    ctx.lineWidth = 1
+    ctx.setLineDash([2, 2])
+    ctx.beginPath()
+    ctx.moveTo(0, y)
+    ctx.lineTo(chartWidth, y)
+    ctx.stroke()
+    ctx.setLineDash([])
   }
 
   // ── Series price lines ──
 
-  if (input.priceLines && input.priceLines.length > 0) {
-    const visibleBarsForPL = getVisibleBars(bars, viewport)
-    const basePriceForPL = visibleBarsForPL[0]?.close ?? 0
+  for (const priceLine of priceLines) {
+    const y = projection.toY(priceLine.price)
 
-    for (const priceLine of input.priceLines) {
-      const displayPrice =
-        mode === 'percentage' || mode === 'indexedTo100'
-          ? transformPriceForMode(priceLine.price, basePriceForPL, mode)
-          : priceLine.price
-      const y = valueToYScaled(displayPrice, yRange, chartHeight, mode)
-      if (y < 0 || y > chartHeight) {
-        continue
-      }
-
-      ctx.strokeStyle = priceLine.color
-      ctx.lineWidth = priceLine.lineWidth ?? 1
-      if (priceLine.lineStyle === 'dashed') {
-        ctx.setLineDash([5, 3])
-      } else if (priceLine.lineStyle === 'dotted') {
-        ctx.setLineDash([2, 2])
-      } else {
-        ctx.setLineDash([])
-      }
-      ctx.beginPath()
-      ctx.moveTo(0, y)
-      ctx.lineTo(chartWidth, y)
-      ctx.stroke()
+    ctx.strokeStyle = priceLine.color
+    ctx.lineWidth = priceLine.lineWidth ?? 1
+    if (priceLine.lineStyle === 'dashed') {
+      ctx.setLineDash([5, 3])
+    } else if (priceLine.lineStyle === 'dotted') {
+      ctx.setLineDash([2, 2])
+    } else {
       ctx.setLineDash([])
+    }
+    ctx.beginPath()
+    ctx.moveTo(0, y)
+    ctx.lineTo(chartWidth, y)
+    ctx.stroke()
+    ctx.setLineDash([])
 
-      // Title label
-      if (priceLine.title) {
-        ctx.fillStyle = priceLine.color
-        ctx.font = `${Math.max(9, theme.fontSizeAxis - 1)}px ${theme.fontFamilyMono}`
-        ctx.textAlign = 'left'
-        ctx.fillText(priceLine.title, 4, y - 4)
-      }
-
-      // Axis label
-      if (priceAxisVisible && priceLine.axisLabelVisible !== false) {
-        ctx.fillStyle = priceLine.color
-        ctx.fillRect(chartWidth + 1, y - 8, priceAxisWidth - 2, 16)
-        ctx.fillStyle = theme.axisBackground
-        ctx.font = `${theme.fontSizeAxis}px ${theme.fontFamilyMono}`
-        ctx.textAlign = 'right'
-        ctx.fillText(
-          formatPrice(displayPrice, precision, mode, customPriceFmt),
-          width - 6,
-          y + 4,
-        )
-      }
+    // Title label
+    if (priceLine.title) {
+      ctx.fillStyle = priceLine.color
+      ctx.font = `${Math.max(9, theme.fontSizeAxis - 1)}px ${theme.fontFamilyMono}`
+      ctx.textAlign = 'left'
+      ctx.fillText(priceLine.title, 4, y - 4)
     }
   }
 
@@ -335,74 +289,29 @@ export const renderTextOverlayPass = (input: TextOverlayPassInput): void => {
     for (let tick = 0; tick <= gridRows; tick += 1) {
       const ratio = tick / gridRows
       const y = ratio * chartHeight
-      // Compute the display-space price from the Y position
-      const displayPrice = yToValueScaled(y, yRange, chartHeight, mode)
       ctx.fillText(
-        formatPrice(displayPrice, precision, mode, customPriceFmt),
+        formatPrice(projection.scaleAt(y), precision, mode, customPriceFmt),
         width - 6,
         y + 3,
       )
     }
   }
 
-  // ── Bid/ask labels on price axis ──
+  // ── Labels on the price axis ──
   //
-  // Drawn after the axis background (which would paint over them) and before
-  // the last-close label so the last-price tag wins when they overlap.
+  // Drawn after the axis background, which would paint over them. The last
+  // close comes last so its tag wins when they overlap.
 
-  if (priceAxisVisible && input.quoteLines) {
-    for (const [price, color] of [
-      [input.quoteLines.ask, theme.downCandle],
-      [input.quoteLines.bid, theme.upCandle],
-    ] as const) {
-      const resolved = quoteLineY(
-        price,
-        bars,
-        viewport,
-        yRange,
-        chartHeight,
-        mode,
-      )
-      if (!resolved) continue
-      ctx.fillStyle = color
-      ctx.fillRect(chartWidth + 1, resolved.y - 8, priceAxisWidth - 2, 16)
-      ctx.fillStyle = theme.axisBackground
-      ctx.font = `${theme.fontSizeAxis}px ${theme.fontFamilyMono}`
-      ctx.textAlign = 'right'
-      ctx.fillText(
-        formatPrice(resolved.displayPrice, precision, mode, customPriceFmt),
-        width - 6,
-        resolved.y + 4,
-      )
+  if (priceAxisVisible) {
+    for (const priceLine of priceLines) {
+      if (priceLine.axisLabelVisible === false) continue
+      drawAxisLabel(priceLine.price, priceLine.color, theme.axisBackground)
     }
-  }
-
-  // ── Last close label on price axis ──
-
-  if (priceAxisVisible && input.lastClose != null) {
-    const visibleBarsLC = getVisibleBars(bars, viewport)
-    const basePriceLC = visibleBarsLC[0]?.close ?? 0
-    const lastCloseDisplayLC =
-      mode === 'percentage' || mode === 'indexedTo100'
-        ? transformPriceForMode(input.lastClose, basePriceLC, mode)
-        : input.lastClose
-    const lastCloseYLC = valueToYScaled(
-      lastCloseDisplayLC,
-      yRange,
-      chartHeight,
-      mode,
-    )
-    if (lastCloseYLC >= 0 && lastCloseYLC <= chartHeight) {
-      ctx.fillStyle = lastCloseColor
-      ctx.fillRect(chartWidth + 1, lastCloseYLC - 8, priceAxisWidth - 2, 16)
-      ctx.fillStyle = '#ffffff'
-      ctx.font = `${theme.fontSizeAxis}px ${theme.fontFamilyMono}`
-      ctx.textAlign = 'right'
-      ctx.fillText(
-        formatPrice(lastCloseDisplayLC, precision, mode, customPriceFmt),
-        width - 6,
-        lastCloseYLC + 4,
-      )
+    for (const quote of quotes) {
+      drawAxisLabel(quote.price, quote.color, theme.axisBackground)
+    }
+    if (lastClose !== null) {
+      drawAxisLabel(lastClose, lastCloseColor, '#ffffff')
     }
   }
 
@@ -439,19 +348,4 @@ export const renderTextOverlayPass = (input: TextOverlayPassInput): void => {
   // on DirtyFlags.UI for every pointer move (text-overlay-pass does not).
 
   ctx.restore()
-}
-
-export const valueToOverlayY = (
-  value: number,
-  range: NumericRange,
-  height: number,
-  timeAxisHeight = textOverlayMetrics.timeAxisHeight,
-  scaleMode?: PriceScaleMode,
-): number => {
-  return valueToYScaled(
-    value,
-    range,
-    Math.max(1, height - timeAxisHeight),
-    scaleMode ?? 'linear',
-  )
 }

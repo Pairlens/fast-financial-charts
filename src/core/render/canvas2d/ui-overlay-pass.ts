@@ -1,12 +1,12 @@
 import { findBarIndexByTs } from '../../data/binary-search'
-import { valueToYScaled, yToValueScaled } from '../../data/scales'
+import { isOnPlot } from '../../data/price-projection'
+import type { PriceProjection } from '../../data/price-projection'
 import type {
   ChartBar,
   ChartTheme,
   ChartViewport,
   CrosshairConfig,
   DrawingObject,
-  NumericRange,
 } from '../../../types'
 import type { PriceScaleMode, TimeTickType } from '../../../types/viewport'
 import { barIndexAtRatio, visibleBarRange } from '../../data/viewport-slicer'
@@ -17,11 +17,13 @@ type UiOverlayPassInput = {
   height: number
   bars: Array<ChartBar>
   viewport: ChartViewport
-  range: NumericRange
+  /** Where a price is, from the price pass of the last drawn frame. */
+  projection: PriceProjection
   theme: ChartTheme
   crosshair: { x: number; y: number; visible: boolean }
   hoveredDrawing: DrawingObject | null
-  priceScaleMode?: PriceScaleMode
+  /** Decimal places of a price, as on the axis. */
+  pricePrecision?: number
   crosshairConfig?: CrosshairConfig
   priceFormatter?: (price: number) => string
   /** Series color used for the datapoint indicator dot */
@@ -76,16 +78,18 @@ const formatCrosshairTime = (
 const formatCrosshairPrice = (
   price: number,
   mode: PriceScaleMode,
+  precision: number,
   customFormatter?: (price: number) => string,
 ): string => {
   if (customFormatter) return customFormatter(price)
   if (mode === 'percentage')
     return `${price >= 0 ? '+' : ''}${price.toFixed(2)}%`
   if (mode === 'indexedTo100') return price.toFixed(2)
-  return price.toFixed(2)
+  return price.toFixed(precision)
 }
 
 export const renderUiOverlayPass = (input: UiOverlayPassInput): void => {
+  const { projection } = input
   input.ctx.clearRect(0, 0, input.width, input.height)
 
   if (!input.crosshair.visible) {
@@ -124,7 +128,7 @@ export const renderUiOverlayPass = (input: UiOverlayPassInput): void => {
   const timeAxisH = input.timeAxisHeight ?? 22
   const priceAxisW = input.priceAxisWidth ?? 74
   const chartWidth = Math.max(1, input.width - priceAxisW)
-  const chartHeight = Math.max(1, input.height - timeAxisH)
+  const chartHeight = projection.height
 
   const total = Math.max(
     1,
@@ -146,13 +150,6 @@ export const renderUiOverlayPass = (input: UiOverlayPassInput): void => {
     input.crosshair.y >= 0 &&
     input.crosshair.y <= chartHeight
   ) {
-    const mode = input.priceScaleMode ?? 'normal'
-    const crossPrice = yToValueScaled(
-      input.crosshair.y,
-      input.range,
-      chartHeight,
-      mode,
-    )
     input.ctx.fillStyle =
       horzLine?.labelBackgroundColor ?? `${input.theme.crosshair}cc`
     input.ctx.fillRect(
@@ -165,7 +162,12 @@ export const renderUiOverlayPass = (input: UiOverlayPassInput): void => {
     input.ctx.font = `${input.theme.fontSizeAxis}px ${input.theme.fontFamilyMono}`
     input.ctx.textAlign = 'right'
     input.ctx.fillText(
-      formatCrosshairPrice(crossPrice, mode, input.priceFormatter),
+      formatCrosshairPrice(
+        projection.scaleAt(input.crosshair.y),
+        projection.mode,
+        input.pricePrecision ?? 2,
+        input.priceFormatter,
+      ),
       input.width - 6,
       input.crosshair.y + 4,
     )
@@ -173,9 +175,8 @@ export const renderUiOverlayPass = (input: UiOverlayPassInput): void => {
 
   // ── Datapoint indicator dot ──
   if (bar && input.crosshair.x >= 0 && input.crosshair.x <= chartWidth) {
-    const mode = input.priceScaleMode ?? 'normal'
-    const dotY = valueToYScaled(bar.close, input.range, chartHeight, mode)
-    if (dotY >= 0 && dotY <= chartHeight) {
+    const dotY = projection.toY(bar.close)
+    if (isOnPlot(dotY, projection)) {
       const dotColor = input.seriesColor ?? '#4aa8ff'
       input.ctx.beginPath()
       input.ctx.arc(input.crosshair.x, dotY, 4, 0, Math.PI * 2)
@@ -242,12 +243,8 @@ export const renderUiOverlayPass = (input: UiOverlayPassInput): void => {
 
     const x =
       ((anchorIndex - input.viewport.startIndex + 0.5) / total) * chartWidth
-    const y = valueToYScaled(
-      safePrice,
-      input.range,
-      chartHeight,
-      input.priceScaleMode ?? 'normal',
-    )
+    // The tag stays on the plot when the drawing's anchor is above or below it.
+    const y = Math.max(16, Math.min(chartHeight, projection.toY(safePrice)))
 
     input.ctx.fillStyle = input.theme.hudBg
     input.ctx.fillRect(x + 6, y - 16, 72, 14)

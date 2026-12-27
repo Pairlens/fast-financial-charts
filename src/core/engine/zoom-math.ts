@@ -1,5 +1,5 @@
-import type { ChartViewport } from '../../types'
-import type { NumericRange } from '../../types/data'
+import type { ChartViewport, NumericRange } from '../../types'
+import type { PriceScaleMode } from '../../types/viewport'
 import { viewportSpan } from '../data/viewport-slicer'
 
 /**
@@ -211,7 +211,7 @@ export type RangeLimits = {
 /**
  * Scale a price range by `factor` about the value sitting at `anchorRatio`
  * (0 = bottom of the plot, 1 = top), bounded so it can neither collapse to a
- * point nor run off to infinity.
+ * point nor run off to infinity. An inverted range stays inverted.
  */
 export const rangeAroundAnchor = (
   range: NumericRange,
@@ -219,13 +219,14 @@ export const rangeAroundAnchor = (
   anchorRatio: number,
   limits: RangeLimits,
 ): NumericRange => {
-  const extent = Math.max(1e-12, range.max - range.min)
+  const extent = range.max - range.min
   const ratio = Math.max(0, Math.min(1, anchorRatio))
   const anchor = range.min + ratio * extent
-  const nextExtent = Math.max(
-    limits.minExtent,
-    Math.min(limits.maxExtent, extent * factor),
-  )
+  const nextExtent =
+    Math.max(
+      limits.minExtent,
+      Math.min(limits.maxExtent, Math.abs(extent) * factor),
+    ) * (extent < 0 ? -1 : 1)
   const min = anchor - ratio * nextExtent
   return { min, max: min + nextExtent }
 }
@@ -237,4 +238,34 @@ export const priceRangeLimits = (range: NumericRange): RangeLimits => {
     minExtent: magnitude * 1e-7,
     maxExtent: magnitude * 1e4,
   }
+}
+
+/** A logarithm: from a ten-millionth to a factor of about 10^17. */
+const LOG_RANGE_LIMITS: RangeLimits = { minExtent: 1e-7, maxExtent: 40 }
+
+/**
+ * Zoom the price axis. On a logarithmic scale equal distances are equal
+ * factors, so the zoom is one of logarithms and never reaches zero.
+ */
+export const zoomPriceRange = (
+  range: NumericRange,
+  factor: number,
+  anchorRatio: number,
+  mode: PriceScaleMode,
+): NumericRange => {
+  if (mode !== 'logarithmic' || range.min <= 0 || range.max <= 0) {
+    return rangeAroundAnchor(
+      range,
+      factor,
+      anchorRatio,
+      priceRangeLimits(range),
+    )
+  }
+  const next = rangeAroundAnchor(
+    { min: Math.log(range.min), max: Math.log(range.max) },
+    factor,
+    anchorRatio,
+    LOG_RANGE_LIMITS,
+  )
+  return { min: Math.exp(next.min), max: Math.exp(next.max) }
 }
