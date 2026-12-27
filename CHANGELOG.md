@@ -32,7 +32,14 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **A drawing keeps its shape when it is moved over a weekend.** Every anchor
   moves by the same number of bars, not of hours.
 
+- **`behindGrid` and `behindSeries` are behind the candles.** Both layers were
+  drawn over them, so a heatmap covered the candles it was meant to be the ground
+  of. Use `afterSeries` for something that belongs on top.
+
 ### Fixed
+
+- **Axis renderers of a primitive draw on their axis.** Their 0, 0 was the corner
+  of the chart, and nothing told them where the axis starts.
 
 - **Custom series stand under the right candles.** They were cut by position and
   not by time, so a series with a gap or a shorter history was drawn at the wrong

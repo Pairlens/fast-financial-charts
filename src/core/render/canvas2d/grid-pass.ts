@@ -17,6 +17,8 @@ type GridPassInput = {
    * back to evenly-spaced columns (empty chart, standalone use).
    */
   timeTicks?: Array<TimeAxisTick>
+  /** Draws on the background, before the lines. */
+  behindLines?: () => void
 }
 
 /**
@@ -41,6 +43,8 @@ export const renderGridPass = (input: GridPassInput): void => {
   // Base background (covers entire canvas including axis areas)
   ctx.fillStyle = theme.background
   ctx.fillRect(0, 0, width, height)
+
+  input.behindLines?.()
 
   // Grid lines (chart area only, not axis areas)
   ctx.strokeStyle = theme.grid

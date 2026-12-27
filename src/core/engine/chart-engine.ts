@@ -422,6 +422,8 @@ export class ChartEngine {
   private readonly paneManager = new PaneManager()
 
   private readonly primitiveRegistry = new PrimitiveRegistry()
+  /** The layer below the candles was drawn with primitives on it. */
+  private arePrimitivesOnGrid = false
 
   private readonly customSeriesRegistry = new CustomSeriesRegistry()
   private readonly customSeriesStore = new CustomSeriesStore(
@@ -3016,9 +3018,11 @@ export class ChartEngine {
   }
 
   /**
-   * Render all visible primitives for a given z-order layer.
+   * Draw the pane part of the visible primitives of one layer, on the canvas
+   * that layer is on.
    */
   private renderPrimitivesForZOrder(
+    ctx: CanvasRenderingContext2D,
     zOrder: PrimitiveZOrder,
     viewport: ChartViewport,
     plotWidth: number,
@@ -3028,9 +3032,7 @@ export class ChartEngine {
     const primitives = this.primitiveRegistry.byZOrder(zOrder)
     if (primitives.length === 0) return
 
-    const priceAxisWidth = this.getEffectivePriceAxisWidth()
-
-    // Create coords once per z-order pass — all primitives share the same viewport/range
+    // All primitives of a layer share the same viewport and range.
     const projection = this.priceProjection
     const coords = createCoordinateHelpers(
       viewport,
@@ -3040,52 +3042,84 @@ export class ChartEngine {
     )
 
     for (const primitive of primitives) {
-      // Verify the series exists
-      const series = this.store.seriesStore.getSeriesById(primitive.seriesId, {
-        clone: false,
-      })
-      if (!series) continue
+      const { paneRenderer } = primitive
+      if (!paneRenderer || !this.hasSeries(primitive.seriesId)) continue
 
-      this.drawApart(this.overlayContext, `Primitive ${primitive.id}`, () => {
-        if (primitive.paneRenderer) {
-          primitive.paneRenderer({
-            ctx: this.overlayContext,
-            width: plotWidth,
-            height: plotHeight,
-            viewport,
-            bars,
-            priceRange: projection.range,
-            priceScaleMode: projection.mode,
-            theme: this.store.theme,
-            coords,
-          })
-        }
+      this.drawApart(ctx, `Primitive ${primitive.id}`, () =>
+        paneRenderer({
+          ctx,
+          width: plotWidth,
+          height: plotHeight,
+          viewport,
+          bars,
+          priceRange: projection.range,
+          priceScaleMode: projection.mode,
+          theme: this.store.theme,
+          coords,
+        }),
+      )
+    }
+  }
 
-        if (primitive.priceAxisRenderer) {
-          primitive.priceAxisRenderer({
-            ctx: this.overlayContext,
+  /** Draw what the primitives of one layer have on the axes, each from its corner. */
+  private renderPrimitiveAxes(
+    zOrder: PrimitiveZOrder,
+    viewport: ChartViewport,
+    plotWidth: number,
+    plotHeight: number,
+    bars: Array<ChartBar>,
+  ): void {
+    const ctx = this.overlayContext
+    const theme = this.store.theme
+    const priceAxisWidth = this.getEffectivePriceAxisWidth()
+    const projection = this.priceProjection
+
+    for (const primitive of this.primitiveRegistry.byZOrder(zOrder)) {
+      const { priceAxisRenderer, timeAxisRenderer } = primitive
+      if (!priceAxisRenderer && !timeAxisRenderer) continue
+      if (!this.hasSeries(primitive.seriesId)) continue
+
+      const coords = createCoordinateHelpers(
+        viewport,
+        projection,
+        plotWidth,
+        bars,
+      )
+
+      if (priceAxisRenderer && priceAxisWidth > 0) {
+        this.drawApart(ctx, `Primitive ${primitive.id}`, () => {
+          ctx.translate(plotWidth, 0)
+          priceAxisRenderer({
+            ctx,
             width: priceAxisWidth,
             height: plotHeight,
             priceRange: projection.range,
             priceScaleMode: projection.mode,
-            theme: this.store.theme,
+            theme,
             coords,
           })
-        }
+        })
+      }
 
-        if (primitive.timeAxisRenderer) {
-          primitive.timeAxisRenderer({
-            ctx: this.overlayContext,
+      if (timeAxisRenderer) {
+        this.drawApart(ctx, `Primitive ${primitive.id}`, () => {
+          ctx.translate(0, plotHeight)
+          timeAxisRenderer({
+            ctx,
             width: plotWidth,
-            height: this.store.theme.layout.timeAxisHeight,
+            height: theme.layout.timeAxisHeight,
             viewport,
             bars,
-            theme: this.store.theme,
+            theme,
             coords,
           })
-        }
-      })
+        })
+      }
     }
+  }
+
+  private hasSeries(id: string): boolean {
+    return this.store.seriesStore.getSeriesById(id, { clone: false }) != null
   }
 
   private renderFrame(): void {
@@ -3134,15 +3168,6 @@ export class ChartEngine {
         ),
         tickMarkFormatter: this.latestProps.timeScale?.tickMarkFormatter,
         locale: this.latestProps.localization?.locale,
-      })
-
-      renderGridPass({
-        ctx: this.gridContext,
-        width,
-        height: mainHeight,
-        theme: this.store.theme,
-        priceAxisWidth: this.getEffectivePriceAxisWidth(),
-        timeTicks: this.timeAxisTicks,
       })
     }
 
@@ -3230,21 +3255,55 @@ export class ChartEngine {
     }
 
     // It has the last price on it, so it goes along with every tick.
-    if (
+    const overlaid =
       moved ||
       ticked ||
       hasDirtyFlag(this.dirtyFlags, DirtyFlags.OVERLAY | DirtyFlags.INDICATORS)
-    ) {
-      this.overlayContext.clearRect(0, 0, width, mainHeight)
 
-      // Z-order: behindGrid — renders before grid/axis
-      this.renderPrimitivesForZOrder(
-        'behindGrid',
-        state.viewport,
-        plotWidth,
-        plotHeight,
-        primarySeries.bars,
-      )
+    // The layer below the candles. On its own a grid moves with the view only;
+    // what primitives draw there can change whenever the overlay does.
+    const hasPrimitivesBehind =
+      this.primitiveRegistry.byZOrder('behindGrid').length > 0 ||
+      this.primitiveRegistry.byZOrder('behindSeries').length > 0
+    if (
+      moved ||
+      (overlaid && (hasPrimitivesBehind || this.arePrimitivesOnGrid))
+    ) {
+      const renderBehind = (zOrder: 'behindGrid' | 'behindSeries'): void =>
+        this.renderPrimitivesForZOrder(
+          this.gridContext,
+          zOrder,
+          state.viewport,
+          plotWidth,
+          plotHeight,
+          primarySeries.bars,
+        )
+      renderGridPass({
+        ctx: this.gridContext,
+        width,
+        height: mainHeight,
+        theme: this.store.theme,
+        priceAxisWidth: this.getEffectivePriceAxisWidth(),
+        timeTicks: this.timeAxisTicks,
+        behindLines: () => renderBehind('behindGrid'),
+      })
+      renderBehind('behindSeries')
+      this.arePrimitivesOnGrid = hasPrimitivesBehind
+    }
+
+    if (overlaid) {
+      const renderAbove = (zOrder: 'afterSeries' | 'topmost'): void => {
+        const place = [
+          state.viewport,
+          plotWidth,
+          plotHeight,
+          primarySeries.bars,
+        ] as const
+        this.renderPrimitivesForZOrder(this.overlayContext, zOrder, ...place)
+        this.renderPrimitiveAxes(zOrder, ...place)
+      }
+
+      this.overlayContext.clearRect(0, 0, width, mainHeight)
 
       const lastBar = primarySeries.bars[primarySeries.bars.length - 1]
       renderTextOverlayPass({
@@ -3268,14 +3327,16 @@ export class ChartEngine {
         timeTicks: this.timeAxisTicks,
       })
 
-      // Z-order: behindSeries — renders after grid, before series overlays
-      this.renderPrimitivesForZOrder(
-        'behindSeries',
-        state.viewport,
-        plotWidth,
-        plotHeight,
-        primarySeries.bars,
-      )
+      // The axes are on this layer, for the primitives behind the candles too.
+      for (const zOrder of ['behindGrid', 'behindSeries'] as const) {
+        this.renderPrimitiveAxes(
+          zOrder,
+          state.viewport,
+          plotWidth,
+          plotHeight,
+          primarySeries.bars,
+        )
+      }
 
       // Baseline series rendering (Canvas2D, after text overlay, before drawings)
       if (state.chartType === 'baseline' && this.latestProps.baselineConfig) {
@@ -3300,13 +3361,7 @@ export class ChartEngine {
       this.renderCustomSeries(state.viewport, plotWidth, plotHeight)
 
       // Z-order: afterSeries (default) — renders after overlay indicators
-      this.renderPrimitivesForZOrder(
-        'afterSeries',
-        state.viewport,
-        plotWidth,
-        plotHeight,
-        primarySeries.bars,
-      )
+      renderAbove('afterSeries')
 
       // Series markers
       if (primarySeries.markers && primarySeries.markers.length > 0) {
@@ -3337,13 +3392,7 @@ export class ChartEngine {
       })
 
       // Z-order: topmost — renders above everything including drawings
-      this.renderPrimitivesForZOrder(
-        'topmost',
-        state.viewport,
-        plotWidth,
-        plotHeight,
-        primarySeries.bars,
-      )
+      renderAbove('topmost')
     }
 
     // A tick reaches the panes with the values it is computed into, shortly.
