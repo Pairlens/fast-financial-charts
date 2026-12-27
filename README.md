@@ -1,6 +1,6 @@
 # Fast Financial Charts
 
-**A WebGL2 financial charting library for the web.** Candlesticks, 90 built-in indicators, 42 drawing tools, multi-pane layouts, live tick streaming, and an AI control surface. Free and MIT licensed.
+**A WebGL2 financial charting library for the web.** Candlesticks, 91 built-in indicators, 42 drawing tools, multi-pane layouts, live tick streaming, and an AI control surface. Free and MIT licensed.
 
 <a href="https://pairlens.finance/charts#play"><img src="docs/assets/open-demo.svg" alt="Open the live demo" height="40" /></a>&nbsp;
 <a href="https://pairlens.finance/charts#style"><img src="docs/assets/open-style.svg" alt="Customize the look" height="40" /></a>
@@ -19,7 +19,7 @@ The [live demo](https://pairlens.finance/charts#play) is this package streaming 
 
 Reasons you might pick it over the alternatives:
 
-- **You get a lot of chart.** [90 technical indicators](./INDICATORS.md) out of the box, sixteen chart types, 42 trader drawing tools with magnet snapping, price lines and buy/sell markers, multi-pane layouts with resizable separators, log/percent/indexed price scales, localization, and touch support. Most libraries make you build or buy half of this.
+- **You get a lot of chart.** [91 technical indicators](./INDICATORS.md) out of the box, sixteen chart types, 42 trader drawing tools with magnet snapping, price lines and buy/sell markers, multi-pane layouts with resizable separators, log/percent/indexed price scales, localization, and touch support. Most libraries make you build or buy half of this.
 - **It is fast where it matters.** The main series renders as WebGL2 geometry, live ticks flow through an imperative O(1) hot path that bypasses React entirely, and indicators compute in a Web Worker off the main thread. Pan and zoom are single uniform updates on the GPU. It stays smooth with large histories and high-frequency feeds.
 - **It is headless.** The engine owns the canvases and the hot path; your app owns every pixel of UI chrome (toolbars, HUDs, context menus, modals) through events and render slots. No CSS framework dependency, no styles to fight. It drops into ShadCN, Tailwind, or whatever your design system is.
 - **An AI can drive it.** A deterministic, MCP-compatible schema exposes 52 tools (add indicators, draw, navigate, read data back, take screenshots), so an agent or your automation can operate the chart the same way a user does.
@@ -144,14 +144,14 @@ Agents can also subscribe to chart events (`indicatorComputeComplete`, `drawings
 
 ## What's in the box
 
-<a href="docs/API.md"><img src="docs/assets/box.webp" alt="90 indicators built in, 42 drawing tools, 16 chart types, 52 tools for an AI agent, 4 price scale modes and 0 CSS classes to fight" width="100%" /></a>
+<a href="docs/API.md"><img src="docs/assets/box.webp" alt="91 indicators built in, 42 drawing tools, 16 chart types, 52 tools for an AI agent, 4 price scale modes and 0 CSS classes to fight" width="100%" /></a>
 
 Everything below is configured through props on one component (or the equivalent imperative API). The [API guide](docs/API.md) covers each with code:
 
 | Area                                                                     | Highlights                                                                                                            |
 | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
 | [Chart types](docs/API.md#chart-types)                                   | 16 GPU-accelerated types: candles, Heikin-Ashi, hollow, bars, line, area, baseline, Renko, Kagi, point & figure, more |
-| [Indicators](INDICATORS.md)                                              | 90 built-ins across moving averages, oscillators, bands, trend, volume, volatility; computed in a Web Worker          |
+| [Indicators](INDICATORS.md)                                              | 91 built-ins across moving averages, oscillators, bands, trend, volume, volatility; computed in a Web Worker          |
 | [Drawing tools](docs/API.md#built-in-drawing-tools)                      | 42 tools: trend lines, channels, Fibonacci, Gann, harmonic patterns, positions, measurement; all undoable             |
 | [Multi-pane layouts](docs/API.md#multi-pane-management)                  | N panes with resizable separators and independent price scales                                                        |
 | [Price & time scales](docs/API.md#price-scale-modes)                     | Normal, log, percentage, indexed-to-100; full time-scale and crosshair control                                        |
@@ -161,12 +161,12 @@ Everything below is configured through props on one component (or the equivalent
 | [Extensibility](docs/API.md#extensibility-indicators-and-drawings)       | Custom indicators, drawing shapes, series primitives, and custom series types                                         |
 | [Depth chart](docs/API.md#tree-shakeable-entry-points)                   | `<DepthChart />` ships alongside the financial chart                                                                  |
 
-Eleven tree-shakeable entry points (`/react`, `/mcp`, `/indicators`, `/drawings`, `/theme`, ...) share one module graph; a React candlestick chart with indicators lands well under the ~574 kB unminified full bundle. [Entry point list](docs/API.md#tree-shakeable-entry-points).
+Eleven tree-shakeable entry points (`/react`, `/mcp`, `/indicators`, `/drawings`, `/theme`, ...) share one module graph; a React candlestick chart with indicators lands well under the ~576 kB unminified full bundle. [Entry point list](docs/API.md#tree-shakeable-entry-points).
 
 ## Documentation
 
 - [API guide](docs/API.md): every configuration surface, with code
-- [Indicator reference](INDICATORS.md): all 90 indicators with parameters and pane types
+- [Indicator reference](INDICATORS.md): all 91 indicators with parameters and pane types
 - [Live demo](https://pairlens.finance/charts): the package running in your browser
 - [Changelog](CHANGELOG.md)
 
