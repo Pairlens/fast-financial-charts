@@ -1,4 +1,11 @@
-import { afterAll, beforeEach, describe, expect, test } from 'bun:test'
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  test,
+} from 'bun:test'
 
 import { CustomSeriesRegistry } from '../core/custom-series/registry'
 import { CustomSeriesStore } from '../core/custom-series/store'
@@ -38,6 +45,9 @@ class FakeElement extends EventTarget {
 let page: EventTarget
 let frames: Map<number, (now: number) => void>
 
+/** Closed after every test: an open chart keeps the keyboard of the page. */
+const open = new Set<ChartInput>()
+
 beforeEach(() => {
   page = new EventTarget()
   frames = new Map()
@@ -50,6 +60,11 @@ beforeEach(() => {
     return ids
   })
   define('cancelAnimationFrame', (id: number) => frames.delete(id))
+})
+
+afterEach(() => {
+  for (const input of open) input.dispose()
+  open.clear()
 })
 
 afterAll(() => {
@@ -103,6 +118,7 @@ const createChart = (props: Partial<FastFinancialChartProps> = {}) => {
     canvas: canvas as unknown as HTMLElement,
     onPanesResized: () => undefined,
   })
+  open.add(input)
 
   const send = (type: string, x: number, y: number, more = {}): void => {
     const event = new Event(type, { cancelable: true })
