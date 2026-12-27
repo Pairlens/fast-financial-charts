@@ -34,28 +34,28 @@ Every option of a chart and everything it can be asked. For the overview and a q
 ## The chart
 
 ```ts
-import { createChart } from '@pairlens/fast-financial-charts'
-import type { ChartOptions } from '@pairlens/fast-financial-charts'
+import { createChart } from "@pairlens/fast-financial-charts";
+import type { ChartOptions } from "@pairlens/fast-financial-charts";
 
 const options: ChartOptions = {
-  series: [{ id: 'BTC-USD', bars }],
-  timeframe: '1h',
-}
-const chart = createChart(element, options)
+  series: [{ id: "BTC-USD", bars }],
+  timeframe: "1h",
+};
+const chart = createChart(element, options);
 ```
 
 `series` and `timeframe` are required, everything else has a default. The chart fills its element and follows its size, so give that a height. Without WebGL2 `createChart` throws and leaves the element as it was.
 
 What comes back is the `Chart`. A wrapper hands you the same object.
 
-| | |
-| --- | --- |
-| `setOptions(some)` | Changes the options you give and leaves the others as they are. One that is `undefined` goes back to its default |
-| `applyTick`, `applyTicks`, `appendBar` | Prices as they come in |
-| `state` | What the chart shows: window, indicators, drawings, tool. `state.get()` and `state.subscribe(listener)` |
-| `hud` | What is under the pointer, new at most once per frame. `hud.get()` and `hud.subscribe(listener)` |
-| `subscribe(listener)` | Every event, as it happens |
-| `destroy()` | Takes the chart off the page and gives everything back |
+|                                        |                                                                                                                  |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `setOptions(some)`                     | Changes the options you give and leaves the others as they are. One that is `undefined` goes back to its default |
+| `applyTick`, `applyTicks`, `appendBar` | Prices as they come in                                                                                           |
+| `state`                                | What the chart shows: window, indicators, drawings, tool. `state.get()` and `state.subscribe(listener)`          |
+| `hud`                                  | What is under the pointer, new at most once per frame. `hud.get()` and `hud.subscribe(listener)`                 |
+| `subscribe(listener)`                  | Every event, as it happens                                                                                       |
+| `destroy()`                            | Takes the chart off the page and gives everything back                                                           |
 
 The rest is below. All of them can be taken out of the chart (`const { applyTick } = chart`), and called when it is gone: they do nothing then.
 
@@ -69,12 +69,12 @@ A series with the list of bars the chart already has is left alone, so everythin
 
 ## Packages
 
-| Package | What is in it | Needs |
-| --- | --- | --- |
-| `@pairlens/fast-financial-charts` | The chart | Nothing |
-| `@pairlens/fast-financial-charts-react` | React components and hooks | React 19 |
-| `@pairlens/fast-financial-charts-svelte` | Svelte components | Svelte 5.40 |
-| `@pairlens/fast-financial-charts-solid` | Solid components | Solid 2 |
+| Package                                  | What is in it              | Needs       |
+| ---------------------------------------- | -------------------------- | ----------- |
+| `@pairlens/fast-financial-charts`        | The chart                  | Nothing     |
+| `@pairlens/fast-financial-charts-react`  | React components and hooks | React 19    |
+| `@pairlens/fast-financial-charts-svelte` | Svelte components          | Svelte 5.40 |
+| `@pairlens/fast-financial-charts-solid`  | Solid components           | Solid 2     |
 
 They have the same version and come out together. The last three are a few kB of glue and ask you to install the first one next to them, so a page has one copy of the chart and one of its types.
 
@@ -88,15 +88,15 @@ Every release is packed, installed into apps outside this repository, and used t
 
 ## Entry points
 
-| `@pairlens/fast-financial-charts` | What is in it |
-| --- | --- |
-| (nothing after it) | `createChart`, the themes, every type |
-| `/types` | Only the types |
-| `/depth-chart` | `createDepthChart`: the depth of an order book, 10 kB |
-| `/indicators` | The formulas and looks of the built-in indicators, for computing them yourself |
-| `/drawings` | The shapes of the drawing tools |
-| `/theme` | Working with themes: resolve, merge, presets |
-| `/mcp` | The 53 tools for an AI agent |
+| `@pairlens/fast-financial-charts` | What is in it                                                                  |
+| --------------------------------- | ------------------------------------------------------------------------------ |
+| (nothing after it)                | `createChart`, the themes, every type                                          |
+| `/types`                          | Only the types                                                                 |
+| `/depth-chart`                    | `createDepthChart`: the depth of an order book, 10 kB                          |
+| `/indicators`                     | The formulas and looks of the built-in indicators, for computing them yourself |
+| `/drawings`                       | The shapes of the drawing tools                                                |
+| `/theme`                          | Working with themes: resolve, merge, presets                                   |
+| `/mcp`                            | The 53 tools for an AI agent                                                   |
 
 A page with a chart loads about 51 kB (brotli), all indicators and drawing tools included. The formulas are not in there: they come with the worker. The others are only loaded when you import them.
 
@@ -104,24 +104,24 @@ A page with a chart loads about 51 kB (brotli), all indicators and drawing tools
 
 Sixteen chart types, all GPU-accelerated:
 
-| Type            | Rendering                     | Description                                                             |
-| --------------- | ----------------------------- | ----------------------------------------------------------------------- |
-| `candles`       | WebGL2 instanced              | Standard OHLC candlestick                                               |
-| `heikinAshi`    | WebGL2 instanced              | Smoothed Heikin-Ashi candles                                            |
-| `hollowCandles` | WebGL2 instanced              | Up bodies drawn as border-only outlines, down bodies filled             |
-| `bar`           | WebGL2 instanced              | Western OHLC bars (vertical wick + open/close ticks)                    |
-| `highLow`       | WebGL2 instanced              | One body per bar spanning high to low, colored against the prior close  |
-| `line`          | WebGL2 thick line             | Close-price line, Catmull-Rom smoothed                                  |
-| `stepLine`      | WebGL2 thick line             | Each close held flat until the next bar                                 |
-| `area`          | WebGL2 thick line + gradient  | Filled area under close-price line                                      |
-| `hlcArea`       | WebGL2 thick lines + band     | High, low and close lines with a translucent high-low band              |
-| `baseline`      | Canvas2D clipped              | Two-tone area split at `baselineConfig.baseValue`, or mid-plot          |
-| `histogram`     | WebGL2 instanced              | Vertical bars from configurable base level                              |
-| `column`        | WebGL2 instanced              | Body from the base level to close, colored against the prior close      |
-| `renko`         | Price transform → candle path | Fixed-size bricks stacked by close moves, ATR(14) brick by default      |
-| `lineBreak`     | Price transform → candle path | Break lines, 3-line break by default                                    |
-| `kagi`          | Price transform → candle path | Reversal-driven segments, ATR(14) reversal by default                   |
-| `pointFigure`   | Price transform → candle path | X/O columns, 1% box with a 3-box reversal by default                    |
+| Type            | Rendering                     | Description                                                            |
+| --------------- | ----------------------------- | ---------------------------------------------------------------------- |
+| `candles`       | WebGL2 instanced              | Standard OHLC candlestick                                              |
+| `heikinAshi`    | WebGL2 instanced              | Smoothed Heikin-Ashi candles                                           |
+| `hollowCandles` | WebGL2 instanced              | Up bodies drawn as border-only outlines, down bodies filled            |
+| `bar`           | WebGL2 instanced              | Western OHLC bars (vertical wick + open/close ticks)                   |
+| `highLow`       | WebGL2 instanced              | One body per bar spanning high to low, colored against the prior close |
+| `line`          | WebGL2 thick line             | Close-price line, Catmull-Rom smoothed                                 |
+| `stepLine`      | WebGL2 thick line             | Each close held flat until the next bar                                |
+| `area`          | WebGL2 thick line + gradient  | Filled area under close-price line                                     |
+| `hlcArea`       | WebGL2 thick lines + band     | High, low and close lines with a translucent high-low band             |
+| `baseline`      | Canvas2D clipped              | Two-tone area split at `baselineConfig.baseValue`, or mid-plot         |
+| `histogram`     | WebGL2 instanced              | Vertical bars from configurable base level                             |
+| `column`        | WebGL2 instanced              | Body from the base level to close, colored against the prior close     |
+| `renko`         | Price transform → candle path | Fixed-size bricks stacked by close moves, ATR(14) brick by default     |
+| `lineBreak`     | Price transform → candle path | Break lines, 3-line break by default                                   |
+| `kagi`          | Price transform → candle path | Reversal-driven segments, ATR(14) reversal by default                  |
+| `pointFigure`   | Price transform → candle path | X/O columns, 1% box with a 3-box reversal by default                   |
 
 The last four are time-independent: they transform OHLC candles into synthetic
 bricks, lines, segments or columns, then render through the candle instance
@@ -133,7 +133,7 @@ configuration is required to get a conventional chart.
 Four price scale modes for different analysis contexts:
 
 ```ts
-chart.setOptions({ priceScaleMode: 'percentage' })
+chart.setOptions({ priceScaleMode: "percentage" });
 ```
 
 | Mode           | Description                                                           |
@@ -148,13 +148,13 @@ Additional price scale configuration:
 ```ts
 chart.setOptions({
   priceScale: {
-    mode: 'logarithmic',
+    mode: "logarithmic",
     inverted: false,
     scaleMargins: { top: 0.1, bottom: 0.1 },
     borderVisible: true,
     ticksVisible: true,
   },
-})
+});
 ```
 
 ## Time Scale Configuration
@@ -170,7 +170,7 @@ chart.setOptions({
     fixRightEdge: false,
     shiftVisibleRangeOnNewBar: true, // move along while the last bar is on screen
   },
-})
+});
 ```
 
 ### The time to come
@@ -186,16 +186,16 @@ A moment between two bars is in the bar that opened before it: 13:25 is on the 1
 ```ts
 chart.setOptions({
   crosshairConfig: {
-    mode: 'magnet', // 'normal' | 'magnet' | 'hidden'
-    vertLine: { color: '#ffffff33', width: 1, style: 'dashed', visible: true },
+    mode: "magnet", // 'normal' | 'magnet' | 'hidden'
+    vertLine: { color: "#ffffff33", width: 1, style: "dashed", visible: true },
     horzLine: {
-      color: '#ffffff33',
+      color: "#ffffff33",
       width: 1,
-      style: 'dotted',
+      style: "dotted",
       labelVisible: true,
     },
   },
-})
+});
 ```
 
 - **normal**: free-moving crosshair follows pointer.
@@ -207,13 +207,13 @@ chart.setOptions({
 ```ts
 chart.setOptions({
   watermark: {
-    text: 'BTC/USD',
-    color: '#ffffff11',
+    text: "BTC/USD",
+    color: "#ffffff11",
     fontSize: 48,
-    horzAlign: 'center',
-    vertAlign: 'center',
+    horzAlign: "center",
+    vertAlign: "center",
   },
-})
+});
 ```
 
 ## Series Annotations
@@ -272,30 +272,30 @@ N-pane system with resizable separators and independent price scales per pane:
 ```ts
 chart.setOptions({
   panes: [
-    { id: 'rsi-pane', stretchFactor: 1, minHeight: 80, label: 'RSI' },
-    { id: 'volume-pane', stretchFactor: 1, minHeight: 60, label: 'Volume' },
+    { id: "rsi-pane", stretchFactor: 1, minHeight: 80, label: "RSI" },
+    { id: "volume-pane", stretchFactor: 1, minHeight: 60, label: "Volume" },
   ],
   indicators: [
     {
-      type: 'RSI',
-      seriesId: 'BTC-USD',
+      type: "RSI",
+      seriesId: "BTC-USD",
       params: { period: 14 },
-      pane: 'rsi-pane',
+      pane: "rsi-pane",
     },
-    { type: 'Volume', seriesId: 'BTC-USD', pane: 'volume-pane' },
+    { type: "Volume", seriesId: "BTC-USD", pane: "volume-pane" },
   ],
-})
+});
 ```
 
 Programmatic pane management:
 
 ```ts
-chart.addPane({ stretchFactor: 1, minHeight: 60, label: 'Custom' })
-chart.removePane('rsi-pane')
-chart.swapPanes('rsi-pane', 'volume-pane')
+chart.addPane({ stretchFactor: 1, minHeight: 60, label: "Custom" });
+chart.removePane("rsi-pane");
+chart.swapPanes("rsi-pane", "volume-pane");
 
 // In CSS pixels: the chart with its axes, and all panes below it.
-const { mainHeight, indicatorHeight } = chart.getPaneLayout()
+const { mainHeight, indicatorHeight } = chart.getPaneLayout();
 ```
 
 Heights are computed via stretch factors (responsive to container resize). Dragging a separator adjusts adjacent pane stretch factors. Legacy `'separate'` pane behavior continues to work unchanged.
@@ -460,14 +460,14 @@ chart.setOptions({
     },
     kineticScroll: { touch: true, mouse: true },
   },
-})
+});
 ```
 
 ### Programmatic navigation
 
 ```ts
-chart.fitContent()
-chart.scrollToPosition(barIndex, true) // animated scroll
+chart.fitContent();
+chart.scrollToPosition(barIndex, true); // animated scroll
 ```
 
 ## Theming
@@ -479,11 +479,11 @@ Provide partial theme input and override only what you need:
 ```ts
 chart.setOptions({
   theme: {
-    background: '#090b10',
-    axisText: '#9aa4b2',
-    hudBg: 'rgba(5, 8, 13, 0.88)',
-    hudText: '#e6edf7',
-    fontFamilyMono: 'IBM Plex Mono, ui-monospace, monospace',
+    background: "#090b10",
+    axisText: "#9aa4b2",
+    hudBg: "rgba(5, 8, 13, 0.88)",
+    hudText: "#e6edf7",
+    fontFamilyMono: "IBM Plex Mono, ui-monospace, monospace",
     fontSizeAxis: 11,
     fontSizeHud: 12,
     layout: {
@@ -494,13 +494,13 @@ chart.setOptions({
     },
     indicator: {
       macd: {
-        signal: '#f59e0b',
-        histogramUp: '#22c55e',
-        histogramDown: '#ef4444',
+        signal: "#f59e0b",
+        histogramUp: "#22c55e",
+        histogramDown: "#ef4444",
       },
     },
   },
-})
+});
 ```
 
 Theme updates are supported at runtime and trigger only the relevant overlay/UI redraw paths.
@@ -509,26 +509,26 @@ Theme updates are supported at runtime and trigger only the relevant overlay/UI 
 
 All of these are optional. Without them the chart looks the way it did before they existed.
 
-| Field | What it does | Default |
-| --- | --- | --- |
-| `fontFamilyLabel` | Face of words and dates: the time axis, titles of price lines, marker texts | `fontFamilyMono` |
-| `fontSizeLabel` | Their size in CSS pixels | one less than `fontSizeAxis` |
-| `axisLabelText` | Text on the filled tags of the price axis | white on the last price, `axisBackground` on the others |
-| `layout.labelHeight` | Height of those tags | `16` |
-| `layout.labelRadius` | Corners of the tags on both axes and of the crosshair's | `0` |
-| `layout.gridColumns` | `0` leaves out the vertical lines and the line above the time axis | `8` |
-| `layout.indicatorTitles` | `false` when your app shows the names of its indicators itself | `true` |
-| `layout.indicatorPanes` | `'grow'` gives the panes under the chart more height the more there are: 24% for one and 16% for each more, up to 56%, until somebody drags the divider | `'fixed'`, 28% for all of them |
-| `indicator.supertrend.up` | `'line'` draws SuperTrend and Parabolic SAR in the colour of the indicator, on both sides of the price | a colour |
+| Field                     | What it does                                                                                                                                            | Default                                                 |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `fontFamilyLabel`         | Face of words and dates: the time axis, titles of price lines, marker texts                                                                             | `fontFamilyMono`                                        |
+| `fontSizeLabel`           | Their size in CSS pixels                                                                                                                                | one less than `fontSizeAxis`                            |
+| `axisLabelText`           | Text on the filled tags of the price axis                                                                                                               | white on the last price, `axisBackground` on the others |
+| `layout.labelHeight`      | Height of those tags                                                                                                                                    | `16`                                                    |
+| `layout.labelRadius`      | Corners of the tags on both axes and of the crosshair's                                                                                                 | `0`                                                     |
+| `layout.gridColumns`      | `0` leaves out the vertical lines and the line above the time axis                                                                                      | `8`                                                     |
+| `layout.indicatorTitles`  | `false` when your app shows the names of its indicators itself                                                                                          | `true`                                                  |
+| `layout.indicatorPanes`   | `'grow'` gives the panes under the chart more height the more there are: 24% for one and 16% for each more, up to 56%, until somebody drags the divider | `'fixed'`, 28% for all of them                          |
+| `indicator.supertrend.up` | `'line'` draws SuperTrend and Parabolic SAR in the colour of the indicator, on both sides of the price                                                  | a colour                                                |
 
 A price line can carry its title as a solid tag next to the axis: `{ price, color, title: 'Entry', titleChip: true }`.
 
 ### Theme presets
 
 ```ts
-import { getThemePreset } from '@pairlens/fast-financial-charts'
+import { getThemePreset } from "@pairlens/fast-financial-charts";
 
-chart.setOptions({ theme: getThemePreset('light') }) // or 'dark'
+chart.setOptions({ theme: getThemePreset("light") }); // or 'dark'
 ```
 
 ## Localization
@@ -536,12 +536,12 @@ chart.setOptions({ theme: getThemePreset('light') }) // or 'dark'
 ```ts
 chart.setOptions({
   localization: {
-    locale: 'de-DE',
+    locale: "de-DE",
     priceFormatter: (price) =>
-      price.toLocaleString('de-DE', { minimumFractionDigits: 2 }),
-    timeFormatter: (ts) => new Date(ts).toLocaleString('de-DE'),
+      price.toLocaleString("de-DE", { minimumFractionDigits: 2 }),
+    timeFormatter: (ts) => new Date(ts).toLocaleString("de-DE"),
   },
-})
+});
 ```
 
 `locale` picks the month names on the time axis, and `timeFormatter` formats the
@@ -552,18 +552,18 @@ which gets the timestamp plus the kind of calendar boundary the tick sits on:
 chart.setOptions({
   timeScale: {
     tickMarkFormatter: (ts, tickType) => {
-      const date = new Date(ts)
-      if (tickType === 'year') return `FY${date.getFullYear()}`
-      if (tickType === 'month')
-        return date.toLocaleString('en', { month: 'long' })
-      if (tickType === 'day') return `${date.getDate()}`
-      return date.toLocaleTimeString('en', {
-        hour: '2-digit',
-        minute: '2-digit',
-      })
+      const date = new Date(ts);
+      if (tickType === "year") return `FY${date.getFullYear()}`;
+      if (tickType === "month")
+        return date.toLocaleString("en", { month: "long" });
+      if (tickType === "day") return `${date.getDate()}`;
+      return date.toLocaleTimeString("en", {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
     },
   },
-})
+});
 ```
 
 Ticks land on calendar boundaries (year, month, day, hour, minute) and each
@@ -580,25 +580,25 @@ The library ships no CSS and draws no buttons. Toolbars, readouts and menus are 
 
 What happens on the chart:
 
-| Callback | When |
-| --- | --- |
-| `onClick(params)`, `onDblClick(params)` | A press, with its time, its price and the bar there |
-| `onContextMenu(payload)` | A right-click, with where it was and what is there |
-| `onCrosshairMove(params)`, `onHudUpdate(payload)` | Every move of the pointer |
-| `onVisibleTimeRangeChange(payload)` | The bars on screen are others |
-| `onSizeChange(payload)` | The chart got another size |
-| `onRequestTextInput(id, text)` | A text was placed or double-clicked: ask for its words |
-| `onSnapshot(state)` | What the chart shows has changed, at most every `snapshotThrottleMs` |
-| `onEvent(event)` | All of these and more, in one |
+| Callback                                          | When                                                                 |
+| ------------------------------------------------- | -------------------------------------------------------------------- |
+| `onClick(params)`, `onDblClick(params)`           | A press, with its time, its price and the bar there                  |
+| `onContextMenu(payload)`                          | A right-click, with where it was and what is there                   |
+| `onCrosshairMove(params)`, `onHudUpdate(payload)` | Every move of the pointer                                            |
+| `onVisibleTimeRangeChange(payload)`               | The bars on screen are others                                        |
+| `onSizeChange(payload)`                           | The chart got another size                                           |
+| `onRequestTextInput(id, text)`                    | A text was placed or double-clicked: ask for its words               |
+| `onSnapshot(state)`                               | What the chart shows has changed, at most every `snapshotThrottleMs` |
+| `onEvent(event)`                                  | All of these and more, in one                                        |
 
 What a toolbar or a readout stands on is `chart.state` and `chart.hud`. Both can be asked and listened to, and answer the same object until something is different:
 
 ```ts
-const { hud } = chart
+const { hud } = chart;
 hud.subscribe(() => {
-  const { hoveredBar } = hud.get()
-  readout.textContent = hoveredBar ? `${hoveredBar.close}` : ''
-})
+  const { hoveredBar } = hud.get();
+  readout.textContent = hoveredBar ? `${hoveredBar.close}` : "";
+});
 ```
 
 The wrappers build on these two: `useChartState` and `useChartHud` render your component when there is something new, and there is a place in the component for a readout, a bar on top and a context menu.
@@ -611,12 +611,12 @@ The chart is a stacking context of its own (`isolation: isolate`), so nothing in
 
 People draw, scroll and pick tools, and agents add indicators. So four options are not only yours:
 
-| Option | What the chart tells |
-| --- | --- |
-| `drawings` | `onDrawingsChange(next, reason)` |
-| `indicators` | `onIndicatorsChange(next)` |
-| `viewport` | `onViewportChange(next)` |
-| `activeTool` | `onActiveToolChange(tool)` |
+| Option       | What the chart tells             |
+| ------------ | -------------------------------- |
+| `drawings`   | `onDrawingsChange(next, reason)` |
+| `indicators` | `onIndicatorsChange(next)`       |
+| `viewport`   | `onViewportChange(next)`         |
+| `activeTool` | `onActiveToolChange(tool)`       |
 
 Leave them out and the chart keeps them. Setting one says what to show from now on, and does not hold it there: people can go on drawing.
 
@@ -627,25 +627,25 @@ To keep them in your app, store what the callback gives you and pass it back. A 
 ### Custom indicator
 
 ```ts
-import { forEachOnScreen } from '@pairlens/fast-financial-charts/indicators'
-import type { IndicatorDefinition } from '@pairlens/fast-financial-charts/types'
+import { forEachOnScreen } from "@pairlens/fast-financial-charts/indicators";
+import type { IndicatorDefinition } from "@pairlens/fast-financial-charts/types";
 
 const myIndicator: IndicatorDefinition = {
-  type: 'custom:my-indicator',
-  pane: 'overlay',
+  type: "custom:my-indicator",
+  pane: "overlay",
   compute: ({ bars }) => bars.map((b) => ({ ts: b.ts, value: b.close })),
   presenter: (context) => {
-    const { ctx, theme, priceToY } = context
-    ctx.strokeStyle = theme.axisText
-    ctx.beginPath()
+    const { ctx, theme, priceToY } = context;
+    ctx.strokeStyle = theme.axisText;
+    ctx.beginPath();
     forEachOnScreen(context, (point, x) => {
-      ctx.lineTo(x, priceToY(Number(point.value)))
-    })
-    ctx.stroke()
+      ctx.lineTo(x, priceToY(Number(point.value)));
+    });
+    ctx.stroke();
   },
-}
+};
 
-createChart(element, { ...options, plugins: { indicators: [myIndicator] } })
+createChart(element, { ...options, plugins: { indicators: [myIndicator] } });
 ```
 
 `priceToY` is the scale the candles are drawn on. Use it for anything that is a price, and the indicator stays on the candles on a logarithmic, percentage or inverted axis, with `scaleMargins`, and while somebody drags the axis. A value that is not a price (an oscillator in a pane of its own) needs a range of its own.
@@ -660,14 +660,14 @@ Two helpers from `/indicators` keep a presenter fast on a long history:
 The `DrawingShapeDefinition` interface provides full control over creation, hit-testing, handle layout, and drag behavior:
 
 ```ts
-import type { DrawingShapeDefinition } from '@pairlens/fast-financial-charts/types'
+import type { DrawingShapeDefinition } from "@pairlens/fast-financial-charts/types";
 
 const rayShape: DrawingShapeDefinition = {
-  type: 'custom:ray',
+  type: "custom:ray",
   createDefault: ({ id, point }) => ({
     id,
-    type: 'custom:ray',
-    color: '#22c55e',
+    type: "custom:ray",
+    color: "#22c55e",
     lineWidth: 1,
     visible: true,
     points: [point, point],
@@ -679,41 +679,41 @@ const rayShape: DrawingShapeDefinition = {
   // onDrag(drawing, point) => DrawingObject
   // onShift(drawing, deltaTs, deltaPrice) => DrawingObject
   // onHandleResize(drawing, handleId, point) => DrawingObject
-}
+};
 
-createChart(element, { ...options, plugins: { drawings: [rayShape] } })
+createChart(element, { ...options, plugins: { drawings: [rayShape] } });
 ```
 
 ### Series primitives
 
 Attach custom Canvas2D rendering to a series, on one of four layers:
 
-| `zOrder` | Where it is drawn |
-| --- | --- |
-| `behindGrid` | on the background, under the grid lines |
-| `behindSeries` | over the grid lines, under the candles and the volume |
+| `zOrder`                | Where it is drawn                                       |
+| ----------------------- | ------------------------------------------------------- |
+| `behindGrid`            | on the background, under the grid lines                 |
+| `behindSeries`          | over the grid lines, under the candles and the volume   |
 | `afterSeries` (default) | over the candles and the indicators, under the drawings |
-| `topmost` | over the drawings |
+| `topmost`               | over the drawings                                       |
 
 Primitives can render in the chart pane, price axis, and/or time axis. An axis renderer has its 0, 0 in the top left corner of that axis, and is drawn over it on every layer.
 
 ```ts
-import type { SeriesPrimitiveInput } from '@pairlens/fast-financial-charts/types'
+import type { SeriesPrimitiveInput } from "@pairlens/fast-financial-charts/types";
 
 const volumeProfile: SeriesPrimitiveInput = {
-  seriesId: 'BTC-USD',
-  zOrder: 'behindSeries',
+  seriesId: "BTC-USD",
+  zOrder: "behindSeries",
   paneRenderer: ({ ctx, width, height, bars, coords }) => {
     // Custom Canvas2D drawing with full coordinate helpers
     for (const bar of bars) {
-      const x = coords.indexToX(bars.indexOf(bar))
-      const y = coords.priceToY(bar.close)
+      const x = coords.indexToX(bars.indexOf(bar));
+      const y = coords.priceToY(bar.close);
       // ... draw volume profile bars
     }
   },
-}
+};
 
-createChart(element, { ...options, plugins: { primitives: [volumeProfile] } })
+createChart(element, { ...options, plugins: { primitives: [volumeProfile] } });
 ```
 
 A primitive is drawn with the chart, so it follows every pan, zoom and tick. When only its own data changed, call `chart.redraw()`.
@@ -727,36 +727,40 @@ Coordinate helpers available: `priceToY`, `indexToX`, `timeToX`, `yToPrice`, `xT
 Define entirely new series types with custom data formats and Canvas2D rendering. Custom series don't modify the WebGL pipeline: they render as Canvas2D overlays.
 
 ```ts
-import type { CustomSeriesDefinition } from '@pairlens/fast-financial-charts/types'
+import type { CustomSeriesDefinition } from "@pairlens/fast-financial-charts/types";
 
 const heatmapDef: CustomSeriesDefinition = {
-  type: 'custom:heatmap',
-  label: 'Heatmap',
+  type: "custom:heatmap",
+  label: "Heatmap",
   renderer: ({ ctx, visibleBars, coords, color }) => {
     for (const bar of visibleBars) {
-      const x = coords.timeToX(bar.ts)
-      if (x === null) continue
-      const y = coords.priceToY(bar.value as number)
-      const intensity = bar.intensity as number
-      ctx.fillStyle = `rgba(255, 0, 0, ${intensity})`
-      ctx.fillRect(x - 3, y - 3, 6, 6)
+      const x = coords.timeToX(bar.ts);
+      if (x === null) continue;
+      const y = coords.priceToY(bar.value as number);
+      const intensity = bar.intensity as number;
+      ctx.fillStyle = `rgba(255, 0, 0, ${intensity})`;
+      ctx.fillRect(x - 3, y - 3, 6, 6);
     }
   },
   priceRange: (bars) => {
-    const values = bars.map((b) => b.value as number).filter(Boolean)
-    return values.length ? { min: Math.min(...values), max: Math.max(...values) } : null
+    const values = bars.map((b) => b.value as number).filter(Boolean);
+    return values.length
+      ? { min: Math.min(...values), max: Math.max(...values) }
+      : null;
   },
-}
+};
 
 createChart(element, {
   ...options,
   plugins: { customSeries: [heatmapDef] },
-  customSeries: [{
-    id: 'heat-1',
-    type: 'custom:heatmap',
-    bars: [{ ts: 1700000000000, value: 64000, intensity: 0.8 }],
-  }],
-})
+  customSeries: [
+    {
+      id: "heat-1",
+      type: "custom:heatmap",
+      bars: [{ ts: 1700000000000, value: 64000, intensity: 0.8 }],
+    },
+  ],
+});
 ```
 
 The bars of a custom series are placed by their time. They may start later than the candles, have gaps, or go on after the last candle. `visibleBars` are the ones on screen, `coords.timeToX(ts)` answers for every time, and `coords.indexToX(visibleStartIndex + i)` is where `visibleBars[i]` stands.
@@ -768,10 +772,10 @@ Custom series support optional `compute()` preprocessing, custom `priceRange()` 
 Convert between data space and pixel coordinates:
 
 ```ts
-const y = chart.priceToCoordinate(64000) // price → Y pixel
-const price = chart.coordinateToPrice(150) // Y pixel → price
-const x = chart.timeToCoordinate(ts) // timestamp → X pixel
-const ts = chart.coordinateToTime(300) // X pixel → timestamp
+const y = chart.priceToCoordinate(64000); // price → Y pixel
+const price = chart.coordinateToPrice(150); // Y pixel → price
+const x = chart.timeToCoordinate(ts); // timestamp → X pixel
+const ts = chart.coordinateToTime(300); // X pixel → timestamp
 ```
 
 Right of the last bar `coordinateToTime` answers when the bar there will open. `null` means that the chart has no bars.
@@ -779,11 +783,11 @@ Right of the last bar `coordinateToTime` answers when the bar there will open. `
 ## Data Read-Back APIs
 
 ```ts
-const bars = chart.data('BTC-USD') // all bars for series
-const bar = chart.dataByIndex(42, 'BTC-USD') // specific bar by index
-const removed = chart.pop(10, 'BTC-USD') // remove last 10 bars
-const order = chart.seriesOrder() // rendering order
-chart.setSeriesOrder(['ETH-USD', 'BTC-USD']) // reorder series
+const bars = chart.data("BTC-USD"); // all bars for series
+const bar = chart.dataByIndex(42, "BTC-USD"); // specific bar by index
+const removed = chart.pop(10, "BTC-USD"); // remove last 10 bars
+const order = chart.seriesOrder(); // rendering order
+chart.setSeriesOrder(["ETH-USD", "BTC-USD"]); // reorder series
 ```
 
 ## AI / MCP Integration
@@ -791,16 +795,16 @@ chart.setSeriesOrder(['ETH-USD', 'BTC-USD']) // reorder series
 The package exposes an MCP-compatible tools layer:
 
 ```ts
-import { createChartMcpAdapter } from '@pairlens/fast-financial-charts/mcp'
+import { createChartMcpAdapter } from "@pairlens/fast-financial-charts/mcp";
 
-const mcp = createChartMcpAdapter(chart)
-const schema = mcp.getSchema()
+const mcp = createChartMcpAdapter(chart);
+const schema = mcp.getSchema();
 
-await mcp.execute('addIndicator', {
-  type: 'RSI',
-  seriesId: 'BTC-USD',
+await mcp.execute("addIndicator", {
+  type: "RSI",
+  seriesId: "BTC-USD",
   params: { period: 14 },
-})
+});
 ```
 
 53 MCP tools organized by category:
@@ -824,13 +828,13 @@ An agent has no callback, so the chart writes down what it subscribes to and
 tells it when asked:
 
 ```ts
-await mcp.execute('subscribeEvents', {
-  events: ['click', 'drawingsChange', 'indicatorComputeComplete'],
-})
+await mcp.execute("subscribeEvents", {
+  events: ["click", "drawingsChange", "indicatorComputeComplete"],
+});
 // { subscriptionId: 'sub_4k2j9xa' }
 
 // Later, as often as it likes:
-await mcp.execute('getEvents', {})
+await mcp.execute("getEvents", {});
 // { events: [{ type, payload, at, count }, ...], missed: 0 }
 ```
 
@@ -855,30 +859,37 @@ What the packages for React, Svelte and Solid do is little, and the core has wha
 
 ```vue
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, shallowRef, toRaw, useTemplateRef, watch } from 'vue'
-import { createChart, diffOptions } from '@pairlens/fast-financial-charts'
-import type { Chart, ChartOptions } from '@pairlens/fast-financial-charts'
+import {
+  onBeforeUnmount,
+  onMounted,
+  shallowRef,
+  toRaw,
+  useTemplateRef,
+  watch,
+} from "vue";
+import { createChart, diffOptions } from "@pairlens/fast-financial-charts";
+import type { Chart, ChartOptions } from "@pairlens/fast-financial-charts";
 
-const { options } = defineProps<{ options: ChartOptions }>()
+const { options } = defineProps<{ options: ChartOptions }>();
 
-const host = useTemplateRef<HTMLDivElement>('host')
-const chart = shallowRef<Chart>()
-defineExpose({ chart })
+const host = useTemplateRef<HTMLDivElement>("host");
+const chart = shallowRef<Chart>();
+defineExpose({ chart });
 
-let given: ChartOptions
+let given: ChartOptions;
 onMounted(() => {
-  given = toRaw(options)
-  chart.value = createChart(host.value!, given)
-})
+  given = toRaw(options);
+  chart.value = createChart(host.value!, given);
+});
 watch(
   () => options,
   (now) => {
-    const patch = diffOptions(given, toRaw(now))
-    given = toRaw(now)
-    if (patch) chart.value?.setOptions(patch)
+    const patch = diffOptions(given, toRaw(now));
+    given = toRaw(now);
+    if (patch) chart.value?.setOptions(patch);
   },
-)
-onBeforeUnmount(() => chart.value?.destroy())
+);
+onBeforeUnmount(() => chart.value?.destroy());
 </script>
 
 <template>
@@ -887,7 +898,10 @@ onBeforeUnmount(() => chart.value?.destroy())
 ```
 
 ```vue
-<PairChart :options="{ series: [{ id: 'BTC-USD', bars }], timeframe: '1h' }" style="height: 420px" />
+<PairChart
+  :options="{ series: [{ id: 'BTC-USD', bars }], timeframe: '1h' }"
+  style="height: 420px"
+/>
 ```
 
 Three things to get right in any framework:
@@ -927,17 +941,17 @@ React, Svelte and Solid are packages of their own around `createChart`.
 
 The engine itself is a conductor. Each of its parts does one thing and knows only what it is given, so it can be read, and tested, by itself (`packages/core/src/core/engine/`):
 
-| Part | What it does |
-| --- | --- |
-| `chart-engine.ts` | Holds the parts together. Options, data, commands and events come in here |
-| `plot.ts` | Where things are: pixels to bars and prices, and back |
-| `viewport-motion.ts` | Pan, throw, zoom and scroll along the time axis |
-| `drawing-editor.ts`, `drawing-history.ts` | Making and moving drawings, undo and redo |
-| `input/` | Pointer, touch, wheel and keys |
-| `paint/` | Which layer is drawn again, in which order |
-| `chart-layers.ts` | The canvases: sizes, clearing, screenshots |
-| `chart-indicators.ts` | When indicators are computed, in the worker or by the host |
-| `chart-store.ts`, `command-bus.ts` | State, and the commands that change it |
+| Part                                      | What it does                                                              |
+| ----------------------------------------- | ------------------------------------------------------------------------- |
+| `chart-engine.ts`                         | Holds the parts together. Options, data, commands and events come in here |
+| `plot.ts`                                 | Where things are: pixels to bars and prices, and back                     |
+| `viewport-motion.ts`                      | Pan, throw, zoom and scroll along the time axis                           |
+| `drawing-editor.ts`, `drawing-history.ts` | Making and moving drawings, undo and redo                                 |
+| `input/`                                  | Pointer, touch, wheel and keys                                            |
+| `paint/`                                  | Which layer is drawn again, in which order                                |
+| `chart-layers.ts`                         | The canvases: sizes, clearing, screenshots                                |
+| `chart-indicators.ts`                     | When indicators are computed, in the worker or by the host                |
+| `chart-store.ts`, `command-bus.ts`        | State, and the commands that change it                                    |
 
 High-level pipeline:
 
@@ -960,13 +974,13 @@ From back to front:
 - UI canvas (Canvas2D): the crosshair, handles and hover.
 - Indicator canvas and indicator UI canvas (Canvas2D): the panes below the chart and the crosshair on them.
 
-| What happens | What is drawn again |
-| --- | --- |
-| Pan, zoom, new bars, a dragged axis | Everything |
-| A tick inside the last bar | Series, overlay |
-| New indicator values | Overlay, panes |
-| Bid and ask, a drawing, a price line | Overlay |
-| The pointer moves | UI |
+| What happens                         | What is drawn again |
+| ------------------------------------ | ------------------- |
+| Pan, zoom, new bars, a dragged axis  | Everything          |
+| A tick inside the last bar           | Series, overlay     |
+| New indicator values                 | Overlay, panes      |
+| Bid and ask, a drawing, a price line | Overlay             |
+| The pointer moves                    | UI                  |
 
 With a primitive behind the candles the grid canvas goes along with the overlay.
 
