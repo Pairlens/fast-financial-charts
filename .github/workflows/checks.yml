@@ -10,6 +10,7 @@ permissions:
 jobs:
   packages:
     runs-on: ubuntu-latest
+    timeout-minutes: 15 # they take about two
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
@@ -31,6 +32,7 @@ jobs:
 
   browser:
     runs-on: ubuntu-latest
+    timeout-minutes: 15 # they take about two
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2

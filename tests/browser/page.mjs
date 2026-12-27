@@ -64,14 +64,17 @@ const serveAngular = async (root) => {
   const options = ['--port=0', '--no-live-reload', '--no-watch']
   const server = spawn(process.execPath, [NG, 'serve', ...options], {
     cwd: root,
+    // On GitHub it colors what it says, the middle of the address too.
+    env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' },
     stdio: ['ignore', 'pipe', 'inherit'],
   })
   let said = ''
-  for await (const [words] of on(server.stdout, 'data')) {
+  for await (const [words] of on(server.stdout, 'data', { close: ['end'] })) {
     said += words
     const [url] = /http:\/\/localhost:\d+\//.exec(said) ?? []
     if (url) return { url, stop: () => server.kill() }
   }
+  throw new Error(`ng serve ended without an address:\n${said}`)
 }
 
 /** A page of its own, with everything it complains about. */
