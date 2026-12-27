@@ -1,12 +1,13 @@
 export * from './types'
 export { createChart } from './core/chart'
-export { diffOptions } from './core/options/diff-options'
 export {
   DARK_THEME_TOKENS,
   LIGHT_THEME_TOKENS,
   getThemePreset,
 } from './core/theme/tokens'
 export type { ThemePreset } from './core/theme/tokens'
+export { transformBarsForChartType } from './core/data/price-transforms'
+export type { PriceTransformChartType } from './core/data/price-transforms'
 export {
   barIndexAtRatio,
   getVisibleBars,

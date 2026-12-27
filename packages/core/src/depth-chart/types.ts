@@ -76,5 +76,7 @@ export type DepthChartOptions = {
 export type DepthChartHandle = {
   /** Changes the options that are given and leaves the others as they are. */
   setOptions: (options: Partial<DepthChartOptions>) => void
+  /** For a component around it: takes all of its options, as often as it renders. */
+  sync: (options: DepthChartOptions) => void
   destroy: () => void
 }

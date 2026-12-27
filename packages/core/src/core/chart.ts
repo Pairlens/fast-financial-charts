@@ -53,6 +53,7 @@ export const createChart = (
   // nothing here, and the engine with all its bars is not held by them.
   return {
     setOptions: (patch) => engine?.setOptions(patch),
+    sync: (options) => engine?.sync(options),
     destroy: () => {
       if (!engine) return
       last = engine.getSnapshot()

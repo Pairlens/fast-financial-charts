@@ -51,6 +51,7 @@ What comes back is the `Chart`. A wrapper hands you the same object.
 | | |
 | --- | --- |
 | `setOptions(some)` | Changes the options you give and leaves the others as they are. One that is `undefined` goes back to its default |
+| `sync(options)` | For a component around a chart: takes all of its options, as often as it renders, and changes only what is new in them |
 | `applyTick`, `applyTicks`, `appendBar` | Prices as they come in |
 | `state` | What the chart shows: window, indicators, drawings, tool. `state.get()` and `state.subscribe(listener)` |
 | `hud` | What is under the pointer, new at most once per frame. `hud.get()` and `hud.subscribe(listener)` |
@@ -127,6 +128,7 @@ The last four are time-independent: they transform OHLC candles into synthetic
 bricks, lines, segments or columns, then render through the candle instance
 path. The transforms are pure functions with classic defaults, so no
 configuration is required to get a conventional chart.
+`transformBarsForChartType(bars, 'renko')` gives you the same bars.
 
 ## Price Scale Modes
 
@@ -620,7 +622,7 @@ People draw, scroll and pick tools, and agents add indicators. So four options a
 
 Leave them out and the chart keeps them. Setting one says what to show from now on, and does not hold it there: people can go on drawing.
 
-To keep them in your app, store what the callback gives you and pass it back. A callback tells what the chart or its user changed and never what you have just set, so this does not go round in circles. An answer that comes late, while somebody is still dragging, is recognized and does not pull the chart back.
+To keep them in your app, store what the callback gives you. A callback tells what the chart or its user changed and never what you have just set, so passing it back does not go round in circles. In React, Svelte and Solid it comes back with the next render. When that is late, while somebody is still dragging, the chart knows it as its own words and stays where it is. `chart.setOptions` has no such second thoughts: it always shows what you give it.
 
 ## Extensibility: Indicators and Drawings
 
@@ -851,12 +853,12 @@ Runtime validation rejects malformed payloads for deterministic tool execution.
 
 ## A wrapper for another framework
 
-What the packages for React, Svelte and Solid do is little, and the core has what it takes: `createChart`, `setOptions`, and `diffOptions`, which compares two sets of options and answers only what is different (or nothing). This is the whole of it for Vue 3:
+What the packages for React, Svelte and Solid do is little, and the core has what it takes: `createChart`, `destroy`, and `sync`, which takes all the options after every render and finds out by itself what is new in them. This is the whole of it for Vue 3:
 
 ```vue
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, shallowRef, toRaw, useTemplateRef, watch } from 'vue'
-import { createChart, diffOptions } from '@pairlens/fast-financial-charts'
+import { createChart } from '@pairlens/fast-financial-charts'
 import type { Chart, ChartOptions } from '@pairlens/fast-financial-charts'
 
 const { options } = defineProps<{ options: ChartOptions }>()
@@ -865,18 +867,12 @@ const host = useTemplateRef<HTMLDivElement>('host')
 const chart = shallowRef<Chart>()
 defineExpose({ chart })
 
-let given: ChartOptions
 onMounted(() => {
-  given = toRaw(options)
-  chart.value = createChart(host.value!, given)
+  chart.value = createChart(host.value!, toRaw(options))
 })
 watch(
   () => options,
-  (now) => {
-    const patch = diffOptions(given, toRaw(now))
-    given = toRaw(now)
-    if (patch) chart.value?.setOptions(patch)
-  },
+  (now) => chart.value?.sync(toRaw(now)),
 )
 onBeforeUnmount(() => chart.value?.destroy())
 </script>

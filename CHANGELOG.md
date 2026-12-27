@@ -27,8 +27,13 @@ There is an [upgrade guide](docs/UPGRADE-3.0.md).
   signals and stores. It renders on a server too.
 
 - **`chart.state` and `chart.hud`** can be asked and listened to: what the chart
-  shows, and what is under the pointer. That and `diffOptions` is what a wrapper
-  for another framework needs. The API guide has one for Vue in 40 lines.
+  shows, and what is under the pointer. `chart.sync` takes all the options of a
+  component after every render and changes only what is new in them. That is what
+  a wrapper for another framework needs, and the API guide has one for Vue in 30
+  lines.
+
+- **`transformBarsForChartType`** gives you the bricks, lines and columns that
+  Renko, line break, kagi and point and figure charts are drawn from.
 
 - **`onIndicatorsChange`** tells which indicators there are when an agent or a
   command has changed them.

@@ -49,7 +49,7 @@ A chart that fills its element: give that a height.
 <script lang="ts">
   import { untrack } from 'svelte'
   import type { Attachment } from 'svelte/attachments'
-  import { createChart, diffOptions } from '@pairlens/fast-financial-charts'
+  import { createChart } from '@pairlens/fast-financial-charts'
   import { provideChart } from './chart-context.js'
   import ContextMenu from './ContextMenu.svelte'
   import Hud from './Hud.svelte'
@@ -113,15 +113,13 @@ A chart that fills its element: give that a height.
   })
 
   let made = $state.raw<Chart | null>(null)
-  let given: ChartOptions
 
   provideChart(() => made!)
 
   const mount: Attachment<HTMLDivElement> = (host) =>
     // Made once. What changes later is the work of the effect below.
     untrack(() => {
-      given = options
-      const mounted = createChart(host, given)
+      const mounted = createChart(host, options)
       made = mounted
       chart = mounted
       const cleanUp = onReady?.(mounted)
@@ -132,13 +130,8 @@ A chart that fills its element: give that a height.
       }
     })
 
-  $effect(() => {
-    const next = options
-    if (!made || next === given) return
-    const patch = diffOptions(given, next)
-    given = next
-    if (patch) made.setOptions(patch)
-  })
+  // The chart finds out by itself what is new in them.
+  $effect(() => made?.sync(options))
 </script>
 
 <div class={className} {style}>

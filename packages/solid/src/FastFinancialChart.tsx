@@ -7,7 +7,7 @@ import {
   onFlush,
   onSettled,
 } from 'solid-js'
-import { createChart, diffOptions } from '@pairlens/fast-financial-charts'
+import { createChart } from '@pairlens/fast-financial-charts'
 
 import { ChartContext } from './chart-context'
 import { ContextMenu, Hud, TopBar } from './overlays'
@@ -56,7 +56,7 @@ const give = (ref: JSX.Ref<Chart>, chart: Chart): void => {
 /** A chart that fills its element: give that a height. */
 export const FastFinancialChart = (props: FastFinancialChartProps): Element => {
   let host!: HTMLDivElement
-  let mounted: { chart: Chart; options: ChartOptions } | undefined
+  let mounted: Chart | undefined
   const [chart, setChart] = createSignal<Chart>()
 
   // Each by itself, so that scrolling does not go through the bars again.
@@ -107,9 +107,8 @@ export const FastFinancialChart = (props: FastFinancialChartProps): Element => {
   }))
 
   onSettled(() => {
-    const given = options()
-    const made = createChart(host, given)
-    mounted = { chart: made, options: given }
+    const made = createChart(host, options())
+    mounted = made
     setChart(made)
     give(props.ref, made)
     const cleanUp = props.onReady?.(made)
@@ -121,13 +120,10 @@ export const FastFinancialChart = (props: FastFinancialChartProps): Element => {
   })
 
   createEffect(options, (next) => {
-    if (!mounted || mounted.options === next) return
-    const patch = diffOptions(mounted.options, next)
-    mounted.options = next
-    if (!patch) return
     isChanging = true
     try {
-      mounted.chart.setOptions(patch)
+      // The chart finds out by itself what is new in them.
+      mounted?.sync(next)
     } finally {
       isChanging = false
     }

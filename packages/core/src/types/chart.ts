@@ -45,6 +45,13 @@ export type Chart = {
    * that is `undefined` goes back to its default.
    */
   setOptions: (options: Partial<ChartOptions>) => void
+  /**
+   * For a component around a chart: takes all of its options, as often as it
+   * renders. New objects that say what the last ones did change nothing, one
+   * that is not in there any more goes back to its default, and what the chart
+   * has told of itself may come back late.
+   */
+  sync: (options: ChartOptions) => void
   /** Takes the chart off the page and gives everything back. */
   destroy: () => void
 

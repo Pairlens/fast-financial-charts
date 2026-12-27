@@ -22,14 +22,15 @@ afterEach(() => {
 const bars = makeBars(200)
 const last = bars[199]
 
-const setUp = (options: Partial<ChartOptions> = {}) => {
+const setUp = (some: Partial<ChartOptions> = {}) => {
   const host = page.host()
-  const chart = createChart(host as unknown as HTMLElement, {
+  const options: ChartOptions = {
     series: [{ id: 'BTC', bars }],
     timeframe: '1m',
     performance: { indicatorWorker: false },
-    ...options,
-  })
+    ...some,
+  }
+  const chart = createChart(host as unknown as HTMLElement, options)
   open.add(chart)
   page.frame()
   const pointer = (type: string, x: number, y: number): void => {
@@ -46,7 +47,7 @@ const setUp = (options: Partial<ChartOptions> = {}) => {
       }),
     )
   }
-  return { host, chart, pointer }
+  return { host, chart, options, pointer }
 }
 
 const line = (id: string): DrawingObject => ({
@@ -259,24 +260,41 @@ describe('what the host hears', () => {
     expect(told).toEqual([chart.getSnapshot().viewport])
   })
 
-  test('an answer that comes late does not pull the chart back', () => {
-    const told: Array<Array<DrawingObject>> = []
-    const { chart } = setUp({
-      drawings: [],
-      onDrawingsChange: (next) => told.push(next),
-    })
-    const ids = () => chart.getSnapshot().drawings.map(({ id }) => id)
-    for (const id of ['a', 'b', 'c']) {
-      chart.executeCommand({ type: 'addDrawing', payload: line(id) })
+  describe('and hears them back', () => {
+    const draw = () => {
+      const told: Array<Array<DrawingObject>> = []
+      const { chart, options } = setUp({
+        drawings: [],
+        onDrawingsChange: (next) => told.push(next),
+      })
+      for (const id of ['a', 'b', 'c']) {
+        chart.executeCommand({ type: 'addDrawing', payload: line(id) })
+      }
+      return {
+        told,
+        chart,
+        render: (drawings: Array<DrawingObject>) =>
+          chart.sync({ ...options, drawings }),
+        ids: () => chart.getSnapshot().drawings.map(({ id }) => id),
+      }
     }
 
-    chart.setOptions({ drawings: told[1] })
-    expect(ids()).toEqual(['a', 'b', 'c'])
-    chart.setOptions({ drawings: told[2] })
+    test('late, from a component, without pulling the chart back', () => {
+      const { told, render, ids } = draw()
+      render(told[1])
+      expect(ids()).toEqual(['a', 'b', 'c'])
+      render(told[2])
 
-    // Once it has caught up, an older list is a wish: undo, for example.
-    chart.setOptions({ drawings: told[0] })
-    expect(ids()).toEqual(['a'])
+      // Once it has caught up, an older list is a wish: undo, for example.
+      render(told[0])
+      expect(ids()).toEqual(['a'])
+    })
+
+    test('from setOptions, which always means it', () => {
+      const { told, chart, ids } = draw()
+      chart.setOptions({ drawings: told[1] })
+      expect(ids()).toEqual(['a', 'b'])
+    })
   })
 
   test('of the last callback it gave', () => {
@@ -285,6 +303,37 @@ describe('what the host hears', () => {
     chart.setOptions({ onDrawingsChange: () => told.push('second') })
     chart.executeCommand({ type: 'addDrawing', payload: line('a') })
     expect(told).toEqual(['second'])
+  })
+})
+
+describe('sync', () => {
+  test('finds what is new in all the options of a component', () => {
+    const { chart, options } = setUp({ chartType: 'area' })
+    const written = () => ({ ...options, drawings: [line('a')] })
+    chart.sync(written())
+    chart.executeCommand({ type: 'addDrawing', payload: line('b') })
+    chart.executeCommand({
+      type: 'setChartType',
+      payload: { chartType: 'line' },
+    })
+
+    // Rendered again, and it says what it said before.
+    chart.sync(written())
+    expect(chart.getSnapshot().drawings).toHaveLength(2)
+    expect(chart.getSnapshot().chartType).toBe('line')
+
+    // One it does not have any more is the default again.
+    const { chartType: _, ...rest } = written()
+    chart.sync(rest)
+    expect(chart.getSnapshot().chartType).toBe('candles')
+    expect(chart.getSnapshot().drawings).toHaveLength(2)
+  })
+
+  test('leaves alone what setOptions has changed', () => {
+    const { chart, options } = setUp()
+    chart.setOptions({ activeTool: 'line' })
+    chart.sync({ ...options })
+    expect(chart.getSnapshot().activeTool).toBe('line')
   })
 })
 

@@ -10,6 +10,7 @@ import { EventLog } from '../mcp/event-log'
 import { sameSeries } from '../options/diff-options'
 import { sameContent } from '../options/same-content'
 import { PrimitiveRegistry } from '../primitives/registry'
+import { diffOptions } from '../options/diff-options'
 import { computeMultiPaneLayout } from '../render/pane-layout'
 import { attachContextLossHandler } from '../render/webgl/context'
 import { describeCapabilities } from './chart-capabilities'
@@ -89,6 +90,8 @@ export class ChartEngine {
   private readonly elements: ChartEngineElements
 
   private options: ChartOptions
+  /** All a component has given it the last time. */
+  private synced: ChartOptions
 
   /** The option that is being set: its callback stays silent about that. */
   private setting: keyof ChartOptions | null = null
@@ -165,6 +168,7 @@ export class ChartEngine {
   constructor({ elements, options }: ChartEngineInput) {
     this.elements = elements
     this.options = options
+    this.synced = options
     this.knownTool = options.activeTool ?? null
 
     this.store = new ChartStore(options)
@@ -467,6 +471,21 @@ export class ChartEngine {
    * there but undefined goes back to its default.
    */
   setOptions(patch: Partial<ChartOptions>): void {
+    this.change(patch, () => false)
+  }
+
+  sync(options: ChartOptions): void {
+    if (options === this.synced) return
+    const patch = diffOptions(this.synced, options)
+    this.synced = options
+    if (patch) this.change(patch, (told, value) => told.isAnswer(value))
+  }
+
+  private change(
+    patch: Partial<ChartOptions>,
+    /** Whether the host only hands back what the chart has told it. */
+    isAnswer: (told: ToldValues, value: unknown) => boolean,
+  ): void {
     const before = this.options
     this.options = { ...before, ...patch }
     const { options, store } = this
@@ -499,14 +518,14 @@ export class ChartEngine {
     if (given('timeframe')) store.setTimeframe(options.timeframe)
     if (given('series')) this.showSeries(options, true)
     const { indicators = [], drawings = [] } = options
-    if (given('indicators') && !this.told.indicators.isAnswer(indicators)) {
+    if (given('indicators') && !isAnswer(this.told.indicators, indicators)) {
       this.set('indicators', () => store.setIndicators(indicators))
     }
     if (given('timeframe') || given('series') || given('indicators')) {
       this.indicators.run()
     }
 
-    if (given('drawings') && !this.told.drawings.isAnswer(drawings)) {
+    if (given('drawings') && !isAnswer(this.told.drawings, drawings)) {
       this.set('drawings', () => {
         if (sameContent(drawings, store.getStateRef().drawings)) return
         store.setDrawings(drawings)
@@ -530,7 +549,10 @@ export class ChartEngine {
       this.paneManager.setPanes(options.panes ?? [])
       store.emitStateChange('panes')
     }
-    this.showWindow(patch, before)
+    const { viewport } = patch
+    if (!viewport || !isAnswer(this.told.viewport, viewport)) {
+      this.showWindow(patch, before)
+    }
   }
 
   /** Does something for the host, whose callback need not tell it of that. */
@@ -549,7 +571,6 @@ export class ChartEngine {
   ): void {
     const barsLength = this.plot.bars.length
     if (viewport) {
-      if (this.told.viewport.isAnswer(viewport)) return
       if (barsLength === 0) this.awaitedViewport = viewport
       this.set('viewport', () => {
         if (sameContent(this.store.getStateRef().viewport, viewport)) return

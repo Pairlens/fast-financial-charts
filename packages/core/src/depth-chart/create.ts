@@ -1,3 +1,4 @@
+import { diffOptions } from '../core/options/diff-options'
 import { DepthChartEngine } from './engine'
 import type { DepthChartHandle, DepthChartOptions } from './types'
 
@@ -29,8 +30,14 @@ export const createDepthChart = (
   }
   setOptions(options)
 
+  let synced = options
   return {
     setOptions,
+    sync: (all) => {
+      const patch = diffOptions(synced, all)
+      synced = all
+      if (patch) setOptions(patch)
+    },
     destroy: () => {
       isThere = false
       engine.destroy()

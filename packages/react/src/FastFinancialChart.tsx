@@ -1,7 +1,7 @@
 'use client'
 
 import { useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
-import { createChart, diffOptions } from '@pairlens/fast-financial-charts'
+import { createChart } from '@pairlens/fast-financial-charts'
 
 import { ChartContext } from './chart-context'
 import { ContextMenu, Hud, TopBar } from './overlays'
@@ -53,7 +53,7 @@ export function FastFinancialChart({
   ...options
 }: FastFinancialChartProps) {
   const host = useRef<HTMLDivElement>(null)
-  const mounted = useRef<{ chart: Chart; options: ChartOptions } | null>(null)
+  const mounted = useRef<Chart | null>(null)
   const [chart, setChart] = useState<Chart | null>(null)
 
   // Layout effects, so that the chart is there before anything is painted and
@@ -61,7 +61,7 @@ export function FastFinancialChart({
   // own: StrictMode, Fast Refresh and <Activity> run them again.
   useLayoutEffect(() => {
     const made = createChart(host.current!, options)
-    mounted.current = { chart: made, options }
+    mounted.current = made
     setChart(made)
     const cleanUp = onReady?.(made)
     return () => {
@@ -72,16 +72,10 @@ export function FastFinancialChart({
     }
   }, [])
 
-  useImperativeHandle(ref, () => mounted.current!.chart, [])
+  useImperativeHandle(ref, () => mounted.current!, [])
 
-  // After every render: what is new in the options is found by comparing them.
-  useLayoutEffect(() => {
-    const now = mounted.current
-    if (!now || now.options === options) return
-    const patch = diffOptions(now.options, options)
-    now.options = options
-    if (patch) now.chart.setOptions(patch)
-  })
+  // After every render. The chart finds out by itself what is new in them.
+  useLayoutEffect(() => mounted.current?.sync(options))
 
   return (
     <div className={className} style={style}>
