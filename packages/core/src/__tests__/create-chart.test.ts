@@ -160,10 +160,10 @@ describe('setOptions', () => {
   })
 
   test('indicators without an id keep theirs, and so their values', () => {
-    const ema = (length: number) => ({
+    const ema = (period: number) => ({
       type: 'EMA' as const,
       seriesId: 'BTC',
-      params: { length },
+      params: { period },
     })
     const { chart } = setUp({ indicators: [ema(20)] })
     const [{ id }] = chart.getSnapshot().indicators

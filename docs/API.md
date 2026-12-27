@@ -82,6 +82,8 @@ All of them are ES modules (ES2022) with type declarations. Bundlers need no con
 
 Indicators are computed in a Web Worker, which bundlers that know `new Worker(new URL(…, import.meta.url))` split off by themselves: Vite, webpack, Turbopack, Rspack, Parcel. Where the worker cannot start, because of a content policy for example, the page computes them itself. A policy that allows the worker has `worker-src 'self'`.
 
+Vite 7 and older lose the worker while you develop, because they move packages into one file first. The indicators work anyway, on the page. To have the worker there too, add `optimizeDeps: { exclude: ['@pairlens/fast-financial-charts'] }` to `vite.config`. Vite 8 needs nothing, and a build is right with every version.
+
 Every release is packed, installed into apps outside this repository, and used there with Node, Vite, esbuild and TypeScript 5, 6 and 7. [`publint --strict`](https://publint.dev) and [`are-the-types-wrong`](https://arethetypeswrong.github.io) pass clean.
 
 ## Entry points
