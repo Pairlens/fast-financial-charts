@@ -7,7 +7,7 @@ import {
   useState,
 } from 'react'
 
-import { FastChartContext } from './context'
+import { resolveTheme } from '../theme'
 import { FastFinancialChartCanvas } from './FastFinancialChartCanvas'
 import type { ReactNode } from 'react'
 import type {
@@ -102,14 +102,6 @@ export const FastFinancialChart = forwardRef<
   const [contextMenuPayload, setContextMenuPayload] =
     useState<ChartContextMenuPayload | null>(null)
 
-  const contextValue = useMemo(
-    () => ({
-      controller: null,
-      snapshot,
-    }),
-    [snapshot],
-  )
-
   // Hover/hudUpdate fan-out to the HUD subtree — deliberately NOT React state
   // here (see HudLayer). Listener set lives in a ref so handleEvent stays
   // referentially stable.
@@ -121,14 +113,17 @@ export const FastFinancialChart = forwardRef<
     }
   }, [])
 
-  const handleSnapshot = useCallback((next: ChartSnapshotLite) => {
-    setSnapshot(next)
-  }, [])
-
-  // The engine captures handleEvent once at construction; read props through
+  // The engine captures these handlers once at construction; read props through
   // a ref so events always see the latest render's props.
   const propsRef = useRef(props)
   propsRef.current = props
+
+  // About eight times a second while prices come in. Only the top bar shows
+  // any of it, so without one there is nothing to render.
+  const handleSnapshot = useCallback((next: ChartSnapshotLite) => {
+    if (propsRef.current.renderTopBar) setSnapshot(next)
+    propsRef.current.onSnapshot?.(next)
+  }, [])
 
   const handleEvent = useCallback((event: ChartEvent) => {
     const currentProps = propsRef.current
@@ -152,60 +147,60 @@ export const FastFinancialChart = forwardRef<
     currentProps.onEvent?.(event)
   }, [])
 
+  const menuZ = useMemo(() => resolveTheme(props.theme).menuZ, [props.theme])
+
   return (
-    <FastChartContext.Provider value={contextValue}>
-      <div
-        className={props.className}
-        onPointerDown={() => {
-          if (contextMenuPayload) {
-            setContextMenuPayload(null)
-          }
-        }}
-        style={{
-          ...props.style,
-          position: 'relative',
-        }}
-      >
-        {props.renderTopBar && snapshot ? (
-          <div style={{ position: 'absolute', left: 8, top: 8, zIndex: 40 }}>
-            {props.renderTopBar({
-              viewport: snapshot.viewport,
-              indicators: snapshot.indicators,
-              activeTool: snapshot.activeTool,
-            })}
-          </div>
-        ) : null}
+    <div
+      className={props.className}
+      onPointerDown={() => {
+        if (contextMenuPayload) {
+          setContextMenuPayload(null)
+        }
+      }}
+      style={{
+        ...props.style,
+        position: 'relative',
+      }}
+    >
+      {props.renderTopBar && snapshot ? (
+        <div style={{ position: 'absolute', left: 8, top: 8, zIndex: 40 }}>
+          {props.renderTopBar({
+            viewport: snapshot.viewport,
+            indicators: snapshot.indicators,
+            activeTool: snapshot.activeTool,
+          })}
+        </div>
+      ) : null}
 
-        <FastFinancialChartCanvas
-          {...props}
-          onDrawingsChange={props.onDrawingsChange}
-          onEvent={handleEvent}
-          onSnapshot={handleSnapshot}
-          onViewportChange={props.onViewportChange}
-          ref={ref}
+      <FastFinancialChartCanvas
+        {...props}
+        onDrawingsChange={props.onDrawingsChange}
+        onEvent={handleEvent}
+        onSnapshot={handleSnapshot}
+        onViewportChange={props.onViewportChange}
+        ref={ref}
+      />
+
+      {props.renderHud ? (
+        <HudLayer
+          subscribe={subscribeHud}
+          renderHud={props.renderHud}
+          resetKey={props.series?.[0]?.id}
         />
+      ) : null}
 
-        {props.renderHud ? (
-          <HudLayer
-            subscribe={subscribeHud}
-            renderHud={props.renderHud}
-            resetKey={props.series?.[0]?.id}
-          />
-        ) : null}
-
-        {props.renderContextMenu && contextMenuPayload ? (
-          <div
-            style={{
-              position: 'absolute',
-              left: contextMenuPayload.x,
-              top: contextMenuPayload.y,
-              zIndex: snapshot?.theme.menuZ ?? 50,
-            }}
-          >
-            {props.renderContextMenu(contextMenuPayload)}
-          </div>
-        ) : null}
-      </div>
-    </FastChartContext.Provider>
+      {props.renderContextMenu && contextMenuPayload ? (
+        <div
+          style={{
+            position: 'absolute',
+            left: contextMenuPayload.x,
+            top: contextMenuPayload.y,
+            zIndex: menuZ,
+          }}
+        >
+          {props.renderContextMenu(contextMenuPayload)}
+        </div>
+      ) : null}
+    </div>
   )
 })

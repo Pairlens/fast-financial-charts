@@ -12,6 +12,15 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Keyboard shortcuts go to one chart,** the one the pointer was on last. With
+  several charts on a page, undo and delete worked in all of them at once.
+
+- **A tick never changes a bar you passed in.** The chart replaces the last bar
+  in its own list.
+
+- **The controller of `onReady` is the one of the `ref`.** It keeps working when
+  React opens the chart a second time (StrictMode).
+
 - **One price scale for everything on the plot.** Candles, overlays, drawings,
   labels, the crosshair, hit tests and `priceToCoordinate` each worked out for
   themselves where a price is, and agreed only on a plain linear axis. They read
@@ -65,6 +74,46 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   bar on a percentage scale.
 
 - **`behindGrid` primitives are drawn.** The labels erased them.
+
+- **Indicators keep up with a fast feed.** Every tick put the calculation off by
+  another 90 ms, so with more than eleven a second it never came. Each indicator
+  runs by itself now, and a slow one of yours no longer holds up the others.
+
+- **Indicators do not blink.** The old line stays until new settings are
+  computed, and one failed calculation does not remove it.
+
+- **A tick after a gap opens the bar of its own time.** After half an hour
+  without a connection, thirty bars came one after another, each with the price
+  of now. Monthly bars end with the month, not after 30 days.
+
+- **No more dropped frames at 60 Hz.** With `maxFps: 60` a screen at 60 Hz
+  showed about two of every three.
+
+- **Closed charts give their WebGL context back.** Browsers hold about 16. After
+  that many charts had been opened, one still on screen went black.
+
+- **Dragging goes on outside the chart** until the button is released. A chart
+  that was held still before letting go stays there instead of flying off, and
+  the throw is as fast on a 120 Hz screen as on one at 60.
+
+- **The crosshair is under the pointer after the page has scrolled.**
+
+- **One faulty indicator, drawing, primitive or custom series no longer stops
+  the chart.** The rest is drawn, and the console names it once.
+
+- **`onSnapshot` is called.** The React component swallowed it. The last change
+  of a burst arrives too.
+
+- **`scrollToPosition` with animation takes its 300 ms.** It was there after a
+  few frames.
+
+- **Every CSS colour works for candles, lines and volume:** `#rgb`, `rgb()`,
+  names, `oklch()`. They came out black or not at all.
+
+- **An empty `series` clears the chart.** The last picture stayed.
+
+- **A cancelled touch does not break the next pinch,** and the right button no
+  longer counts as a click.
 
 ## 2.2.1
 

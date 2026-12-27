@@ -23,8 +23,8 @@ export const timeframeToMilliseconds = (timeframe: Timeframe): number => {
     case '1w':
       return 604_800_000
     case '1M':
-      // 30-day approximation — used only for bucketing/labels; exchanges own
-      // the true calendar-month candle boundaries.
+      // An average for labels and spacing. Where a month starts is a question
+      // for the calendar: see barStartFor.
       return 2_592_000_000
     default:
       return 60_000
@@ -36,37 +36,60 @@ export type TickAggregationResult = {
   appended: boolean
 }
 
+const monthStart = (ts: number): number => {
+  const date = new Date(ts)
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1)
+}
+
+/**
+ * The start of the bar a tick belongs to, counted from a bar that is there.
+ *
+ * Counted, not just "the next one": after an hour without trades, or without a
+ * connection, the tick opens the bar of its own minute.
+ */
+export const barStartFor = (
+  lastTs: number,
+  tickTs: number,
+  timeframe: Timeframe,
+): number => {
+  if (timeframe !== '1M') {
+    const length = timeframeToMilliseconds(timeframe)
+    return lastTs + Math.floor((tickTs - lastTs) / length) * length
+  }
+
+  // Months differ in length. An exchange that closes its days at another hour
+  // than midnight UTC starts them that much before or after the first.
+  const offset = lastTs - monthStart(lastTs + 15 * 86_400_000)
+  return monthStart(tickTs - offset) + offset
+}
+
+/**
+ * Put a trade into the bars. The array changes, the bars in it do not: a bar
+ * may be the host's own object, so the one that moves is replaced by a new one.
+ */
 export const applyTickToBars = (
   bars: Array<ChartBar>,
   tick: TickUpdate,
   timeframe: Timeframe,
 ): TickAggregationResult => {
-  if (bars.length === 0) {
-    bars.push({
-      ts: tick.ts,
-      open: tick.price,
-      high: tick.price,
-      low: tick.price,
-      close: tick.price,
-      volume: tick.volume ?? 0,
-    })
-
-    return {
-      changedIndex: 0,
-      appended: true,
-    }
-  }
-
   const lastIndex = bars.length - 1
   const last = bars[lastIndex]
-  const timeframeMs = timeframeToMilliseconds(timeframe)
-  const barEnd = last.ts + timeframeMs
+  const volume = tick.volume ?? 0
 
-  if (tick.ts < barEnd) {
-    last.high = Math.max(last.high, tick.price)
-    last.low = Math.min(last.low, tick.price)
-    last.close = tick.price
-    last.volume += tick.volume ?? 0
+  // A tick from before the last bar still counts for it.
+  const start =
+    last && tick.ts > last.ts
+      ? barStartFor(last.ts, tick.ts, timeframe)
+      : (last?.ts ?? tick.ts)
+
+  if (last && start === last.ts) {
+    bars[lastIndex] = {
+      ...last,
+      high: Math.max(last.high, tick.price),
+      low: Math.min(last.low, tick.price),
+      close: tick.price,
+      volume: last.volume + volume,
+    }
 
     return {
       changedIndex: lastIndex,
@@ -75,12 +98,12 @@ export const applyTickToBars = (
   }
 
   bars.push({
-    ts: barEnd,
+    ts: start,
     open: tick.price,
     high: tick.price,
     low: tick.price,
     close: tick.price,
-    volume: tick.volume ?? 0,
+    volume,
   })
 
   return {

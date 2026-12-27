@@ -5,6 +5,8 @@ import type {
   ChartViewport,
 } from '../../../../types'
 import { visibleBarRange } from '../../../data/viewport-slicer'
+import { parseColor } from '../color'
+import type { Rgba } from '../color'
 
 type VolumePassInput = {
   bars: Array<ChartBar>
@@ -28,26 +30,10 @@ const ensureVolumeBuffer = (barCount: number): Float32Array => {
   return volumeBuf
 }
 
-// ── Cached theme colors ──
-
-const volumeColorCache = new Map<string, [number, number, number, number]>()
-
-const hexToVolumeColor = (
-  hex: string,
-  alpha: number,
-): [number, number, number, number] => {
-  const key = `${hex}_${alpha}`
-  let cached = volumeColorCache.get(key)
-  if (cached) return cached
-  const normalized = hex.startsWith('#') ? hex.slice(1) : hex
-  cached = [
-    Number.parseInt(normalized.slice(0, 2), 16) / 255,
-    Number.parseInt(normalized.slice(2, 4), 16) / 255,
-    Number.parseInt(normalized.slice(4, 6), 16) / 255,
-    alpha,
-  ]
-  volumeColorCache.set(key, cached)
-  return cached
+/** The candle colours, faint enough to read the candles in front of them. */
+const faint = (color: string, alpha: number): Rgba => {
+  const [r, g, b, a] = parseColor(color)
+  return [r, g, b, a * alpha]
 }
 
 export const renderVolumePass = (input: VolumePassInput): void => {
@@ -104,7 +90,7 @@ export const renderVolumePass = (input: VolumePassInput): void => {
   }
 
   if (upOffset >= 6) {
-    const upColor = hexToVolumeColor(theme.indicator.volume.up, 0.45)
+    const upColor = faint(theme.indicator.volume.up, 0.45)
     lineProgram.draw(buf.subarray(0, upOffset), upColor, 4) // gl.TRIANGLES = 4
   }
 
@@ -137,7 +123,7 @@ export const renderVolumePass = (input: VolumePassInput): void => {
   }
 
   if (downOffset >= 6) {
-    const downColor = hexToVolumeColor(theme.indicator.volume.down, 0.45)
+    const downColor = faint(theme.indicator.volume.down, 0.45)
     lineProgram.draw(buf.subarray(0, downOffset), downColor, 4) // gl.TRIANGLES = 4
   }
 }

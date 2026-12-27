@@ -24,7 +24,7 @@ describe('resolveTickRenderFlags', () => {
       appended: false,
       changedBars: [barWithin],
       priceScaleMode: 'normal',
-      currentYRange: range,
+      fittedRange: range,
     })
 
     expect(flags).not.toBeNull()
@@ -43,7 +43,7 @@ describe('resolveTickRenderFlags', () => {
       appended: false,
       changedBars: [barWithin],
       priceScaleMode: 'normal',
-      currentYRange: range,
+      fittedRange: range,
     })
 
     // A pre-existing GEOMETRY request must not be dropped by the downgrade
@@ -57,7 +57,7 @@ describe('resolveTickRenderFlags', () => {
       appended: true,
       changedBars: [barWithin],
       priceScaleMode: 'normal',
-      currentYRange: range,
+      fittedRange: range,
     })
     expect(flags).toBeNull()
   })
@@ -68,7 +68,7 @@ describe('resolveTickRenderFlags', () => {
       appended: false,
       changedBars: [{ ...barWithin, high: 120 }],
       priceScaleMode: 'normal',
-      currentYRange: range,
+      fittedRange: range,
     })
     expect(flags).toBeNull()
   })
@@ -79,7 +79,7 @@ describe('resolveTickRenderFlags', () => {
       appended: false,
       changedBars: [{ ...barWithin, low: 80 }],
       priceScaleMode: 'normal',
-      currentYRange: range,
+      fittedRange: range,
     })
     expect(flags).toBeNull()
   })
@@ -91,7 +91,7 @@ describe('resolveTickRenderFlags', () => {
         appended: false,
         changedBars: [barWithin],
         priceScaleMode: mode,
-        currentYRange: range,
+        fittedRange: range,
       })
       expect(flags).toBeNull()
     }
@@ -103,7 +103,33 @@ describe('resolveTickRenderFlags', () => {
       appended: false,
       changedBars: [barWithin],
       priceScaleMode: 'logarithmic',
-      currentYRange: range,
+      fittedRange: range,
+    })
+    expect(flags).not.toBeNull()
+  })
+
+  test('an inverted axis is read the right way round', () => {
+    const inverted = { min: range.max, max: range.min }
+    const flagsFor = (bar: ChartBar) =>
+      resolveTickRenderFlags({
+        flagsBefore: DirtyFlags.NONE,
+        appended: false,
+        changedBars: [bar],
+        priceScaleMode: 'normal',
+        fittedRange: inverted,
+      })
+    expect(flagsFor(barWithin)).not.toBeNull()
+    expect(flagsFor({ ...barWithin, high: 120 })).toBeNull()
+    expect(flagsFor({ ...barWithin, low: 80 })).toBeNull()
+  })
+
+  test('an axis somebody dragged does not move for a tick', () => {
+    const flags = resolveTickRenderFlags({
+      flagsBefore: DirtyFlags.NONE,
+      appended: false,
+      changedBars: [{ ...barWithin, high: 500 }],
+      priceScaleMode: 'normal',
+      fittedRange: null,
     })
     expect(flags).not.toBeNull()
   })
@@ -111,7 +137,6 @@ describe('resolveTickRenderFlags', () => {
   test('uninitialized or degenerate y-range keeps the full rebuild', () => {
     for (const bad of [
       { min: 0, max: 0 },
-      { min: 5, max: 4 },
       { min: Number.NaN, max: 10 },
       { min: 0, max: Number.POSITIVE_INFINITY },
     ]) {
@@ -120,7 +145,7 @@ describe('resolveTickRenderFlags', () => {
         appended: false,
         changedBars: [barWithin],
         priceScaleMode: 'normal',
-        currentYRange: bad,
+        fittedRange: bad,
       })
       expect(flags).toBeNull()
     }
@@ -132,7 +157,7 @@ describe('resolveTickRenderFlags', () => {
       appended: false,
       changedBars: [undefined],
       priceScaleMode: 'normal',
-      currentYRange: range,
+      fittedRange: range,
     })
     expect(flags).toBeNull()
 
@@ -141,7 +166,7 @@ describe('resolveTickRenderFlags', () => {
       appended: false,
       changedBars: [],
       priceScaleMode: 'normal',
-      currentYRange: range,
+      fittedRange: range,
     })
     expect(empty).toBeNull()
   })
@@ -171,7 +196,7 @@ describe('ChartStore.applyTick → render path integration', () => {
     store: ChartStore,
     seriesId: string,
     appended: boolean,
-    currentYRange: NumericRange,
+    fittedRange: NumericRange,
   ) => {
     const series = store.seriesStore.getSeriesById(seriesId, { clone: false })
     return resolveTickRenderFlags({
@@ -179,7 +204,7 @@ describe('ChartStore.applyTick → render path integration', () => {
       appended,
       changedBars: [series?.bars[series.bars.length - 1]],
       priceScaleMode: store.getStateRef().priceScaleMode,
-      currentYRange,
+      fittedRange,
     })
   }
 

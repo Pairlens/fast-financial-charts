@@ -56,7 +56,7 @@ describe('chart store snapshots', () => {
       },
     })
 
-    store.setIndicatorComputations([
+    store.addIndicatorComputations([
       {
         indicator: {
           id: 'ema_1',

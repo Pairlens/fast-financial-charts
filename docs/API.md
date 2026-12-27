@@ -354,7 +354,7 @@ The viewport is continuous: `startIndex` and `endIndex` are fractional, so every
 - **Double-click on the time axis**: reset the zoom to `defaultViewport` at the latest bar.
 - **Double-click on the price axis**: reset the price scale to auto-fit.
 - **Double-click on the chart area**: scroll to the latest bar.
-- **Keyboard shortcuts**: undo/redo, lock, hide, fit, delete, escape.
+- **Keyboard shortcuts**: undo/redo, lock, hide, fit, delete, escape. With several charts on a page they go to the one the pointer was on last.
 
 Wheel zoom glides: each event moves a target and a `requestAnimationFrame` loop eases the displayed span toward it (time constant 90 ms for discrete notches, 40 ms for a trackpad stream). A burst of notches compounds into one motion that speeds up and settles. Set `handleScale.smoothWheel: false` to snap per event instead.
 
