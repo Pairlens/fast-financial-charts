@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 
 import { INDICATOR_COMPUTE_DISPATCH } from '../core/indicators/compute/dispatch'
-import { IndicatorDesk } from '../core/indicators/worker/indicator-desk'
+import { IndicatorDesks } from '../core/indicators/worker/indicator-desk'
 import { createIndicatorWorkerClient } from '../core/indicators/worker/worker-client'
 import { makeBars } from './fixtures'
 import type {
@@ -17,27 +17,46 @@ const MINUTE = 60_000
  * arrives later and in order, like between a page and its worker.
  */
 class FakeWorker {
-  static asked: Array<WorkerProtocolRequest> = []
+  static made: Array<FakeWorker> = []
+
+  static asked: Array<Extract<WorkerProtocolRequest, { type: 'compute' }>> = []
 
   static answered: Array<WorkerProtocolResponse> = []
 
   onmessage: ((event: { data: WorkerProtocolResponse }) => void) | null = null
 
-  private readonly desk = new IndicatorDesk()
+  onerror: ((event: { message: string }) => void) | null = null
+
+  /** A worker whose file is not there says nothing at all. */
+  silent = false
+
+  terminated = false
+
+  readonly left: Array<string> = []
+
+  private readonly desks = new IndicatorDesks()
+
+  constructor() {
+    FakeWorker.made.push(this)
+  }
 
   postMessage(message: WorkerProtocolRequest, transfer: Array<ArrayBuffer>) {
     const data = structuredClone(message, { transfer })
-    FakeWorker.asked.push(structuredClone(data))
+    if (data.type === 'compute') FakeWorker.asked.push(structuredClone(data))
+    else this.left.push(data.chart)
+    if (this.silent) return
     setTimeout(() => {
-      this.desk.handle(data, (answers) => {
-        const response = structuredClone({ type: 'result' as const, answers })
+      this.desks.handle(data, (answers) => {
+        const response = structuredClone(answers)
         FakeWorker.answered.push(response)
         setTimeout(() => this.onmessage?.({ data: response }))
       })
     })
   }
 
-  terminate() {}
+  terminate() {
+    this.terminated = true
+  }
 }
 
 const originalWorker = Object.getOwnPropertyDescriptor(globalThis, 'Worker')
@@ -58,6 +77,8 @@ beforeEach(() => {
 
 afterEach(() => {
   client.dispose()
+  // It would wait a moment for the next chart, and that is in the next test.
+  FakeWorker.made.at(-1)?.onerror?.({ message: 'end of the test' })
   if (originalWorker) {
     Object.defineProperty(globalThis, 'Worker', originalWorker)
   } else {
@@ -68,10 +89,15 @@ afterEach(() => {
 const ask = (
   type: IndicatorType,
   bars: Array<ChartBar>,
-  options: { id?: string; seriesId?: string; params?: IndicatorParams } = {},
+  options: {
+    id?: string
+    seriesId?: string
+    params?: IndicatorParams
+    from?: typeof client
+  } = {},
 ) => {
   count += 1
-  return client.compute({
+  return (options.from ?? client).compute({
     requestId: `request-${count}`,
     indicator: {
       id: options.id ?? type,
@@ -241,5 +267,118 @@ describe('the indicator worker', () => {
     expect(unknown.error).toContain('Unsupported indicator type')
     expect(unknown.values).toEqual([])
     expect(known.values).toEqual(computed('EMA', bars))
+  })
+})
+
+describe('several charts on a page', () => {
+  // All of them besides `client`, which is there in every test.
+  const charts: Array<typeof client> = []
+
+  const openChart = () => {
+    const chart = createIndicatorWorkerClient(true)
+    charts.push(chart)
+    return chart
+  }
+
+  const worker = () => FakeWorker.made.at(-1)!
+
+  afterEach(() => {
+    for (const chart of charts.splice(0)) chart.dispose()
+  })
+
+  test('share one worker and mix nothing up', async () => {
+    const made = FakeWorker.made.length
+    const one = openChart()
+    const two = openChart()
+    const hour = makeBars(300)
+    const day = makeBars(200, 40)
+
+    // The same series, the same indicator, other bars.
+    const [a, b] = await Promise.all([
+      ask('EMA', hour, { from: one }),
+      ask('EMA', day, { from: two }),
+    ])
+    expect(a.values).toEqual(computed('EMA', hour))
+    expect(b.values).toEqual(computed('EMA', day))
+
+    const ticked = withTick(hour, 500)
+    expect((await ask('EMA', ticked, { from: one })).values).toEqual(
+      computed('EMA', ticked),
+    )
+    expect(barsSent()).toEqual([1])
+    expect((await ask('EMA', day, { from: two })).values).toEqual(b.values)
+    expect(barsSent()).toEqual([])
+    expect(FakeWorker.made.length).toBe(made)
+  })
+
+  test('one that goes takes only its own things along', async () => {
+    const one = openChart()
+    const two = openChart()
+    const bars = makeBars(100)
+    await Promise.all([
+      ask('EMA', bars, { from: one }),
+      ask('EMA', bars, { from: two }),
+    ])
+
+    const { left } = worker()
+    const before = left.length
+    one.dispose()
+    one.dispose()
+    expect(left).toHaveLength(before + 1)
+    expect(worker().terminated).toBe(false)
+
+    await ask('EMA', withTick(bars, 300), { from: two })
+    expect(barsSent()).toEqual([1])
+  })
+
+  test('the worker goes a moment after the last chart', async () => {
+    const mine = worker()
+    client.dispose()
+    // Another one in its place: nothing starts anew.
+    client = createIndicatorWorkerClient(true)
+    await ask('EMA', makeBars(50))
+    expect(worker()).toBe(mine)
+
+    client.dispose()
+    expect(mine.terminated).toBe(false)
+    await Bun.sleep(1_100)
+    expect(mine.terminated).toBe(true)
+
+    client = createIndicatorWorkerClient(true)
+    expect(worker()).not.toBe(mine)
+  })
+
+  test('without the worker the page computes, and says so once', async () => {
+    const warn = console.warn
+    const warnings: Array<unknown> = []
+    console.warn = (...words) => warnings.push(words)
+    try {
+      const broken = worker()
+      broken.silent = true
+      const bars = makeBars(80)
+      const chartsNow = [client, openChart(), openChart()]
+      const asked = chartsNow.map((from) => ask('EMA', bars, { from }))
+      await Promise.resolve()
+      broken.onerror?.({ message: 'gone' })
+
+      for (const { values } of await Promise.all(asked)) {
+        expect(values).toEqual(computed('EMA', bars))
+      }
+      expect(warnings).toHaveLength(1)
+      expect(broken.terminated).toBe(true)
+
+      const messages = FakeWorker.asked.length
+      expect((await ask('EMA', bars)).values).toEqual(computed('EMA', bars))
+      expect(FakeWorker.asked).toHaveLength(messages)
+
+      // A chart that comes later gets a new try.
+      const later = openChart()
+      expect(worker()).not.toBe(broken)
+      expect((await ask('EMA', bars, { from: later })).values).toEqual(
+        computed('EMA', bars),
+      )
+    } finally {
+      console.warn = warn
+    }
   })
 })
