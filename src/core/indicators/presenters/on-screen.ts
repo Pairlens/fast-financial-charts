@@ -44,7 +44,8 @@ const firstAfter = (values: Values, ts: number): number => {
 }
 
 /**
- * Goes through the values on screen, with the pixel their bar stands on.
+ * Goes through the values on screen, with the pixel their bar stands on and the
+ * place of that bar in `bars`.
  *
  * It starts at the first bar on screen and stops after the last one, so a chart
  * costs what it shows and not what it holds. Values out of order are looked up
@@ -52,7 +53,7 @@ const firstAfter = (values: Values, ts: number): number => {
  */
 export const forEachOnScreen = (
   context: OnScreenContext,
-  visit: (point: IndicatorValuePoint, x: number) => void,
+  visit: (point: IndicatorValuePoint, x: number, index: number) => void,
 ): void => {
   const { bars, values, viewport, width } = context
   const { start, end } = visibleBarRange(viewport, bars.length)
@@ -65,7 +66,7 @@ export const forEachOnScreen = (
   if (!isInOrder(values)) {
     for (const value of values) {
       const index = findBarIndexByTs(bars, value.ts)
-      if (index >= start && index <= end) visit(value, xOf(index))
+      if (index >= start && index <= end) visit(value, xOf(index), index)
     }
     return
   }
@@ -77,7 +78,7 @@ export const forEachOnScreen = (
     // A value between two bars belongs to the later one, like everywhere else.
     while (index < bars.length - 1 && bars[index].ts < value.ts) index += 1
     if (index > end) return
-    visit(value, xOf(index))
+    visit(value, xOf(index), index)
   }
 }
 

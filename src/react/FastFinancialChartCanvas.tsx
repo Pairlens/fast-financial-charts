@@ -171,6 +171,7 @@ export const FastFinancialChartCanvas = memo(
           />
 
           <div
+            data-chart-panes=""
             style={{
               position: 'absolute',
               bottom: 0,

@@ -1,4 +1,4 @@
-import { parseColor } from '../color'
+import { parseColor } from '../../color'
 import { findBarIndexByTs } from '../../../data/binary-search'
 import { compareSeries } from '../../../data/compare-series'
 import { createPriceProjection } from '../../../data/price-projection'
@@ -36,7 +36,7 @@ import type { BarProgram } from '../programs/bar-program'
 import type { CandleProgram } from '../programs/candle-program'
 import type { LineProgram } from '../programs/line-program'
 import type { ThickLineProgram } from '../programs/thick-line-program'
-import type { Rgba } from '../color'
+import type { Rgba } from '../../color'
 import type { PriceScaleMode } from '../../../../types/viewport'
 import type {
   ChartBar,

@@ -1,4 +1,5 @@
 import { forEachOnScreen } from './on-screen'
+import { fade } from '../../render/color'
 import { fillBetweenLines, strokeLine } from './utils'
 import type { ScreenPoint } from './utils'
 import type { IndicatorPresenter } from '../../../types'
@@ -20,7 +21,7 @@ export const bandPresenter: IndicatorPresenter = (context) => {
     lower.push({ x, y: priceToY(bottom) })
   })
 
-  fillBetweenLines(ctx, upper, lower, `${indicator.color}22`)
+  fillBetweenLines(ctx, upper, lower, fade(indicator.color, 0.13))
   strokeLine(ctx, upper, indicator.color, 1)
   strokeLine(ctx, middle, indicator.color, 1.5)
   strokeLine(ctx, lower, indicator.color, 1)

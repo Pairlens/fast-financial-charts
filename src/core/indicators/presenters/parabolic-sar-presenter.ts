@@ -4,7 +4,9 @@ import type { ScreenPoint } from './utils'
 import type { IndicatorPresenter } from '../../../types'
 
 export const parabolicSarPresenter: IndicatorPresenter = (context) => {
-  const { ctx, theme, priceToY } = context
+  const { ctx, theme, indicator, priceToY } = context
+  const { up, down } = theme.indicator.supertrend
+  const single = up === 'line' ? indicator.color : null
   const rising: Array<ScreenPoint> = []
   const falling: Array<ScreenPoint> = []
 
@@ -15,6 +17,6 @@ export const parabolicSarPresenter: IndicatorPresenter = (context) => {
     dots.push({ x, y: priceToY(value) })
   })
 
-  drawDots(ctx, rising, theme.indicator.supertrend.up, 2)
-  drawDots(ctx, falling, theme.indicator.supertrend.down, 2)
+  drawDots(ctx, rising, single ?? up, 2)
+  drawDots(ctx, falling, single ?? down, 2)
 }

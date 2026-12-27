@@ -9,6 +9,20 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **`priceToY` for indicator presenters.** The scale the candles are drawn on.
   A custom overlay that uses it stays on the candles on every scale.
+  Code that calls a presenter itself, without a chart, may leave it out and gets
+  the scale it always had, but TypeScript asks for it.
+
+- **`forEachOnScreen` and `rangeOfValues`** in `/indicators`, for presenters of
+  your own: the values on screen and where they stand, and the range of a pane.
+
+- **More of the look is yours.** A face and a size for words and dates
+  (`fontFamilyLabel`, `fontSizeLabel`), the text on filled price tags
+  (`axisLabelText`) with their height and corners (`layout.labelHeight`,
+  `layout.labelRadius`), no names on indicators (`layout.indicatorTitles`), panes
+  that take more room the more there are (`layout.indicatorPanes: 'grow'`),
+  SuperTrend and Parabolic SAR in one colour (`indicator.supertrend.up: 'line'`)
+  and the title of a price line as a tag (`titleChip`). A chart that sets none of
+  them looks as before.
 
 ### Changed
 
@@ -50,6 +64,11 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **`coords.yToPrice` returns a price** on a percentage or indexed scale. It
   returned the percentage.
+
+- **No price and no grid line along the top and the bottom.** Half of the first
+  price was cut off, and the lines doubled the border.
+
+- **`gridColumns: 0` means none.** The vertical lines were drawn all the same.
 
 - **The background is `theme.background`.** The chart painted a glow in the
   selection colour and a dark edge over it, and with the default theme that
@@ -125,8 +144,9 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`scrollToPosition` with animation takes its 300 ms.** It was there after a
   few frames.
 
-- **Every CSS colour works for candles, lines and volume:** `#rgb`, `rgb()`,
-  names, `oklch()`. They came out black or not at all.
+- **Every CSS colour works, for candles, lines, volume, the crosshair, the last
+  price and bands:** `#rgb`, `rgb()`, names, `oklch()`. They came out black or
+  not at all.
 
 - **Bitcoin keeps its cents.** Prices went to the graphics card with seven
   digits, so with a plot a few dollars high a candle could stand a few pixels
@@ -140,6 +160,9 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **Heikin-Ashi fits on the plot.** The scale was fitted to the bars it is made
   from, and an average can be outside of them.
+
+- **The chart does not blink while its box is resized.** It was empty for a frame
+  at every step.
 
 - **An empty `series` clears the chart.** The last picture stayed.
 

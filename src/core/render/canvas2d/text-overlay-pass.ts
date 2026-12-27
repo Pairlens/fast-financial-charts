@@ -1,4 +1,11 @@
 import { isOnPlot } from '../../data/price-projection'
+import { fade } from '../color'
+import {
+  drawPriceTag,
+  drawTitleChip,
+  labelFont,
+  priceTagHeight,
+} from './labels'
 import {
   computeTimeAxisTicks,
   createTextMeasurer,
@@ -83,6 +90,7 @@ export const renderTextOverlayPass = (input: TextOverlayPassInput): void => {
 
   const chartWidth = Math.max(1, width - priceAxisWidth)
   const chartHeight = projection.height
+  const tagInk = theme.axisLabelText ?? theme.axisBackground
 
   /** Whether a price is on the plot. A line at any other price is not drawn. */
   const isVisible = (price: number): boolean =>
@@ -93,19 +101,23 @@ export const renderTextOverlayPass = (input: TextOverlayPassInput): void => {
    * is off the plot keeps its tag at the edge it left through.
    */
   const drawAxisLabel = (price: number, color: string, ink: string): void => {
+    const edge = priceTagHeight(theme) / 2
     const y = isVisible(price)
       ? projection.toY(price)
-      : Math.max(8, Math.min(chartHeight - 8, projection.toY(price)))
-    ctx.fillStyle = color
-    ctx.fillRect(chartWidth + 1, y - 8, priceAxisWidth - 2, 16)
-    ctx.fillStyle = ink
-    ctx.font = `${theme.fontSizeAxis}px ${theme.fontFamilyMono}`
-    ctx.textAlign = 'right'
-    ctx.fillText(
-      formatPrice(projection.toScale(price), precision, mode, customPriceFmt),
-      width - 6,
-      y + 4,
-    )
+      : Math.max(edge, Math.min(chartHeight - edge, projection.toY(price)))
+    drawPriceTag(ctx, theme, {
+      text: formatPrice(
+        projection.toScale(price),
+        precision,
+        mode,
+        customPriceFmt,
+      ),
+      y,
+      axisX: chartWidth,
+      axisWidth: priceAxisWidth,
+      color,
+      ink,
+    })
   }
 
   const quotes = input.quoteLines
@@ -127,7 +139,7 @@ export const renderTextOverlayPass = (input: TextOverlayPassInput): void => {
     const wmFontSize = wm.fontSize ?? 48
     const wmFontFamily = wm.fontFamily ?? theme.fontFamilyMono
     const wmFontWeight = wm.fontWeight ?? 'bold'
-    ctx.fillStyle = wm.color ?? `${theme.axisText}18`
+    ctx.fillStyle = wm.color ?? fade(theme.axisText, 0.09)
     ctx.font = `${wmFontWeight} ${wmFontSize}px ${wmFontFamily}`
 
     let wmX: number
@@ -175,7 +187,7 @@ export const renderTextOverlayPass = (input: TextOverlayPassInput): void => {
 
   if (lastClose !== null && isVisible(lastClose)) {
     const y = projection.toY(lastClose)
-    ctx.strokeStyle = `${lastCloseColor}88`
+    ctx.strokeStyle = fade(lastCloseColor, 0.53)
     ctx.lineWidth = 1
     ctx.setLineDash([3, 3])
     ctx.beginPath()
@@ -194,7 +206,7 @@ export const renderTextOverlayPass = (input: TextOverlayPassInput): void => {
   for (const { price, color } of quotes) {
     if (!isVisible(price)) continue
     const y = projection.toY(price)
-    ctx.strokeStyle = `${color}aa`
+    ctx.strokeStyle = fade(color, 0.67)
     ctx.lineWidth = 1
     ctx.setLineDash([2, 2])
     ctx.beginPath()
@@ -225,9 +237,17 @@ export const renderTextOverlayPass = (input: TextOverlayPassInput): void => {
     ctx.setLineDash([])
 
     // Title label
-    if (priceLine.title) {
+    if (priceLine.title && priceLine.titleChip) {
+      drawTitleChip(ctx, theme, {
+        text: priceLine.title,
+        right: chartWidth,
+        y,
+        color: priceLine.color,
+        ink: tagInk,
+      })
+    } else if (priceLine.title) {
       ctx.fillStyle = priceLine.color
-      ctx.font = `${Math.max(9, theme.fontSizeAxis - 1)}px ${theme.fontFamilyMono}`
+      ctx.font = labelFont(theme)
       ctx.textAlign = 'left'
       ctx.fillText(priceLine.title, 4, y - 4)
     }
@@ -251,11 +271,13 @@ export const renderTextOverlayPass = (input: TextOverlayPassInput): void => {
   }
 
   // Time axis border (horizontal separator between chart and time axis)
-  ctx.strokeStyle = theme.grid
-  ctx.beginPath()
-  ctx.moveTo(0, chartHeight)
-  ctx.lineTo(chartWidth, chartHeight)
-  ctx.stroke()
+  if (theme.layout.gridColumns > 0) {
+    ctx.strokeStyle = theme.grid
+    ctx.beginPath()
+    ctx.moveTo(0, chartHeight)
+    ctx.lineTo(chartWidth, chartHeight)
+    ctx.stroke()
+  }
 
   // ── Price axis labels ──
 
@@ -264,7 +286,8 @@ export const renderTextOverlayPass = (input: TextOverlayPassInput): void => {
     ctx.font = `${theme.fontSizeAxis}px ${theme.fontFamilyMono}`
     ctx.textAlign = 'right'
 
-    for (let tick = 0; tick <= gridRows; tick += 1) {
+    // None at the very top and bottom, where half of it would be cut off.
+    for (let tick = 1; tick < gridRows; tick += 1) {
       const ratio = tick / gridRows
       const y = ratio * chartHeight
       ctx.fillText(
@@ -283,13 +306,13 @@ export const renderTextOverlayPass = (input: TextOverlayPassInput): void => {
   if (priceAxisVisible) {
     for (const priceLine of priceLines) {
       if (priceLine.axisLabelVisible === false) continue
-      drawAxisLabel(priceLine.price, priceLine.color, theme.axisBackground)
+      drawAxisLabel(priceLine.price, priceLine.color, tagInk)
     }
     for (const quote of quotes) {
-      drawAxisLabel(quote.price, quote.color, theme.axisBackground)
+      drawAxisLabel(quote.price, quote.color, tagInk)
     }
     if (lastClose !== null) {
-      drawAxisLabel(lastClose, lastCloseColor, '#ffffff')
+      drawAxisLabel(lastClose, lastCloseColor, theme.axisLabelText ?? '#ffffff')
     }
   }
 

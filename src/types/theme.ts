@@ -43,6 +43,10 @@ export type ChartThemeIndicatorPalette = {
     cloudBullish: string
     cloudBearish: string
   }
+  /**
+   * SuperTrend and Parabolic SAR. `up: 'line'` draws both sides in the colour of
+   * the indicator: which side of the price it is on already says which way.
+   */
   supertrend: {
     up: string
     down: string
@@ -61,7 +65,20 @@ export type ChartLayoutConfig = {
   priceAxisWidth: number
   timeAxisHeight: number
   gridRows: number
+  /** `0` leaves out the vertical lines and the line above the time axis. */
   gridColumns: number
+  /** Height of the filled tags on the price axis. Default 16. */
+  labelHeight?: number
+  /** Corners of the filled tags on both axes. Default 0. */
+  labelRadius?: number
+  /** `false` when the host shows the names of its indicators itself. Default true. */
+  indicatorTitles?: boolean
+  /**
+   * How much of the height the panes under the chart take, until somebody drags
+   * the divider. `'fixed'` (default): 28% for all of them together. `'grow'`:
+   * 24% for one and 16% for each more, up to 56%.
+   */
+  indicatorPanes?: 'fixed' | 'grow'
 }
 
 export type ChartTheme = {
@@ -69,6 +86,11 @@ export type ChartTheme = {
   grid: string
   axisText: string
   axisBackground: string
+  /**
+   * Text on the filled tags of the price axis. Default: white on the last price,
+   * `axisBackground` on the others.
+   */
+  axisLabelText?: string
   upCandle: string
   downCandle: string
   crosshair: string
@@ -77,6 +99,10 @@ export type ChartTheme = {
   hudBg: string
   hudText: string
   fontFamilyMono: string
+  /** Face of words and dates: time axis, names of lines, markers. Default: `fontFamilyMono`. */
+  fontFamilyLabel?: string
+  /** Their size in CSS pixels. Default: one less than `fontSizeAxis`. */
+  fontSizeLabel?: number
   fontSizeAxis: number
   fontSizeHud: number
   menuZ: number

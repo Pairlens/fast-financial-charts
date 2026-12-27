@@ -24,7 +24,8 @@ const every = valuesFor(bars.map((_, index) => index))
 /** Which values are visited, and the pixel each one gets. */
 const visit = (values: Array<IndicatorValuePoint>, viewport: ChartViewport) => {
   const visited: Array<{ value: number; x: number }> = []
-  forEachOnScreen({ bars, values, viewport, width: WIDTH }, (point, x) => {
+  forEachOnScreen({ bars, values, viewport, width: WIDTH }, (point, x, i) => {
+    expect(bars[i].ts).toBeGreaterThanOrEqual(point.ts)
     visited.push({ value: Number(point.value), x })
   })
   return visited

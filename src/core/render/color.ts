@@ -43,3 +43,10 @@ export const parseColor = (color: string): Rgba => {
   }
   return rgba
 }
+
+/** The same colour, seen through, whichever way it is written. */
+export const fade = (color: string, opacity: number): string => {
+  const [r, g, b, a] = parseColor(color)
+  const channels = [r, g, b].map((channel) => Math.round(channel * 255))
+  return `rgba(${channels.join(', ')}, ${a * opacity})`
+}

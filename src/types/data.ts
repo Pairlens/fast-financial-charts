@@ -51,6 +51,8 @@ export type PriceLine = {
   lineWidth?: number
   lineStyle?: LineStyleType
   title?: string
+  /** The title as a solid tag next to the price axis. Default: words at the left. */
+  titleChip?: boolean
   axisLabelVisible?: boolean
 }
 

@@ -18,6 +18,10 @@ export {
   createCustomIndicatorPresenter,
   resolveCustomSeriesColor,
 } from './core/indicators/presenters/custom-series-presenter'
+export {
+  forEachOnScreen,
+  rangeOfValues,
+} from './core/indicators/presenters/on-screen'
 export type {
   CustomRenderSeriesSpec,
   CustomRenderSpec,

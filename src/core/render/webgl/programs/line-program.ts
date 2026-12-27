@@ -1,5 +1,5 @@
 import { compileProgram } from './compile'
-import type { Rgba } from '../color'
+import type { Rgba } from '../../color'
 
 const LINE_VERT = `#version 300 es
 in vec2 a_pos;

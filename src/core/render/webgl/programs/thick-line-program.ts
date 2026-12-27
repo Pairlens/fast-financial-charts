@@ -9,7 +9,7 @@
 import { VIEWPORT_UNIFORMS_GLSL } from '../shaders/viewport-glsl'
 import { GeometryProgram } from './geometry-program'
 import type { ViewportUniforms } from '../shaders/viewport-uniforms'
-import type { Rgba } from '../color'
+import type { Rgba } from '../../color'
 
 const THICK_LINE_VERT = `#version 300 es
 precision highp float;

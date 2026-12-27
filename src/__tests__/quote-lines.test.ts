@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import { createPriceProjection } from '../core/data/price-projection'
+import { fade } from '../core/render/color'
 import { renderTextOverlayPass } from '../core/render/canvas2d/text-overlay-pass'
 import { THEME_TOKENS } from '../core/theme/tokens'
 import { makeBars } from './fixtures'
@@ -95,12 +96,10 @@ describe('bid/ask quote lines (text overlay pass)', () => {
       (s) => s.dash.length === 2 && s.dash[0] === 2 && s.dash[1] === 2,
     )
     expect(dotted.length).toBe(2)
-    expect(dotted.some((s) => s.style.startsWith(THEME_TOKENS.upCandle))).toBe(
-      true,
+    const strokeOf = (color: string) => fade(color, 0.67)
+    expect(dotted.map((s) => s.style).sort()).toEqual(
+      [THEME_TOKENS.upCandle, THEME_TOKENS.downCandle].map(strokeOf).sort(),
     )
-    expect(
-      dotted.some((s) => s.style.startsWith(THEME_TOKENS.downCandle)),
-    ).toBe(true)
 
     // Axis labels for both quotes are drawn (after the axis background fill,
     // so they stay visible).

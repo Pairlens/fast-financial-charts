@@ -39,6 +39,7 @@ import { CustomSeriesRegistry } from '../custom-series/registry'
 import { CustomSeriesStore } from '../custom-series/store'
 import { createCoordinateHelpers } from '../primitives/coordinates'
 import { PrimitiveRegistry } from '../primitives/registry'
+import { fade } from '../render/color'
 import { computeMultiPaneLayout } from '../render/pane-layout'
 import {
   attachContextLossHandler,
@@ -706,6 +707,8 @@ export class ChartEngine {
             DirtyFlags.GEOMETRY |
             DirtyFlags.INDICATORS,
         )
+        // How the panes share the height is part of the theme.
+        this.resize()
         return
       case 'indicators':
         this.markDirty(DirtyFlags.INDICATORS)
@@ -803,6 +806,9 @@ export class ChartEngine {
   private setupResizeObserver(): void {
     this.resizeObserver = new ResizeObserver(() => {
       this.resize()
+      // Sizing a canvas empties it, and this runs after the callbacks of the
+      // frame. Painted here, or the chart blinks while its box is resized.
+      this.renderFrame()
     })
     this.resizeObserver.observe(this.elements.container)
   }
@@ -823,6 +829,8 @@ export class ChartEngine {
     }
     const width = Math.max(1, Math.floor(this.elements.container.clientWidth))
     const height = Math.max(1, Math.floor(this.elements.container.clientHeight))
+    this.paneManager.grows =
+      this.store.theme.layout.indicatorPanes === 'grow'
     const layout = computeMultiPaneLayout(
       height,
       this.store.getStateRef().indicators,
@@ -2839,7 +2847,7 @@ export class ChartEngine {
 
     this.indicatorUiContext.save()
     this.indicatorUiContext.strokeStyle =
-      vertLine?.color ?? `${this.store.theme.crosshair}66`
+      vertLine?.color ?? fade(this.store.theme.crosshair, 0.4)
     this.indicatorUiContext.lineWidth = vertLine?.width ?? 1
 
     const dash =

@@ -441,6 +441,26 @@ Provide partial theme input and override only what you need:
 
 Theme updates are supported at runtime and trigger only the relevant overlay/UI redraw paths.
 
+### Labels, grid and panes
+
+All of these are optional. Without them the chart looks the way it did before they existed.
+
+| Field | What it does | Default |
+| --- | --- | --- |
+| `fontFamilyLabel` | Face of words and dates: the time axis, titles of price lines, marker texts | `fontFamilyMono` |
+| `fontSizeLabel` | Their size in CSS pixels | one less than `fontSizeAxis` |
+| `axisLabelText` | Text on the filled tags of the price axis | white on the last price, `axisBackground` on the others |
+| `layout.labelHeight` | Height of those tags | `16` |
+| `layout.labelRadius` | Corners of the tags on both axes and of the crosshair's | `0` |
+| `layout.gridColumns` | `0` leaves out the vertical lines and the line above the time axis | `8` |
+| `layout.indicatorTitles` | `false` when your app shows the names of its indicators itself | `true` |
+| `layout.indicatorPanes` | `'grow'` gives the panes under the chart more height the more there are: 24% for one and 16% for each more, up to 56%, until somebody drags the divider | `'fixed'`, 28% for all of them |
+| `indicator.supertrend.up` | `'line'` draws SuperTrend and Parabolic SAR in the colour of the indicator, on both sides of the price | a colour |
+
+A price line can carry its title as a solid tag next to the axis: `{ price, color, title: 'Entry', titleChip: true }`.
+
+To lay names of your own over the indicator panes, look for the element with `data-chart-panes`. It is as high as the panes are.
+
 ### Theme presets
 
 ```tsx
@@ -539,6 +559,7 @@ Guidance:
 ### Custom indicator
 
 ```tsx
+import { forEachOnScreen } from '@pairlens/fast-financial-charts/indicators'
 import type { IndicatorDefinition } from '@pairlens/fast-financial-charts/types'
 
 const myIndicator: IndicatorDefinition = {
@@ -547,15 +568,13 @@ const myIndicator: IndicatorDefinition = {
   supportsIncremental: false,
   backend: 'canvas2d',
   compute: ({ bars }) => bars.map((b) => ({ ts: b.ts, value: b.close })),
-  presenter: ({ ctx, values, bars, viewport, width, theme, priceToY }) => {
-    const barWidth = width / (viewport.endIndex - viewport.startIndex + 1)
+  presenter: (context) => {
+    const { ctx, theme, priceToY } = context
     ctx.strokeStyle = theme.axisText
     ctx.beginPath()
-    for (let i = 0; i < bars.length; i += 1) {
-      const x = (i - viewport.startIndex + 0.5) * barWidth
-      if (x < 0 || x > width) continue
-      ctx.lineTo(x, priceToY(values[i].value))
-    }
+    forEachOnScreen(context, (point, x) => {
+      ctx.lineTo(x, priceToY(Number(point.value)))
+    })
     ctx.stroke()
   },
 }
@@ -564,6 +583,11 @@ const myIndicator: IndicatorDefinition = {
 ```
 
 `priceToY` is the scale the candles are drawn on. Use it for anything that is a price, and the indicator stays on the candles on a logarithmic, percentage or inverted axis, with `scaleMargins`, and while somebody drags the axis. A value that is not a price (an oscillator in a pane of its own) needs a range of its own.
+
+Two helpers from `/indicators` keep a presenter fast on a long history:
+
+- `forEachOnScreen(context, (point, x, index) => ...)` goes through the values on screen, with the pixel their bar stands on and its place in `bars`.
+- `rangeOfValues(values, ['value'], fallback, { padding, including })` answers the lowest and the highest of all values. It measures an array once, so answer a new array from `compute` and do not edit an old one.
 
 ### Custom drawing shape
 
