@@ -105,7 +105,7 @@ class PageWorker {
   private lose(error: Error): void {
     if (this.guests.size > 0) {
       console.warn(
-        '[charts] Indicator worker unavailable, falling back to inline compute:',
+        '[charts] Indicator worker unavailable, falling back to inline compute (see performance.indicatorWorker):',
         error.message,
       )
     }

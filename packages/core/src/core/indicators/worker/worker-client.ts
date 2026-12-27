@@ -216,7 +216,7 @@ export const createIndicatorWorkerClient = (
     // The module URL cannot always be resolved: some bundlers rewrite worker
     // URLs in ways that throw here. Inline compute keeps the chart correct.
     console.warn(
-      '[charts] Indicator worker could not be created, falling back to inline compute:',
+      '[charts] Indicator worker could not be created, falling back to inline compute (see performance.indicatorWorker):',
       error instanceof Error ? error.message : error,
     )
     return new InlineIndicatorWorkerClient()
