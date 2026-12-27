@@ -17,7 +17,8 @@ const createController = () => {
     Array<{ seriesId: string; ts: number; price: number; volume?: number }>
   > = []
 
-  const controller: FastFinancialChartRef = {
+  // Only what these tests reach: a call to anything else fails loudly.
+  const controller: Partial<FastFinancialChartRef> = {
     applyTick: (update) => {
       appliedTicks.push(update)
     },
@@ -66,7 +67,7 @@ const createController = () => {
   }
 
   return {
-    controller,
+    controller: controller as FastFinancialChartRef,
     commands,
     appliedTicks,
     appliedTickBatches,
