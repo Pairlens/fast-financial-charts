@@ -830,6 +830,20 @@ The library is split into three layers:
 - Feature modules: indicators, drawings, MCP tooling, theme resolution.
 - React adapter: `<FastFinancialChart />`, imperative ref API, hooks, render slots.
 
+The engine itself is a conductor. Each of its parts does one thing and knows only what it is given, so it can be read, and tested, by itself (`src/core/engine/`):
+
+| Part | What it does |
+| --- | --- |
+| `chart-engine.ts` | Holds the parts together. Props, data, commands and events come in here |
+| `plot.ts` | Where things are: pixels to bars and prices, and back |
+| `viewport-motion.ts` | Pan, throw, zoom and scroll along the time axis |
+| `drawing-editor.ts`, `drawing-history.ts` | Making and moving drawings, undo and redo |
+| `input/` | Pointer, touch, wheel and keys |
+| `paint/` | Which layer is drawn again, in which order |
+| `chart-layers.ts` | The canvases: sizes, clearing, screenshots |
+| `chart-indicators.ts` | When indicators are computed, in the worker or by the host |
+| `chart-store.ts`, `command-bus.ts` | State, and the commands that change it |
+
 High-level pipeline:
 
 1. Parent provides initial `series[]` and config.
@@ -845,8 +859,8 @@ The chart uses a layered canvas stack:
 
 From back to front:
 
+- Grid canvas (Canvas2D): the background, the grid lines and the primitives of `behindGrid` and `behindSeries`.
 - Main canvas (WebGL2): the series and its volume.
-- Grid canvas (Canvas2D), below the candles: the background, the grid lines and the primitives of `behindGrid` and `behindSeries`.
 - Overlay canvas (Canvas2D): overlay indicators, drawings, primitives, custom series, price lines, markers and the axes.
 - UI canvas (Canvas2D): the crosshair, handles and hover.
 - Indicator canvas and indicator UI canvas (Canvas2D): the panes below the chart and the crosshair on them.
@@ -879,8 +893,7 @@ Why this split:
 - One interleaved buffer per chart type, written once per change of the data. Prices lie in it as the distance from a price nearby, because the graphics card counts with seven digits and a bitcoin needs more to keep its cents.
 - Cached hex→RGBA conversion: color parsing runs once on theme change, not per frame.
 - The range of an indicator pane is measured once per calculation, not once per frame.
-- `getBoundingClientRect` cached on resize: pointer-move path performs no layout recalculation.
-- Structural sharing for undo stack: only the changed drawing is cloned, not the entire array.
+- `getBoundingClientRect` is asked once per visit of the pointer: moving it performs no layout recalculation.
 - WebGL context loss recovery: `webglcontextlost` / `webglcontextrestored` handlers re-initialize programs and re-upload buffers.
 - `preserveDrawingBuffer: false` for lower GPU overhead.
 - Shallow-compare guard on React `updateProps`: rest-spread props reference is compared by key before calling engine, eliminating unnecessary work on parent re-renders.
