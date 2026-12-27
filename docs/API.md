@@ -240,6 +240,9 @@ Programmatic pane management:
 chartRef.current?.addPane({ stretchFactor: 1, minHeight: 60, label: 'Custom' })
 chartRef.current?.removePane('rsi-pane')
 chartRef.current?.swapPanes('rsi-pane', 'volume-pane')
+
+// In CSS pixels: the chart with its axes, and all panes below it.
+const { mainHeight, indicatorHeight } = chartRef.current!.getPaneLayout()
 ```
 
 Heights are computed via stretch factors (responsive to container resize). Dragging a separator adjusts adjacent pane stretch factors. Legacy `'separate'` pane behavior continues to work unchanged.
@@ -656,6 +659,8 @@ const volumeProfile: SeriesPrimitiveInput = {
 <FastFinancialChart plugins={{ primitives: [volumeProfile] }} />
 ```
 
+A primitive is drawn with the chart, so it follows every pan, zoom and tick. When only its own data changed, call `chartRef.current?.redraw()`.
+
 `width` and `height` in a `paneRenderer` are the plot area, with the axis gutters already subtracted, so they share the coordinate space the candles are drawn in. Use `coords` for anything data-driven and treat `width`/`height` as the drawable bounds.
 
 Coordinate helpers available: `priceToY`, `indexToX`, `timeToX`, `yToPrice`, `xToIndex`. `priceToY` takes a price and `yToPrice` returns one on every scale, percentages included. `timeToX` answers `null` for a time without a bar, and for a time after the last bar it answers where that bar will be.
@@ -761,14 +766,14 @@ An agent has no callback, so the chart writes down what it subscribes to and
 tells it when asked:
 
 ```ts
-mcp.execute('subscribeEvents', {
+await mcp.execute('subscribeEvents', {
   events: ['click', 'drawingsChange', 'indicatorComputeComplete'],
 })
-// { ok: true, result: { subscriptionId: 'sub_4k2j9xa' } }
+// { subscriptionId: 'sub_4k2j9xa' }
 
 // Later, as often as it likes:
-mcp.execute('getEvents', {})
-// { ok: true, result: { events: [{ type, payload, at, count }, ...], missed: 0 } }
+await mcp.execute('getEvents', {})
+// { events: [{ type, payload, at, count }, ...], missed: 0 }
 ```
 
 `getEvents` returns what happened since the last call, oldest first, and forgets

@@ -815,15 +815,20 @@ export class ChartEngine {
   }
 
   /**
+   * Draw everything again, now and not with the next frame. For a primitive
+   * whose own data changed, or before the canvases are copied: the candles are
+   * gone from theirs once they were on screen.
+   */
+  redraw(): void {
+    this.dirtyFlags = DirtyFlags.ALL
+    this.renderFrame()
+  }
+
+  /**
    * Take a screenshot with configurable options.
    */
   takeScreenshot(options?: ScreenshotOptions): { dataUrl: string } {
-    // The candles are gone from their canvas once they were on screen: drawn
-    // again here, they are still there when it is read.
-    if (!this.layers.webgl.isContextLost) {
-      this.dirtyFlags = DirtyFlags.ALL
-      this.renderFrame()
-    }
+    this.redraw()
     return { dataUrl: this.layers.picture(this.plot.layout, options) }
   }
 
@@ -912,10 +917,14 @@ export class ChartEngine {
     return updated
   }
 
+  /** The panes that were added, and how the height is shared, in CSS pixels. */
   getPaneLayout() {
+    const { mainHeight, indicatorHeight } = this.plot.layout
     return {
       panes: this.paneManager.getPanes(),
       layout: this.paneManager.getLayout(),
+      mainHeight,
+      indicatorHeight,
     }
   }
 
