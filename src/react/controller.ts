@@ -48,6 +48,7 @@ export const createController = (
   pop: (count, seriesId) => engine()?.pop(count, seriesId) ?? 0,
   seriesOrder: () => engine()?.seriesOrder() ?? [],
   setSeriesOrder: (orderedIds) => engine()?.setSeriesOrder(orderedIds),
+  redraw: () => engine()?.redraw(),
   takeScreenshot: (options) =>
     engine()?.takeScreenshot(options) ?? { dataUrl: '' },
   addPane: (input) => engine()?.addPane(input) ?? '',
@@ -55,7 +56,12 @@ export const createController = (
   swapPanes: (paneId1, paneId2) =>
     engine()?.swapPanes(paneId1, paneId2) ?? false,
   getPaneLayout: () =>
-    engine()?.getPaneLayout() ?? { panes: [], layout: null },
+    engine()?.getPaneLayout() ?? {
+      panes: [],
+      layout: null,
+      mainHeight: 0,
+      indicatorHeight: 0,
+    },
   addPrimitive: (input) => engine()?.addPrimitive(input) ?? '',
   removePrimitive: (id) => engine()?.removePrimitive(id) ?? false,
   listPrimitives: () => engine()?.listPrimitives() ?? [],

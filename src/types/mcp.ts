@@ -257,6 +257,8 @@ export type FastFinancialChartRef = {
   seriesOrder: () => Array<string>
   /** Set the series rendering order */
   setSeriesOrder: (orderedIds: Array<string>) => void
+  /** Draw everything again, now and not with the next frame */
+  redraw: () => void
   /** Take a screenshot with options */
   takeScreenshot: (options?: ScreenshotOptions) => { dataUrl: string }
   /** Add a new user pane below the main chart */
@@ -271,7 +273,14 @@ export type FastFinancialChartRef = {
   /** Swap the positions of two user panes */
   swapPanes: (paneId1: string, paneId2: string) => boolean
   /** Get the current pane layout and configurations */
-  getPaneLayout: () => { panes: ReadonlyArray<unknown>; layout: unknown }
+  getPaneLayout: () => {
+    panes: ReadonlyArray<unknown>
+    layout: unknown
+    /** The chart with its axes, in CSS pixels */
+    mainHeight: number
+    /** All that is below it, 0 without an indicator of its own pane */
+    indicatorHeight: number
+  }
   /** Add a series primitive for custom Canvas2D rendering */
   addPrimitive: (input: SeriesPrimitiveInput) => string
   /** Remove a series primitive by id */

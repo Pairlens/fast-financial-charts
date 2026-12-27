@@ -3,7 +3,7 @@
 All notable changes to `@pairlens/fast-financial-charts` are documented here.
 This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## 2.4.0
 
 ### Added
 
@@ -22,6 +22,13 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   read. Now the chart writes those events down and the new tool `getEvents` tells
   what came in since the last call: every press on its own, everything else once
   per kind with its latest payload and how often it happened. That makes 53 tools.
+
+- **`redraw()` draws the chart again, now.** For a primitive whose own data
+  changed, which until now took a made-up tick, and right before its canvases are
+  copied.
+
+- **`getPaneLayout()` says how high things are:** `mainHeight` for the chart with
+  its axes and `indicatorHeight` for all panes below it.
 
 ### Changed
 
