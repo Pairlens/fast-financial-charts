@@ -118,7 +118,7 @@ Every release is packed, installed into apps outside this repository, and used t
 | `/mcp` | The 53 tools for an AI agent |
 | `/worker` | What a [worker file of your own](#packages) imports |
 
-A page with a chart loads about 51 kB (brotli), all indicators and drawing tools included. The formulas are not in there: they come with the worker. The others are only loaded when you import them.
+A page with a chart loads about 65 kB (brotli), all indicators and drawing tools included. The formulas are not in there: they come with the worker. The others are only loaded when you import them.
 
 ## Chart Types
 
@@ -340,9 +340,35 @@ All built-in indicators compute in one Web Worker that the charts of a page shar
 ## Built-in Drawing Tools
 
 42 tools, plus `select` for the select-and-pan mode. Every drawing carries its
-own `color`, `lineWidth`, `lineStyle`, `visible` and `locked` state, and every
-anchor snaps to the nearest OHLC value when `interaction.drawingSnap` is on.
-Editing is undoable across all of them.
+own `color`, `lineWidth`, `lineStyle`, `visible` and `locked` state, a `label`
+that names it, and `behindSeries` for one behind the candles. Editing is undoable
+across all of them.
+
+```ts
+chart.setOptions({ activeTool: 'fibonacci' })
+```
+
+### Making one
+
+Every tool works the same. A click for each point, and the drawing is already
+there on the way to the next one. Pressing, pulling and letting go does two points
+in one go.
+
+| | |
+| --- | --- |
+| **Shift** | Straight on from the point before: level, upright or halfway |
+| **Alt** | Lets go of the magnet for as long as it is held |
+| **Enter** | Ends one of as many points as you want (`polyline`, `elliott-wave`). A click on the last point does too, and a click on the first one closes a polyline |
+| **Backspace** | Takes the last point back |
+| **Escape** | Drops the points, then puts the tool away, then lets go of the selection |
+
+With `interaction.drawingSnap` a point goes to the open, high, low or close of its
+bar when the pointer is within 16 pixels of it. What is drawn by hand ignores it.
+
+A drawing becomes one of your `drawings` when it is finished, and
+`onDrawingsChange` tells you once. With `interaction.drawingToolMode: 'single-use'`
+the tool goes away then and the new drawing is selected. With `'sticky'` it stays
+for the next one.
 
 ### Lines
 
@@ -361,12 +387,12 @@ Editing is undoable across all of them.
 
 ### Channels and curves
 
-| Tool        | Points | Description                                                 |
-| ----------- | ------ | ----------------------------------------------------------- |
-| `channel`   | 3      | Baseline plus a third point that offsets the parallel line  |
-| `pitchfork` | 3      | Andrews pitchfork                                           |
-| `polyline`  | any    | Connected segments, finalized on double-click               |
-| `arc`       | 3      | Quadratic curve with the middle point as the control handle |
+| Tool        | Points | Description                                                                    |
+| ----------- | ------ | ------------------------------------------------------------------------------ |
+| `channel`   | 3      | Baseline plus a third point that offsets the parallel line. Takes `extend` too |
+| `pitchfork` | 3      | Andrews pitchfork                                                              |
+| `polyline`  | any    | Connected segments. Enter ends it                                              |
+| `arc`       | 3      | Quadratic curve with the middle point as the control handle                    |
 
 ### Shapes
 
@@ -391,7 +417,7 @@ Editing is undoable across all of them.
 
 | Tool            | Points | Description                                    |
 | --------------- | ------ | ---------------------------------------------- |
-| `fibonacci`     | 2      | Fibonacci retracement with configurable levels |
+| `fibonacci`     | 2      | Retracement. Level 0 is where the move ended   |
 | `fib-extension` | 3      | Fibonacci extension                            |
 | `fib-channel`   | 3      | Fibonacci levels parallel to a trend           |
 | `fib-time-zone` | 2      | Fibonacci intervals along the time axis        |
@@ -407,21 +433,147 @@ Editing is undoable across all of them.
 | `abcd-pattern`     | 4      | ABCD harmonic pattern                  |
 | `xabcd-pattern`    | 5      | XABCD harmonic pattern                 |
 | `head-shoulders`   | 7      | Head and shoulders with both shoulders |
-| `elliott-wave`     | any    | Wave count, finalized on double-click  |
+| `elliott-wave`     | any    | Wave count from its start. Enter ends  |
 
 ### Projection and measurement
 
 | Tool               | Description                                                           |
 | ------------------ | --------------------------------------------------------------------- |
-| `long-position`    | Entry and target with a shaded zone and a signed percentage label     |
-| `short-position`   | The inverse, for short setups                                         |
+| `long-position`    | Entry, target and `stop`, with what is won for what is lost           |
+| `short-position`   | The same the other way round                                          |
 | `forecast`         | Base range with entry and target projections extending right          |
 | `anchored-vwap`    | VWAP computed forward from the bar you anchor it to, on typical price |
 | `measure`          | Ad-hoc ΔPrice and % between two points                                |
 | `date-range`       | Span across the time axis                                             |
 | `price-date-range` | Span across both axes at once                                         |
 
-Line and rectangle drawings show ΔPrice and % change measurement labels when a second point is set. Custom tools register through `DrawingShapeDefinition` and get the same hit-testing, editing and persistence as the built-ins.
+`fibonacci` has `zeroAt: 'end'` when it is new. Without it level 0 is at the first
+point, which is how drawings of 3.0 and older were counted, so those keep their
+numbers. `elliott-wave` has `hasStart` for the same reason. Its lines go on to the
+edge of the plot, `extend: 'none'` ends them at the second point.
+
+Prices in a drawing go through `localization.priceFormatter`. Its words, such as
+bars and "3h 15m", are English until `localization.drawingWords` has your own:
+
+```ts
+chart.setOptions({
+  localization: {
+    drawingWords: { bars: (count) => `${count} velas`, target: 'Objetivo' },
+  },
+})
+```
+
+Custom tools register through `DrawingShapeDefinition` and get the same
+hit-testing, editing and persistence as the built-ins.
+
+### In front, and behind the candles
+
+The order of `drawings` is the order they are painted in, the last one in front.
+One with `behindSeries` has its lines behind the candles. Its words and its prices
+stay in front, where they can be read. The candles count as one step, so a list of
+layers has a row for them.
+
+| Command | |
+| --- | --- |
+| `arrangeDrawings {behind, inFront}` | All of them in a new order, each list from the back to the front |
+| `stepDrawing {id, to}` | One of them: `'front'`, `'back'`, `'forward'`, `'backward'` |
+| `previewArrangement {behind, inFront}` | Shows an order nobody has chosen yet, while a row is dragged. `null` ends it |
+| `highlightDrawing {id}` | Shows one as if the pointer was on it, for the row under the pointer |
+
+`arrangeDrawings`, `layersOf` and `stepDrawing` from `/drawings` do the same to a
+list of your own.
+
+### Your own bar beside a drawing
+
+The chart has no buttons, but it knows where they fit.
+
+```ts
+chart.setOptions({
+  onEvent: ({ type, payload }) => {
+    if (type !== 'drawingPlaceChange') return
+    // Null when nothing is selected. `isHeld` while somebody moves it.
+    if (!payload || payload.isHeld) return hideBar()
+    const { result } = chart.executeCommand({
+      type: 'findDrawingRoom',
+      payload: { id: payload.drawingId, width: 420, height: 40 },
+    })
+    const room = result as DrawingRoom | null
+    if (room) showBarAt(room.x, room.y)
+  },
+})
+```
+
+| Event | When |
+| --- | --- |
+| `drawingPlacing` | A tool is in hand and the pointer moves: which point comes next (`placed` of `needed`), where, and which price the magnet holds on to. `null` when it is put away |
+| `drawingPlaceChange` | The selected drawing is somewhere else: its `box`, where its `words` are, and whether somebody has hold of it |
+| `drawingWordsRequest` | A text was placed (`isNew`), or something with words was double-clicked |
+
+To let people write on the chart itself, put a field at `words` and send
+`writeInDrawing {id}`: the chart leaves the words out until you send
+`writeInDrawing {id: null}`.
+
+`drawingMarks: { [id]: 'bell' }` puts a small sign on a drawing. It says something
+only your app knows, such as an alert on that line.
+
+### Without a pointer
+
+| Command | |
+| --- | --- |
+| `aimDrawing {x, y}` | Where the next point would go. `null` when it is nowhere |
+| `placeDrawingPoint {x, y}` | Puts it there |
+| `takeBackDrawingPoint`, `finishDrawing`, `dropDrawing` | Backspace, Enter and Escape |
+| `selectDrawing {id}`, `duplicateDrawing {id}` | Selects one, or a copy of it |
+| `previewDrawing` | Shows a drawing that is not there, or none with `null` |
+| `showPartDrawn {id, share}` | Shows a drawing or an indicator as if it was still being drawn |
+
+`createDrawing(tool, points, changes)` from `/drawings` makes the drawing somebody
+would have made with a click on each point:
+
+```ts
+import { createDrawing } from '@pairlens/fast-financial-charts/drawings'
+
+const level = createDrawing('hline', [{ ts: Date.now(), price: 65_000 }], {
+  label: 'Support',
+})
+chart.executeCommand({ type: 'previewDrawing', payload: level })
+```
+
+### Drawing something while somebody looks
+
+When it is your page that draws, or an AI that lives in it, a line that is suddenly
+there tells nobody where it came from. `showPartDrawn` shows a drawing or an
+indicator as far as you say, from 0 for nothing to 1 for all of it: its name first,
+if it has one, then its lines and their shading, then the rest of the words, letter
+by letter. The answer says where the pen is, in pixels from the top left of the chart,
+so something of yours can hold it:
+
+```ts
+const take = 900
+const start = performance.now()
+chart.executeCommand({
+  type: 'showPartDrawn',
+  payload: { id: level.id, share: 0 },
+})
+chart.executeCommand({ type: 'addDrawing', payload: level })
+
+const next = (now: number) => {
+  const share = Math.min(1, (now - start) / take)
+  const { result } = chart.executeCommand({
+    type: 'showPartDrawn',
+    payload: { id: level.id, share },
+  })
+  const { pen } = result as { pen: { x: number; y: number } | null }
+  if (pen) hand.style.translate = `${pen.x}px ${pen.y}px`
+  if (share < 1) requestAnimationFrame(next)
+}
+requestAnimationFrame(next)
+```
+
+The share can be set before the thing itself is there, so nobody sees it whole
+first. An indicator has values a moment after it is added: wait for
+`indicatorComputeComplete`. Only the picture knows of it. The drawing is one of your
+`drawings` from the start, and a screenshot shows all of it. Always end with 1.
 
 ## Interaction Model
 
@@ -439,7 +591,7 @@ The viewport is continuous: `startIndex` and `endIndex` are fractional, so every
 - **Double-click on the time axis**: reset the zoom to `defaultViewport` at the latest bar.
 - **Double-click on the price axis**: reset the price scale to auto-fit.
 - **Double-click on the chart area**: scroll to the latest bar.
-- **Keyboard shortcuts**: undo/redo, lock, hide, fit, delete, escape. With several charts on a page they go to the one the pointer was on last.
+- **Keyboard shortcuts**: undo/redo, lock (`L`), hide (`H`), fit, delete, escape, a drawing to the front (`]`), to the back (`[`) or one step (Alt with the arrows up and down). With several charts on a page they go to the one the pointer was on last.
 
 Wheel zoom glides: each event moves a target and a `requestAnimationFrame` loop eases the displayed span toward it (time constant 90 ms for discrete notches, 40 ms for a trackpad stream). A burst of notches compounds into one motion that speeds up and settles. Set `handleScale.smoothWheel: false` to snap per event instead.
 
@@ -453,6 +605,8 @@ Wheel zoom glides: each event moves a target and a `requestAnimationFrame` loop 
 
 - **One-finger drag**: pan with inertia.
 - **Two-finger pinch**: zoom the time axis about the midpoint between the fingers; moving both fingers pans.
+- **With a tool in hand**: a tap for each point, or pull with one finger. Two fingers still zoom and place nothing.
+- **Handles** of a drawing are larger where the pointer is a finger.
 
 ### Inertial scrolling
 
@@ -534,6 +688,7 @@ All of these are optional. Without them the chart looks the way it did before th
 | --- | --- | --- |
 | `fontFamilyLabel` | Face of words and dates: the time axis, titles of price lines, marker texts | `fontFamilyMono` |
 | `fontSizeLabel` | Their size in CSS pixels | one less than `fontSizeAxis` |
+| `drawingUp`, `drawingDown` | The green and red of what a drawing says about money: a target, a stop, a measured move | `upCandle`, `downCandle` |
 | `axisLabelText` | Text on the filled tags of the price axis | white on the last price, `axisBackground` on the others |
 | `layout.labelHeight` | Height of those tags | `16` |
 | `layout.labelRadius` | Corners of the tags on both axes and of the crosshair's | `0` |
@@ -608,7 +763,7 @@ What happens on the chart:
 | `onCrosshairMove(params)`, `onHudUpdate(payload)` | Every move of the pointer |
 | `onVisibleTimeRangeChange(payload)` | The bars on screen are others |
 | `onSizeChange(payload)` | The chart got another size |
-| `onRequestTextInput(id, text)` | A text was placed or double-clicked: ask for its words |
+| `onRequestTextInput(id, text)` | A text or a callout was placed or double-clicked: ask for its words |
 | `onSnapshot(state)` | What the chart shows has changed, at most every `snapshotThrottleMs` |
 | `onEvent(event)` | All of these and more, in one |
 
@@ -694,12 +849,16 @@ const rayShape: DrawingShapeDefinition = {
     points: [point, point],
   }),
   hitTest: () => null,
-  render: () => {},
+  // Also: width, height, bars, and the theme, for a line in its colours.
+  render: ({ ctx, drawing, toX, toY, theme }) => {},
   getHandles: () => [],
   // Optional drag behavior hooks. Implement to control move/resize semantics:
   // onDrag(drawing, point) => DrawingObject
   // onShift(drawing, deltaTs, deltaPrice) => DrawingObject
   // onHandleResize(drawing, handleId, point) => DrawingObject
+  // Made with a click for each point instead of being pulled open:
+  // pointCount: 3
+  // onPointAdded(drawing, point, index) => DrawingObject
 }
 
 createChart(element, { ...options, plugins: { drawings: [rayShape] } })
@@ -952,7 +1111,7 @@ The engine itself is a conductor. Each of its parts does one thing and knows onl
 | `chart-engine.ts` | Holds the parts together. Options, data, commands and events come in here |
 | `plot.ts` | Where things are: pixels to bars and prices, and back |
 | `viewport-motion.ts` | Pan, throw, zoom and scroll along the time axis |
-| `drawing-editor.ts`, `drawing-history.ts` | Making and moving drawings, undo and redo |
+| `drawing-editor.ts`, `drawing-maker.ts`, `drawing-history.ts` | Moving drawings, making them, undo and redo |
 | `input/` | Pointer, touch, wheel and keys |
 | `paint/` | Which layer is drawn again, in which order |
 | `chart-layers.ts` | The canvases: sizes, clearing, screenshots |
@@ -1034,7 +1193,7 @@ Included:
 - Smart time-axis date formatting (adapts label format to visible time span).
 - Crosshair price/time labels on axes, last-close price line.
 - Configurable price precision per series.
-- Measurement labels on line/rectangle drawings (ΔPrice, %).
+- Drawings in layers, in front of the candles and behind them.
 - Drawing edit workflow with keyboard shortcuts and undo/redo.
 - Touch/pinch-zoom and inertial scrolling with granular gesture control.
 - Programmatic navigation: `fitContent()`, `scrollToPosition()` with animation.

@@ -1,15 +1,32 @@
 import { computePriceRange } from '../../data/scales'
 import { createPriceProjection } from '../../data/price-projection'
 import { getVisibleBars } from '../../data/viewport-slicer'
+import { forEachOnScreen } from '../../indicators/presenters/on-screen'
 import { fade } from '../../render/color'
-import type { ChartSeriesInput, IndicatorInstance } from '../../../types'
+import type {
+  ChartSeriesInput,
+  IndicatorInstance,
+  IndicatorValuePoint,
+} from '../../../types'
+import type { Place } from '../../drawings/path'
 import type { DrawApart } from '../../render/canvas2d/draw-apart'
 import type { ChartHost } from '../chart-host'
 import type { ChartLayers } from '../chart-layers'
+import type { DrawnParts } from '../drawn-parts'
 import type { PaneManager } from '../pane-manager'
 import type { Plot } from '../plot'
 
 const DASHES = { solid: [], dashed: [4, 4], dotted: [2, 2] }
+
+type Row = { indicator: IndicatorInstance; top: number; height: number }
+
+/** The one a pen follows: the middle of a band, and a line where that is all. */
+const lineValue = (point: IndicatorValuePoint): number | null => {
+  const { ts, value, middle, ...others } = point
+  const all = [value, middle, ...Object.values(others)]
+  const first = all.find((one) => typeof one === 'number' && isFinite(one))
+  return typeof first === 'number' ? first : null
+}
 
 /** Indicators on the chart, and those with a pane of their own below it. */
 export class IndicatorPainter {
@@ -18,6 +35,7 @@ export class IndicatorPainter {
     private readonly plot: Plot,
     private readonly layers: ChartLayers,
     private readonly paneManager: PaneManager,
+    private readonly parts: DrawnParts,
     private readonly drawApart: DrawApart,
   ) {}
 
@@ -50,29 +68,44 @@ export class IndicatorPainter {
     if (indicatorHeight <= 0) return
 
     ctx.clearRect(0, 0, width, indicatorHeight)
-    const indicators = this.host.store
-      .getStateRef()
-      .indicators.filter((item) => item.visible && item.pane !== 'overlay')
-    if (indicators.length === 0) return
+    const rows = this.rows()
+    if (rows.length === 0) return
 
     ctx.fillStyle = this.host.store.theme.background
     ctx.fillRect(0, 0, width, indicatorHeight)
+    for (const row of rows) this.paintRow(row)
+  }
 
-    const layout = this.paneManager.getLayout()
-    if (!layout?.hasUserPanes || layout.userPanes.length === 0) {
-      this.paintRows(indicators, 0, indicatorHeight)
-      return
+  /** Where the pen is in an indicator that is drawn bit by bit. */
+  penOf(id: string): Place | null {
+    const { indicators, indicatorResults } = this.host.store.getStateRef()
+    const indicator = indicators.find((item) => item.id === id)
+    const values = indicatorResults.get(id)?.values
+    if (!indicator?.visible || !values) return null
+    const series = this.host.store.seriesStore.getSeriesById(
+      indicator.seriesId,
+      { clone: false },
+    )
+    if (!series) return null
+
+    const { width } = this.plot
+    const x = width * this.parts.of(id)
+    if (indicator.pane !== 'overlay') {
+      // How high its line is there is something only its definition knows.
+      const row = this.rows().find((item) => item.indicator.id === id)
+      return row
+        ? { x, y: this.plot.layout.mainHeight + row.top + row.height / 2 }
+        : null
     }
-    layout.userPanes.forEach((pane, index) => {
-      const inPane = indicators.filter(
-        (item) =>
-          item.paneId === pane.id ||
-          item.pane === pane.id ||
-          // One that names no pane goes to the first.
-          (index === 0 && item.pane === 'separate' && !item.paneId),
-      )
-      this.paintRows(inPane, pane.top, pane.height)
+    const { bars } = series
+    const { toY } = this.plot.projectionOf(series.id)
+    const viewport = this.plot.viewportOf(bars)
+    let pen: Place | null = null
+    forEachOnScreen({ bars, values, viewport, width }, (point, at) => {
+      const price = lineValue(point)
+      if (price !== null && (at <= x || !pen)) pen = { x: at, y: toY(price) }
     })
+    return pen
   }
 
   /** The vertical line of the crosshair, at the same moment in every pane. */
@@ -97,23 +130,46 @@ export class IndicatorPainter {
     ctx.restore()
   }
 
-  /** Indicators that share a pane share its height. */
-  private paintRows(
-    indicators: Array<IndicatorInstance>,
-    top: number,
-    height: number,
-  ): void {
-    const rowHeight = height / indicators.length
-    indicators.forEach((indicator, index) => {
-      this.paintRow(indicator, top + index * rowHeight, rowHeight)
-    })
+  /** From the top down. Indicators that share a pane share its height. */
+  private rows(): Array<Row> {
+    const { indicatorHeight } = this.plot.layout
+    const indicators = this.host.store
+      .getStateRef()
+      .indicators.filter((item) => item.visible && item.pane !== 'overlay')
+
+    const share = (
+      those: Array<IndicatorInstance>,
+      top: number,
+      height: number,
+    ): Array<Row> => {
+      const rowHeight = height / those.length
+      return those.map((indicator, index) => ({
+        indicator,
+        top: top + index * rowHeight,
+        height: rowHeight,
+      }))
+    }
+
+    const layout = this.paneManager.getLayout()
+    if (!layout?.hasUserPanes || layout.userPanes.length === 0) {
+      return share(indicators, 0, indicatorHeight)
+    }
+    return layout.userPanes.flatMap((pane, index) =>
+      share(
+        indicators.filter(
+          (item) =>
+            item.paneId === pane.id ||
+            item.pane === pane.id ||
+            // One that names no pane goes to the first.
+            (index === 0 && item.pane === 'separate' && !item.paneId),
+        ),
+        pane.top,
+        pane.height,
+      ),
+    )
   }
 
-  private paintRow(
-    indicator: IndicatorInstance,
-    top: number,
-    height: number,
-  ): void {
+  private paintRow({ indicator, top, height }: Row): void {
     const ctx = this.layers.indicators
     const { store } = this.host
     if (!store.getStateRef().indicatorResults.has(indicator.id)) return
@@ -169,7 +225,13 @@ export class IndicatorPainter {
     })
     if (!computation || !definition || !series) return
 
+    const share = this.parts.of(indicator.id)
     this.drawApart(ctx, `Indicator ${indicator.type}`, () => {
+      if (share < 1) {
+        ctx.beginPath()
+        ctx.rect(0, 0, this.plot.width * share, height)
+        ctx.clip()
+      }
       definition.presenter({
         ctx,
         // The width of the plot and not of the canvas, in the panes too: or

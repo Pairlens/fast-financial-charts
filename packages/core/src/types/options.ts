@@ -2,6 +2,7 @@ import type { CustomSeriesDefinition, CustomSeriesInput } from './custom-series'
 import type { ChartSeriesInput, ChartType, Timeframe } from './data'
 import type {
   DrawingChangeReason,
+  DrawingMark,
   DrawingObject,
   DrawingShapeDefinition,
   DrawingStyleDefaults,
@@ -89,6 +90,11 @@ export type ChartOptions = {
   indicators?: Array<IndicatorInstanceInput>
   /** Changed by the chart too: see `onDrawingsChange`. */
   drawings?: Array<DrawingObject>
+  /**
+   * A sign on some drawings, by their id: a bell on one that somebody has an
+   * alert for. The chart does nothing else with it.
+   */
+  drawingMarks?: Record<string, DrawingMark>
   /** Last-used style per tool, applied to newly created drawings. */
   drawingStyleDefaults?: DrawingStyleDefaults
   /** Changed by the chart too: see `onActiveToolChange`. */

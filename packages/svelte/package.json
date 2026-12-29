@@ -1,6 +1,6 @@
 {
   "name": "@pairlens/fast-financial-charts-svelte",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Svelte 5 components for Fast Financial Charts: WebGL2 candlestick charts with 91 indicators, 42 drawing tools and live tick streaming.",
   "license": "MIT",
   "repository": {
@@ -47,7 +47,7 @@
     "prepack": "node ../../scripts/prepack.mjs"
   },
   "peerDependencies": {
-    "@pairlens/fast-financial-charts": "^3.0.0",
+    "@pairlens/fast-financial-charts": "^3.1.0",
     "svelte": "^5.40.0"
   },
   "devDependencies": {

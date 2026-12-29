@@ -38,7 +38,12 @@ export const CHART_MCP_TOOLS: Array<MCPToolSchema> = [
   {
     name: 'addDrawing',
     description:
-      'Add a drawing object to the chart. Supported types: line, arrow, ray, xline, rectangle, circle, ellipse, path (with preset: triangle/diamond/star/hexagon/pentagon/cross/heart/flag/checkmark/xmark), hline, vline, fibonacci, text, measure.',
+      'Add a drawing object to the chart. Most types take points, a list of { ts, price }. ' +
+      'Two points: line, ray, xline, arrow, info-line, trend-angle, rectangle, circle (middle and edge), ellipse, path (with preset: triangle/diamond/star/hexagon/pentagon/cross/heart/flag/checkmark/xmark), fibonacci, fib-time-zone, gann-fan, gann-box, long-position and short-position (entry and target, with stop as a price), forecast, measure, date-range, price-date-range, callout (with content). ' +
+      'Three points: channel, pitchfork, arc, rotated-rectangle, triangle-pattern, fib-extension, fib-channel, fib-wedge. ' +
+      'More: abcd-pattern (4), xabcd-pattern (5), head-shoulders (7), polyline, elliott-wave, brush, highlighter (as many as you want). ' +
+      'Without points: hline (price), vline (ts), hray (price and ts), crossline, anchored-vwap and text (one point; text with content). ' +
+      'label is its name: hline, hray, vline and rectangle show it. behindSeries: true puts it behind the candles.',
     parameters: {
       type: 'object',
       properties: {

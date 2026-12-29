@@ -8,8 +8,8 @@
     "typecheck": "svelte-check --fail-on-warnings"
   },
   "dependencies": {
-    "@pairlens/fast-financial-charts": "^3.0.0",
-    "@pairlens/fast-financial-charts-svelte": "^3.0.0",
+    "@pairlens/fast-financial-charts": "^3.1.0",
+    "@pairlens/fast-financial-charts-svelte": "^3.1.0",
     "svelte": "^5.63.0"
   },
   "devDependencies": {

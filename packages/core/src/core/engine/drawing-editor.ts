@@ -1,107 +1,167 @@
+import { isBuiltInTool } from '../drawings/built-in'
 import { cloneDrawing } from '../drawings/clone'
-import {
-  keepShape,
-  toDrawingPoint,
-  toXFromTs,
-  toYFromPrice,
-} from '../drawings/transforms'
-import { findDrawingById } from '../drawings/tools/select-tool'
+import { findDrawingById, insertDrawing } from '../drawings/commands'
+import { arrangeDrawings, layersOf, stepDrawing } from '../drawings/layers'
+import { placeDrawing, pointsOf } from '../drawings/shape'
+import { keepShape, moveTime } from '../drawings/transforms'
+import { viewportSpan } from '../data/viewport-slicer'
 import { DirtyFlags } from './dirty-flags'
+import { DrawingAim, NO_KEYS } from './drawing-aim'
+import { DrawingMaker } from './drawing-maker'
+import { DrawingPlaces } from './drawing-place'
+import { DrawingScene } from './drawing-scene'
 import type {
+  DrawingHandle,
+  DrawingLayers,
   DrawingObject,
+  DrawingPlace,
   DrawingPoint,
-  DrawingToolType,
+  DrawingRoom,
+  DrawingRoomRequest,
+  DrawingStep,
 } from '../../types'
+import type { Place } from '../drawings/path'
 import type { DrawingRegistry } from '../drawings/registry'
 import type { ChartHost } from './chart-host'
+import type { HeldKeys } from './drawing-aim'
 import type { DrawingHistory } from './drawing-history'
+import type { DrawingsInHand } from './paint/drawing-painter'
 import type { Plot } from './plot'
 
 /** This close to a handle takes hold of it, in pixels. */
-const HANDLE_REACH = 8
+const HANDLE_REACH = 9
 
-/** This close to a straight line takes hold of it, in pixels. */
-const LINE_REACH = 6
+/** A hand is never quite still while it clicks. */
+const STILL = 3
 
-/** What somebody is doing to a drawing. */
-type Edit =
-  /** A new one, from where the pointer went down to where it is let go. */
-  | { kind: 'draw'; id: string }
-  /** A new one, a click for every point. `next` is the point to be placed. */
-  | { kind: 'place points'; id: string; next: number }
-  | { kind: 'move'; original: DrawingObject; from: DrawingPoint }
-  | { kind: 'resize'; original: DrawingObject; handleId: string }
+/** What somebody has hold of: a drawing, or one of its handles. */
+type Grip = {
+  original: DrawingObject
+  from: Place
+  handleId: string | null
+  hasMoved: boolean
+}
 
-export type DrawingHit = { drawing: DrawingObject; handleId?: string }
+export type DrawingPick = { drawing: DrawingObject; handle?: DrawingHandle }
 
-/** Makes, moves and reshapes drawings with the pointer. */
+/** Makes, moves and reshapes drawings, with the pointer and by name. */
 export class DrawingEditor {
-  private edit: Edit | null = null
+  readonly scene: DrawingScene
+
+  /** The tool in hand, and what is being made with it. */
+  readonly maker: DrawingMaker
+
+  /** What the pointer is on. */
+  private picked: DrawingPick | null = null
+
+  private grip: Grip | null = null
+
+  /** Told by the host: shown and not there, or there and shown differently. */
+  private shown: {
+    ghost: DrawingObject | null
+    layers: DrawingLayers | null
+    hoveredId: string | null
+    writingId: string | null
+  } = { ghost: null, layers: null, hoveredId: null, writingId: null }
+
+  /** The measurement that is there. It goes when nobody looks at it. */
+  private measurementId: string | null = null
+
+  /** The tool goes away because its drawing is finished. */
+  private isPuttingDown = false
+
+  private readonly aiming: DrawingAim
+
+  private readonly places: DrawingPlaces
 
   constructor(
     private readonly host: ChartHost,
     private readonly plot: Plot,
     private readonly registry: DrawingRegistry,
     private readonly history: DrawingHistory,
-  ) {}
+  ) {
+    this.scene = new DrawingScene(host, plot, registry)
+    this.aiming = new DrawingAim(host, plot, this.scene)
+    this.places = new DrawingPlaces(host, plot, this.scene)
+    this.maker = new DrawingMaker(host, this.scene, this.aiming, (drawing) =>
+      this.keep(drawing),
+    )
+  }
 
-  /** A drawing waits for the click that places its next point. */
-  get isPlacingPoints(): boolean {
-    return this.edit?.kind === 'place points'
+  get selected(): DrawingObject | null {
+    return this.find(this.host.store.getStateRef().selectedDrawingId)
+  }
+
+  /** Somebody is moving a drawing or pulling at it. */
+  get isHolding(): boolean {
+    return this.grip?.hasMoved ?? false
+  }
+
+  /** The drawing somebody has hold of, and by which handle. */
+  get held(): DrawingPick | null {
+    const { grip, picked } = this
+    const drawing = grip && this.find(grip.original.id)
+    if (!drawing) return null
+    const isTheSame = picked?.handle?.id === grip.handleId
+    return { drawing, handle: isTheSame ? picked?.handle : undefined }
+  }
+
+  /** For whoever paints the next frame. */
+  get inHand(): DrawingsInHand {
+    const { ghost, hoveredId, layers, writingId } = this.shown
+    const { drawings } = this.host.store.getStateRef()
+    return {
+      draft: this.maker.inHand,
+      ghost: this.maker.ghost ?? ghost,
+      arranged: layers && arrangeDrawings(drawings, layers),
+      hoveredId: this.picked?.drawing.id ?? hoveredId,
+      handleId: this.grip?.handleId ?? this.picked?.handle?.id ?? null,
+      writingId,
+    }
   }
 
   find(id: string | null): DrawingObject | null {
     return findDrawingById(this.host.store.getStateRef().drawings, id)
   }
 
-  /** The drawing at a place. The handles of the selected one come first. */
-  pick(x: number, y: number): DrawingHit | null {
-    const state = this.host.store.getStateRef()
+  /**
+   * The drawing at a place. The handles of the selected one come first, then
+   * what is in front.
+   */
+  pick(x: number, y: number, reach = 1): DrawingPick | null {
     if (!this.host.store.seriesStore.getPrimarySeriesRef()) return null
 
-    const transform = this.plot.drawingTransform()
-    const toX = (ts: number) => toXFromTs(ts, transform)
-    const toY = (price: number) => toYFromPrice(price, transform)
-
-    const selected = this.find(state.selectedDrawingId)
-    if (selected) {
-      const handle = this.registry
-        .get(selected.type)
-        ?.getHandles(selected, toX, toY)
-        .find((item) => Math.hypot(x - item.x, y - item.y) <= HANDLE_REACH)
-      if (handle) return { drawing: selected, handleId: handle.id }
+    const { selected } = this
+    if (selected?.visible && !selected.locked) {
+      const near = this.handlesOf(selected)
+        .map((handle) => ({
+          handle,
+          distance: Math.hypot(x - handle.x, y - handle.y),
+        }))
+        .filter(({ distance }) => distance <= HANDLE_REACH * reach)
+        .sort((a, b) => a.distance - b.distance)
+      if (near.length > 0) return { drawing: selected, handle: near[0].handle }
     }
 
+    const { drawings } = this.host.store.getStateRef()
+    const fromBack = [
+      ...drawings.filter((drawing) => drawing.behindSeries),
+      ...drawings.filter((drawing) => !drawing.behindSeries),
+    ]
     let nearest: DrawingObject | null = null
-    let reach = Infinity
-    for (const drawing of state.drawings) {
-      const definition = this.registry.get(drawing.type)
-      if (!definition) continue
-
-      let distance: number | undefined
+    let distance = Infinity
+    for (const drawing of fromBack) {
+      if (!drawing.visible) continue
+      let away: number | null
       try {
-        distance = definition.hitTest({
-          drawing,
-          x,
-          y,
-          bars: transform.bars,
-          toX,
-          toY,
-        })?.distance
+        away = this.scene.distanceTo(drawing, x, y, reach)
       } catch {
         // It cannot be drawn either, and there the console hears about it.
         continue
       }
-
-      if (distance === undefined) {
-        // A straight line across the whole chart is hard to miss.
-        if (drawing.type === 'hline') distance = Math.abs(y - toY(drawing.price))
-        if (drawing.type === 'vline') distance = Math.abs(x - toX(drawing.ts))
-        if (distance === undefined || distance > LINE_REACH) continue
-      }
-      if (distance < reach) {
+      if (away !== null && away <= distance) {
         nearest = drawing
-        reach = distance
+        distance = away
       }
     }
     return nearest && { drawing: nearest }
@@ -109,118 +169,94 @@ export class DrawingEditor {
 
   // ── With the pointer ──
 
-  /** Starts a new drawing with the tool in hand. */
-  start(tool: DrawingToolType, x: number, y: number): void {
-    // There is only one measurement at a time.
-    if (tool === 'measure') this.removeMeasurement()
-
-    const pointCount = this.registry.get(tool)?.pointCount ?? 2
-
-    this.history.beginDrag()
-    const drawing = this.create(tool, this.pointAt(x, y))
-    this.host.store.addDrawing(drawing)
-    this.host.store.setSelectedDrawingId(drawing.id)
-    this.edit =
-      pointCount > 2 || pointCount === 0
-        ? // The first point is there already.
-          { kind: 'place points', id: drawing.id, next: 1 }
-        : { kind: 'draw', id: drawing.id }
-    this.redraw()
+  /** The pointer is on this now. */
+  hover(picked: DrawingPick | null): void {
+    const before = this.picked
+    this.picked = picked
+    if (
+      before?.drawing.id !== picked?.drawing.id ||
+      before?.handle?.id !== picked?.handle?.id
+    ) {
+      this.redraw()
+    }
   }
 
   /** Takes hold of a drawing that is there. */
-  grab({ drawing, handleId }: DrawingHit, x: number, y: number): void {
+  grab({ drawing, handle }: DrawingPick, x: number, y: number): void {
     this.host.store.setSelectedDrawingId(drawing.id)
     if (drawing.locked) return
-
-    const original = cloneDrawing(drawing)
     this.history.beginDrag()
-    this.edit = handleId
-      ? { kind: 'resize', original, handleId }
-      : { kind: 'move', original, from: this.pointAt(x, y) }
+    this.grip = {
+      original: cloneDrawing(drawing),
+      from: { x, y },
+      handleId: handle?.id ?? null,
+      hasMoved: false,
+    }
     this.redraw()
   }
 
   /** The pointer is here now. False if there is no drawing in hand. */
-  dragTo(x: number, y: number): boolean {
-    const { edit } = this
-    if (!edit) return false
-    const point = this.pointAt(x, y)
-
-    if (edit.kind === 'draw' || edit.kind === 'place points') {
-      const drawing = this.find(edit.id)
-      // The host has removed it.
-      if (!drawing) return true
-      const definition = this.registry.get(drawing.type)
-      const next =
-        edit.kind === 'draw'
-          ? definition?.onDrag?.(drawing, point)
-          : definition?.onGhostPreview?.(drawing, point, edit.next)
-      if (next) this.host.store.setDrawing(next)
-    } else {
-      this.host.store.setDrawing(
-        edit.kind === 'move'
-          ? this.moved(edit.original, edit.from, point)
-          : this.resized(edit.original, edit.handleId, point),
-      )
+  dragTo(x: number, y: number, keys: HeldKeys = NO_KEYS): boolean {
+    const { grip } = this
+    if (!grip) return false
+    if (!grip.hasMoved) {
+      const { from } = grip
+      if (Math.hypot(x - from.x, y - from.y) <= STILL) return true
+      grip.hasMoved = true
     }
+    // The host has removed it.
+    if (!this.find(grip.original.id)) return true
+    this.host.store.setDrawing(
+      grip.handleId === null
+        ? this.moved(grip, x, y, keys)
+        : this.resized(grip.original, grip.handleId, x, y, keys),
+    )
     this.redraw()
     return true
   }
 
-  /** A click for the next point of the drawing that waits for one. */
-  placePoint(x: number, y: number): void {
-    const { edit } = this
-    if (edit?.kind !== 'place points') return
-    const drawing = this.find(edit.id)
-    if (!drawing) return
-    const definition = this.registry.get(drawing.type)
-    if (!definition?.onPointAdded) return
-
-    this.host.store.setDrawing(
-      definition.onPointAdded(drawing, this.pointAt(x, y), edit.next),
-    )
-    edit.next += 1
-
-    // Without a number of points it goes on until a double click.
-    const needed = definition.pointCount ?? 2
-    if (needed > 0 && edit.next >= needed) this.finishPoints()
-    this.redraw()
-  }
-
-  /** The pointer let go of what it had. */
-  release(isDoubleClick: boolean): void {
-    const { edit } = this
-    if (edit?.kind === 'place points') {
-      // The clicks count when the pointer goes down.
-      if (isDoubleClick) this.finishPoints()
-      return
-    }
-    if (edit?.kind === 'draw') this.finishDraft(edit.id)
-    this.letGo()
-  }
-
   /** Leaves the drawing in hand as it is. */
   letGo(): void {
-    this.edit = null
+    if (!this.grip) return
+    this.grip = null
     this.history.endDrag()
+    this.redraw()
   }
 
-  /** Escape: a drawing that is not finished goes away. */
-  cancel(): void {
-    const { edit } = this
-    if (edit?.kind === 'draw' || edit?.kind === 'place points') {
-      this.host.store.removeDrawing(edit.id)
+  /** Escape: one thing after the other. False if there was nothing to leave. */
+  cancel(): boolean {
+    const { store } = this.host
+    const { grip } = this
+    if (grip) {
+      if (grip.hasMoved && this.find(grip.original.id)) {
+        store.setDrawing(grip.original)
+      }
+      this.letGo()
+      return true
     }
-    this.letGo()
-    this.redraw()
+    if (this.maker.drop()) return true
+    if (this.maker.hasTool) {
+      store.setActiveTool(null)
+      this.maker.followTool()
+      return true
+    }
+    if (store.getStateRef().selectedDrawingId === null) return false
+    this.select(null)
+    return true
   }
 
   // ── By name ──
 
-  removeSelected(): void {
-    const { selectedDrawingId } = this.host.store.getStateRef()
-    if (selectedDrawingId) this.host.store.removeDrawing(selectedDrawingId)
+  select(id: string | null): void {
+    this.host.store.setSelectedDrawingId(this.find(id) && id)
+    this.followSelection()
+  }
+
+  removeSelected(): boolean {
+    const { selected } = this
+    if (!selected) return false
+    this.host.store.removeDrawing(selected.id)
+    return true
   }
 
   toggleLocked(): void {
@@ -231,134 +267,275 @@ export class DrawingEditor {
     this.patchSelected((drawing) => ({ visible: drawing.visible === false }))
   }
 
-  /** A measurement lasts as long as its tool. */
-  removeMeasurement(): void {
-    const measurement = this.host.store
-      .getStateRef()
-      .drawings.find((drawing) => drawing.type === 'measure')
-    if (measurement) this.host.store.removeDrawing(measurement.id)
+  /** Which drawings are behind the candles and which in front, back to front. */
+  arrange(layers: DrawingLayers): void {
+    this.shown.layers = null
+    this.replaceWith(
+      arrangeDrawings(this.host.store.getStateRef().drawings, layers),
+    )
+  }
+
+  step(id: string, to: DrawingStep): void {
+    this.replaceWith(
+      stepDrawing(this.host.store.getStateRef().drawings, id, to),
+    )
+  }
+
+  /** The same once more, a little up and to the right, and selected. */
+  duplicate(id: string): DrawingObject | null {
+    const drawing = this.find(id)
+    if (!drawing) return null
+    const { bars, height } = this.plot
+    const place = this.byPixels(bars.length > 0 ? 4 : 0, -height * 0.045)
+    const copy = {
+      ...(isBuiltInTool(drawing.type)
+        ? placeDrawing(cloneDrawing(drawing), place)
+        : cloneDrawing(drawing)),
+      id: `draw_${Math.random().toString(36).slice(2, 10)}`,
+      locked: false,
+    }
+    this.replaceWith(
+      insertDrawing(this.host.store.getStateRef().drawings, copy, id),
+    )
+    this.select(copy.id)
+    return copy
+  }
+
+  /** Shows a drawing that is not there: what a tool would draw. */
+  showGhost(ghost: DrawingObject | null): void {
+    this.shown.ghost = ghost
+    this.redraw()
+  }
+
+  /** Shows the drawings in an order somebody has not decided on yet. */
+  showArranged(layers: DrawingLayers | null): void {
+    this.shown.layers = layers
+    this.redraw()
+  }
+
+  /** Shows a drawing as if the pointer was on it. */
+  showHovered(id: string | null): void {
+    this.shown.hoveredId = id
+    this.redraw()
+  }
+
+  /** Its words are not painted while a field of the host stands there. */
+  showWriting(id: string | null): void {
+    this.shown.writingId = id
+    this.redraw()
+  }
+
+  get layers(): DrawingLayers {
+    return layersOf(this.host.store.getStateRef().drawings)
+  }
+
+  placeOf(id: string): DrawingPlace | null {
+    const drawing = this.find(id)
+    return drawing?.visible
+      ? this.places.of(drawing, this.isHolding && this.held?.drawing.id === id)
+      : null
+  }
+
+  /** The place of the one somebody works on. */
+  get placeInHand(): DrawingPlace | null {
+    const id =
+      this.shown.writingId ?? this.host.store.getStateRef().selectedDrawingId
+    return id === null ? null : this.placeOf(id)
+  }
+
+  roomBeside({ id, ...room }: DrawingRoomRequest): DrawingRoom | null {
+    const drawing = this.find(id)
+    return drawing && this.places.roomBeside(drawing, room)
+  }
+
+  /** Asks the host for the words of a drawing. False if it has none. */
+  askForWords(drawing: DrawingObject, isNew = false): boolean {
+    const hasContent = drawing.type === 'text' || drawing.type === 'callout'
+    if (drawing.locked) return false
+    if (!hasContent && !this.scene.figureOf(drawing)?.words) return false
+    const text = (hasContent ? drawing.content : drawing.label) ?? ''
+    this.host.store.emitEvent({
+      type: 'drawingWordsRequest',
+      payload: { drawingId: drawing.id, text, isNew },
+    })
+    if (hasContent) this.host.options().onRequestTextInput?.(drawing.id, text)
+    return true
+  }
+
+  /** The store has another tool in hand. */
+  followTool(): void {
+    const { activeTool } = this.host.store.getStateRef()
+    this.maker.followTool()
+    if (this.maker.hasTool) this.hover(null)
+    if (activeTool !== 'measure' && !this.isPuttingDown) {
+      this.removeMeasurement()
+    }
+  }
+
+  /** The store has another drawing selected. */
+  followSelection(): void {
+    const { activeTool, selectedDrawingId } = this.host.store.getStateRef()
+    if (activeTool === 'measure' || this.isPuttingDown) return
+    if (selectedDrawingId !== this.measurementId) this.removeMeasurement()
+  }
+
+  /** A measurement lasts as long as somebody looks at it. */
+  private removeMeasurement(): void {
+    const id = this.measurementId
+    this.measurementId = null
+    if (this.find(id)) this.host.store.removeDrawing(id as string)
+  }
+
+  /** What was made with a tool becomes one of the drawings. */
+  private keep(drawing: DrawingObject): void {
+    const { store } = this.host
+    const isOnce = store.interaction.drawingToolMode === 'single-use'
+    const isMeasurement = drawing.type === 'measure'
+    // There is only one measurement at a time.
+    if (isMeasurement) this.removeMeasurement()
+
+    this.isPuttingDown = true
+    try {
+      store.addDrawing(drawing)
+      if (isMeasurement) this.measurementId = drawing.id
+      if (isOnce) store.setActiveTool(null)
+      const isForWriting = drawing.type === 'text' || drawing.type === 'callout'
+      if (isOnce || isForWriting) store.setSelectedDrawingId(drawing.id)
+      // Once the drawing is where it belongs.
+      if (isForWriting) queueMicrotask(() => this.askForWords(drawing, true))
+    } finally {
+      this.isPuttingDown = false
+    }
+  }
+
+  private handlesOf(drawing: DrawingObject): Array<DrawingHandle> {
+    try {
+      const figure = this.scene.figureOf(drawing, true)
+      if (figure) return figure.handles
+      const { toX, toY } = this.scene
+      return this.registry.get(drawing.type)?.getHandles(drawing, toX, toY) ?? []
+    } catch {
+      return []
+    }
   }
 
   private patchSelected(
     patch: (drawing: DrawingObject) => Partial<DrawingObject>,
   ): void {
-    const drawing = this.find(this.host.store.getStateRef().selectedDrawingId)
-    if (drawing) this.host.store.patchDrawing(drawing.id, patch(drawing))
+    const { selected } = this
+    if (selected) this.host.store.patchDrawing(selected.id, patch(selected))
   }
 
-  /** The moment and the price at a place, on a bar's own prices with snap. */
-  private pointAt(x: number, y: number): DrawingPoint {
-    return toDrawingPoint(
-      x,
-      y,
-      this.plot.drawingTransform(),
-      this.host.store.interaction.drawingSnap,
-    )
+  private replaceWith(drawings: Array<DrawingObject>): void {
+    if (drawings !== this.host.store.getStateRef().drawings) {
+      this.host.store.setDrawings(drawings)
+    }
+    this.redraw()
   }
 
   private redraw(): void {
     this.host.markDirty(DirtyFlags.OVERLAY | DirtyFlags.UI)
   }
 
-  private create(tool: DrawingToolType, point: DrawingPoint): DrawingObject {
-    const { store } = this.host
-    const definition = tool === 'select' ? undefined : this.registry.get(tool)
-    if (!definition) throw new Error(`Unsupported drawing tool: ${tool}`)
-
-    const drawing = definition.createDefault({
-      id: `draw_${Math.random().toString(36).slice(2, 10)}`,
-      point,
-      seriesId: store.seriesStore.getPrimarySeriesRef()?.id,
-      meta: store.getStateRef().activeToolMeta ?? undefined,
+  /**
+   * Every point so many bars and pixels further. On a logarithmic axis that
+   * keeps the shape somebody sees, which the same amount of money would not.
+   */
+  private byPixels(
+    slots: number,
+    pixels: number,
+  ): (point: DrawingPoint) => DrawingPoint {
+    const { bars, projection } = this.plot
+    return ({ ts, price }) => ({
+      ts:
+        slots === 0 || Number.isNaN(ts) || bars.length === 0
+          ? ts
+          : moveTime(bars, ts, slots),
+      price:
+        pixels === 0
+          ? price
+          : projection.toPrice(projection.toY(price) + pixels),
     })
-
-    // What the host remembers about this tool (the last colour, width and
-    // style) goes before what the tool brings along.
-    const defaults = store.drawingStyleDefaults[tool]
-    if (defaults?.color !== undefined) drawing.color = defaults.color
-    if (defaults?.lineWidth !== undefined) {
-      drawing.lineWidth = defaults.lineWidth
-    }
-    if (defaults?.lineStyle !== undefined) {
-      drawing.lineStyle = defaults.lineStyle
-    }
-    return drawing
   }
 
   private moved(
-    drawing: DrawingObject,
-    from: DrawingPoint,
-    to: DrawingPoint,
+    { original, from }: Grip,
+    x: number,
+    y: number,
+    keys: HeldKeys,
   ): DrawingObject {
-    const moved = this.registry
-      .get(drawing.type)
-      ?.onShift?.(drawing, to.ts - from.ts, to.price - from.price)
-    return moved ? keepShape(drawing, moved, from, to, this.plot.bars) : drawing
+    if (!isBuiltInTool(original.type)) {
+      const [start, end] = [from, { x, y }].map(
+        (at) => this.aiming.at({ ...at, keys: { shift: false, alt: true } }).point,
+      )
+      const moved = this.registry
+        .get(original.type)
+        ?.onShift?.(original, end.ts - start.ts, end.price - start.price)
+      return moved
+        ? keepShape(original, moved, start, end, this.plot.bars)
+        : original
+    }
+
+    const barWidth =
+      this.plot.width / viewportSpan(this.host.store.getStateRef().viewport)
+    let slots = Math.round((x - from.x) / barWidth)
+    let pixels = y - from.y
+    if (keys.shift) {
+      // Along one axis only, the one it went further on.
+      if (Math.abs(x - from.x) > Math.abs(pixels)) pixels = 0
+      else slots = 0
+    }
+    const isLevel = original.type === 'hline' || original.type === 'hray'
+    if (isLevel || original.type === 'crossline') {
+      // What stands for a price is moved to one, with the magnet too.
+      const [point] = pointsOf(original)
+      const startY = this.scene.toY(point.price)
+      const { caught, point: aimed } = this.aiming.at({
+        x,
+        y: startY + pixels,
+        keys,
+      })
+      if (caught) {
+        const moved = this.byPixels(slots, 0)
+        return placeDrawing(original, (before) => ({
+          ts: moved(before).ts,
+          price: aimed.price,
+        }))
+      }
+    }
+    return placeDrawing(original, this.byPixels(slots, pixels))
   }
 
   private resized(
     drawing: DrawingObject,
     handleId: string,
-    point: DrawingPoint,
+    x: number,
+    y: number,
+    keys: HeldKeys,
   ): DrawingObject {
+    const { point } = this.aiming.at({
+      x,
+      y,
+      keys,
+      from: neighborOf(drawing, handleId),
+    })
     return (
       this.registry
         .get(drawing.type)
-        ?.onHandleResize?.(drawing, handleId, point) ?? drawing
+        ?.onHandleResize?.(drawing, handleId, point, this.scene.scales) ??
+      drawing
     )
   }
+}
 
-  private finishDraft(id: string): void {
-    const drawing = this.find(id)
-
-    // A click with a brush that did not move leaves nothing to see.
-    if (
-      (drawing?.type === 'brush' || drawing?.type === 'highlighter') &&
-      drawing.points.length < 2
-    ) {
-      this.host.store.removeDrawing(id)
-      return
-    }
-
-    // The next measurement follows with the same tool.
-    if (drawing?.type !== 'measure') this.putToolDown()
-
-    if (drawing?.type === 'text') {
-      // Once the drawing is where it belongs.
-      queueMicrotask(() => {
-        this.host
-          .options()
-          .onRequestTextInput?.(id, drawing.content ?? 'Text')
-      })
-    }
-  }
-
-  private finishPoints(): void {
-    if (this.edit?.kind !== 'place points') return
-    const drawing = this.find(this.edit.id)
-    if (drawing) {
-      this.dropGhostPoint(drawing)
-      this.putToolDown()
-    }
-    this.letGo()
-    this.redraw()
-  }
-
-  /** The point that followed the pointer and was never clicked. */
-  private dropGhostPoint(drawing: DrawingObject): void {
-    if (!('points' in drawing) || !Array.isArray(drawing.points)) return
-    const { points } = drawing
-    const expected = this.registry.get(drawing.type)?.pointCount ?? 2
-    if (points.length <= (expected === 0 ? 2 : expected)) return
-    this.host.store.patchDrawing(drawing.id, {
-      points: points.slice(0, expected === 0 ? -1 : expected),
-    } as Partial<DrawingObject>)
-  }
-
-  /** After one drawing, if the host wants its tools to be used once. */
-  private putToolDown(): void {
-    const { store } = this.host
-    if (store.interaction.drawingToolMode !== 'single-use') return
-    store.setActiveTool(null)
-  }
+/** The point next to the one of a handle: with Shift it goes straight on. */
+const neighborOf = (
+  drawing: DrawingObject,
+  handleId: string,
+): DrawingPoint | null => {
+  const points = pointsOf(drawing)
+  if (handleId === 'start') return points[1] ?? null
+  if (handleId === 'end') return points[0] ?? null
+  const index = Number(/^p(\d+)$/.exec(handleId)?.[1] ?? NaN)
+  return points[index - 1] ?? points[index + 1] ?? null
 }

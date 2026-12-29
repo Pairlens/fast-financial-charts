@@ -1,5 +1,6 @@
 import { isOnPlot } from '../../data/price-projection'
 import { fade } from '../color'
+import { paintPriceMarks, paintTimeMarks } from './axis-marks'
 import {
   drawPriceTag,
   drawTitleChip,
@@ -11,6 +12,7 @@ import {
   createTextMeasurer,
   timeAxisFont,
 } from './time-ticks'
+import type { AxisMarks } from './axis-marks'
 import type { TimeAxisTick } from './time-ticks'
 import type { PriceProjection } from '../../data/price-projection'
 import type {
@@ -55,8 +57,11 @@ type TextOverlayPassInput = {
    * bars; passed alone, this pass plans its own.
    */
   timeTicks?: Array<TimeAxisTick>
+  /** What the drawings have on the axes. */
+  marks?: AxisMarks
 }
 
+/** The number of a price axis, written the way the host wants it. */
 const formatPrice = (
   price: number,
   precision: number,
@@ -97,14 +102,19 @@ export const renderTextOverlayPass = (input: TextOverlayPassInput): void => {
     isOnPlot(projection.toY(price), projection)
 
   /**
-   * A filled tag on the price axis, at the height of its price. A price that
-   * is off the plot keeps its tag at the edge it left through.
+   * Where the tag of a price is. One that is off the plot keeps it at the edge
+   * it left through.
    */
-  const drawAxisLabel = (price: number, color: string, ink: string): void => {
+  const tagY = (price: number): number => {
+    const y = projection.toY(price)
     const edge = priceTagHeight(theme) / 2
-    const y = isVisible(price)
-      ? projection.toY(price)
-      : Math.max(edge, Math.min(chartHeight - edge, projection.toY(price)))
+    return isVisible(price)
+      ? y
+      : Math.max(edge, Math.min(chartHeight - edge, y))
+  }
+
+  /** A filled tag on the price axis, at the height of its price. */
+  const drawAxisLabel = (price: number, color: string, ink: string): void => {
     drawPriceTag(ctx, theme, {
       text: formatPrice(
         projection.toScale(price),
@@ -112,7 +122,7 @@ export const renderTextOverlayPass = (input: TextOverlayPassInput): void => {
         mode,
         customPriceFmt,
       ),
-      y,
+      y: tagY(price),
       axisX: chartWidth,
       axisWidth: priceAxisWidth,
       color,
@@ -281,15 +291,39 @@ export const renderTextOverlayPass = (input: TextOverlayPassInput): void => {
 
   // ── Price axis labels ──
 
+  const taggedLines = priceLines.filter(
+    (line) => line.axisLabelVisible !== false,
+  )
+  const fixedTags = [
+    ...taggedLines.map(({ price }) => price),
+    ...quotes.map(({ price }) => price),
+    ...(lastClose === null ? [] : [lastClose]),
+  ].map(tagY)
+  const taken = fixedTags.slice()
+  if (priceAxisVisible && input.marks) {
+    taken.push(
+      ...paintPriceMarks(ctx, theme, {
+        marks: input.marks,
+        fixed: fixedTags,
+        axisX: chartWidth,
+        axisWidth: priceAxisWidth,
+        height: chartHeight,
+      }),
+    )
+  }
+
   if (priceAxisVisible && ps?.ticksVisible !== false) {
     ctx.fillStyle = theme.axisText
     ctx.font = `${theme.fontSizeAxis}px ${theme.fontFamilyMono}`
     ctx.textAlign = 'right'
 
     // None at the very top and bottom, where half of it would be cut off.
+    const reach = priceTagHeight(theme) / 2 + theme.fontSizeAxis / 2
     for (let tick = 1; tick < gridRows; tick += 1) {
       const ratio = tick / gridRows
       const y = ratio * chartHeight
+      // Half of it would look out from under a tag.
+      if (taken.some((tag) => Math.abs(tag - y) < reach)) continue
       ctx.fillText(
         formatPrice(projection.scaleAt(y), precision, mode, customPriceFmt),
         width - 6,
@@ -304,8 +338,7 @@ export const renderTextOverlayPass = (input: TextOverlayPassInput): void => {
   // close comes last so its tag wins when they overlap.
 
   if (priceAxisVisible) {
-    for (const priceLine of priceLines) {
-      if (priceLine.axisLabelVisible === false) continue
+    for (const priceLine of taggedLines) {
       drawAxisLabel(priceLine.price, priceLine.color, tagInk)
     }
     for (const quote of quotes) {
@@ -334,6 +367,15 @@ export const renderTextOverlayPass = (input: TextOverlayPassInput): void => {
       locale: input.locale,
     })
 
+  const spans = input.marks
+    ? paintTimeMarks(ctx, theme, {
+        marks: input.marks,
+        width: chartWidth,
+        top: chartHeight,
+        height: timeAxisHeight,
+      })
+    : []
+
   ctx.fillStyle = theme.axisText
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
@@ -341,6 +383,12 @@ export const renderTextOverlayPass = (input: TextOverlayPassInput): void => {
 
   const labelY = chartHeight + timeAxisHeight / 2
   for (const tick of ticks) {
+    const half = spans.length > 0 ? ctx.measureText(tick.label).width / 2 : 0
+    const isUnderTag = spans.some(
+      ({ left, right }) =>
+        tick.labelX + half > left - 6 && tick.labelX - half < right + 6,
+    )
+    if (isUnderTag) continue
     ctx.fillText(tick.label, tick.labelX, labelY)
   }
   ctx.textBaseline = 'alphabetic'

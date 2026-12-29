@@ -1,7 +1,6 @@
 import { isPriceTransformChartType } from '../../data/price-transforms'
 import { renderBaselinePass } from '../../render/canvas2d/baseline-pass'
 import { createDrawApart } from '../../render/canvas2d/draw-apart'
-import { renderDrawingsPass } from '../../render/canvas2d/drawings-pass'
 import { renderGridPass } from '../../render/canvas2d/grid-pass'
 import { renderMarkersPass } from '../../render/canvas2d/markers-pass'
 import { renderTextOverlayPass } from '../../render/canvas2d/text-overlay-pass'
@@ -23,17 +22,20 @@ import { CandleProgram } from '../../render/webgl/programs/candle-program'
 import { LineProgram } from '../../render/webgl/programs/line-program'
 import { ThickLineProgram } from '../../render/webgl/programs/thick-line-program'
 import { DirtyFlags, hasDirtyFlag } from '../dirty-flags'
+import { DrawingPainter } from './drawing-painter'
 import { GuestPainter } from './guest-painter'
 import { IndicatorPainter } from './indicator-painter'
-import type { ChartSeriesInput, DrawingObject } from '../../../types'
+import type { ChartSeriesInput } from '../../../types'
 import type { CustomSeriesRegistry } from '../../custom-series/registry'
 import type { CustomSeriesStore } from '../../custom-series/store'
-import type { DrawingRegistry } from '../../drawings/registry'
 import type { PrimitiveRegistry } from '../../primitives/registry'
 import type { TimeAxisTick } from '../../render/canvas2d/time-ticks'
 import type { ChartHost } from '../chart-host'
 import type { ChartLayers } from '../chart-layers'
 import type { DirtyFlag } from '../dirty-flags'
+import type { DrawingEditor } from '../drawing-editor'
+import type { Place } from '../../drawings/path'
+import type { DrawnParts } from '../drawn-parts'
 import type { PaneManager } from '../pane-manager'
 import type { Plot } from '../plot'
 
@@ -42,7 +44,8 @@ export type ChartPainterParts = {
   plot: Plot
   layers: ChartLayers
   panes: PaneManager
-  drawingTypes: DrawingRegistry
+  parts: DrawnParts
+  drawings: DrawingEditor
   primitives: PrimitiveRegistry
   customSeries: CustomSeriesStore
   customSeriesTypes: CustomSeriesRegistry
@@ -51,7 +54,6 @@ export type ChartPainterParts = {
 /** What is on the chart and not in its store. */
 export type LiveParts = {
   crosshair: { x: number; y: number; visible: boolean }
-  hoveredDrawing: DrawingObject | null
   /** Best bid and ask. Null hides them. */
   quoteLines: { bid: number; ask: number } | null
 }
@@ -80,6 +82,8 @@ export class ChartPainter {
 
   private readonly guests: GuestPainter
 
+  private readonly drawings: DrawingPainter
+
   /**
    * The grid lines and the labels of the time axis come from one plan, so they
    * stand at the same bars.
@@ -100,6 +104,7 @@ export class ChartPainter {
       plot,
       layers,
       panes,
+      parts.parts,
       this.drawApart,
     )
     this.guests = new GuestPainter(
@@ -111,6 +116,14 @@ export class ChartPainter {
       parts.customSeriesTypes,
       this.drawApart,
     )
+    this.drawings = new DrawingPainter(
+      host,
+      plot,
+      parts.drawings.scene,
+      parts.parts,
+      this.drawApart,
+      layers.overlay,
+    )
   }
 
   /** The graphics card forgot everything. */
@@ -118,6 +131,11 @@ export class ChartPainter {
     for (const program of Object.values(this.programs)) {
       program.recreate(this.parts.layers.webgl.gl)
     }
+  }
+
+  /** Where the pen is that draws a drawing or an indicator bit by bit. */
+  penOf(id: string): Place | null {
+    return this.drawings.penOf(id) ?? this.indicators.penOf(id)
   }
 
   dispose(): void {
@@ -144,11 +162,15 @@ export class ChartPainter {
     if (moved) this.planTimeAxis()
     if (moved || ticked) this.paintSeries(primary, flags)
 
+    if (overlaid) this.drawings.prepare(this.parts.drawings.inHand)
+
     // On its own a grid moves with the view only; what primitives draw there
     // can change whenever the overlay does.
     const { hasPrimitivesBehind } = this.guests
+    const areDrawingsStale = overlaid && this.drawings.isGroundStale(ticked)
     if (
       moved ||
+      areDrawingsStale ||
       (overlaid && (hasPrimitivesBehind || this.arePrimitivesOnGrid))
     ) {
       this.paintGround()
@@ -259,6 +281,7 @@ export class ChartPainter {
       behindLines: () => this.guests.paintPrimitives(layers.grid, 'behindGrid'),
     })
     this.guests.paintPrimitives(layers.grid, 'behindSeries')
+    this.drawings.paintGround(layers.grid)
   }
 
   /** Everything over the candles but the crosshair. */
@@ -301,6 +324,7 @@ export class ChartPainter {
       priceFormatter: localization?.priceFormatter,
       locale: localization?.locale,
       timeTicks: this.timeTicks,
+      marks: this.drawings.marks(),
     })
 
     // The axes are on this layer, for the primitives behind the candles too.
@@ -324,16 +348,7 @@ export class ChartPainter {
       renderMarkersPass({ ...shared, width, theme, markers, priceAxisWidth })
     }
 
-    renderDrawingsPass({
-      ...shared,
-      width: plot.width,
-      canvasWidth: width,
-      drawings: state.drawings,
-      selectedDrawingId: state.selectedDrawingId,
-      drawingRegistry: this.parts.drawingTypes,
-      theme,
-      drawApart: this.drawApart,
-    })
+    this.drawings.paint(ctx, this.parts.drawings.inHand)
 
     this.paintPrimitivesAbove('topmost')
   }
@@ -345,7 +360,7 @@ export class ChartPainter {
 
   private paintCrosshair(
     primary: ChartSeriesInput,
-    { crosshair, hoveredDrawing }: LiveParts,
+    { crosshair }: LiveParts,
   ): void {
     const { host, plot, layers } = this.parts
     const { theme } = host.store
@@ -360,7 +375,7 @@ export class ChartPainter {
       pricePrecision: primary.pricePrecision,
       theme,
       crosshair,
-      hoveredDrawing,
+      caught: this.parts.drawings.maker.caught,
       crosshairConfig,
       priceFormatter: localization?.priceFormatter,
       seriesColor: primary.color,

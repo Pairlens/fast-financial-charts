@@ -6,12 +6,14 @@ import type {
   ChartContextMenuPayload,
   ChartHudPayload,
   ChartViewport,
+  DrawingObject,
   NumericRange,
 } from '../../../types'
 import type { CustomSeriesBar } from '../../../types/custom-series'
 import type { CustomSeriesStore } from '../../custom-series/store'
 import type { ChartHost } from '../chart-host'
-import type { DrawingEditor } from '../drawing-editor'
+import type { HeldKeys } from '../drawing-aim'
+import type { DrawingEditor, DrawingPick } from '../drawing-editor'
 import type { PaneManager } from '../pane-manager'
 import type { Plot } from '../plot'
 import type { ViewportMotion } from '../viewport-motion'
@@ -47,6 +49,30 @@ export type PointerInputParts = {
 
 const isLeftClick = (event: PointerEvent): boolean => event.button === 0
 
+/** A finger hides what it is on, so it need not be as exact. */
+const reachOf = ({ pointerType }: PointerEvent): number =>
+  pointerType === 'touch' ? 2 : 1
+
+const keysOf = (event: PointerEvent | KeyboardEvent): HeldKeys => ({
+  shift: event.shiftKey,
+  alt: event.altKey,
+})
+
+const cursorFor = (
+  picked: DrawingPick | null,
+  hasTool: boolean,
+  isHolding: boolean,
+): string => {
+  if (hasTool) return 'crosshair'
+  if (!picked) return ''
+  const { drawing, handle } = picked
+  if (handle?.moves === 'price') return 'ns-resize'
+  if (handle?.moves === 'time') return 'ew-resize'
+  if (isHolding) return 'grabbing'
+  if (handle) return 'grab'
+  return drawing.locked ? 'pointer' : 'move'
+}
+
 /** A hand is never quite still while it clicks. */
 const isSameSpot = (x: number, y: number, toX: number, toY: number): boolean =>
   Math.abs(x - toX) < 8 && Math.abs(y - toY) < 8
@@ -55,95 +81,145 @@ const isSameSpot = (x: number, y: number, toX: number, toY: number): boolean =>
 export class PointerInput {
   crosshair = { x: 0, y: 0, visible: false }
 
-  hoveredDrawingId: string | null = null
-
   /** Two fingers have the chart. One of them alone does not drag it then. */
   isPinching = false
 
   private drag: Drag | null = null
 
   /** The press that is going on. Once it has moved it is a drag. */
-  private press: { x: number; y: number; moved: boolean } | null = null
+  private press: {
+    x: number
+    y: number
+    moved: boolean
+    /** It went to the tool in hand. */
+    isDrawing: boolean
+  } | null = null
 
   private lastClick = { x: 0, y: 0, time: 0 }
 
   constructor(private readonly parts: PointerInputParts) {}
 
+  /** It makes a drawing now, or has hold of one. */
+  get isDrawing(): boolean {
+    return this.press?.isDrawing === true || this.parts.editor.held !== null
+  }
+
   readonly onMove = (event: PointerEvent): void => {
-    const { host, plot, editor } = this.parts
-    const { x, y: pointerY } = this.parts.place.onChart(event)
+    const { host, plot, editor, place } = this.parts
+    // The other finger of a pinch.
+    if (event.isPrimary === false) return
+    const { x, y: pointerY } = place.onChart(event)
     if (this.press && !isSameSpot(x, pointerY, this.press.x, this.press.y)) {
       this.press.moved = true
     }
 
     const mode = host.options().crosshairConfig?.mode ?? 'normal'
-    const y = mode === 'magnet' ? this.snapToClose(x, pointerY) : pointerY
-    this.crosshair = {
-      x,
-      y,
-      visible: mode !== 'hidden' && plot.contains(x, y),
+    const visible = mode !== 'hidden' && plot.contains(x, pointerY)
+    const isOnAxis = this.drag !== null && this.drag.kind !== 'chart'
+
+    if (editor.maker.hasTool && !isOnAxis && !this.isPinching) {
+      // The crosshair stands where the point would go.
+      const { maker } = editor
+      if (this.isOnPlot(x, pointerY)) {
+        this.crosshair = {
+          ...maker.aim(x, pointerY, keysOf(event)),
+          visible,
+        }
+      } else {
+        maker.lookAway()
+        this.crosshair = { x, y: pointerY, visible }
+      }
+      this.tellWhatIsAt(x, pointerY, null)
+      this.showCursor(null)
+      return
     }
 
-    if (this.dragTo(x, pointerY) || editor.dragTo(x, y)) return
-    this.hover(x, y)
+    const y = mode === 'magnet' ? this.snapToClose(x, pointerY) : pointerY
+    this.crosshair = { x, y, visible }
+
+    if (this.dragTo(x, pointerY)) return
+    if (editor.dragTo(x, pointerY, keysOf(event))) {
+      this.showCursor(editor.held)
+      return
+    }
+    const picked = this.drag ? null : editor.pick(x, y, reachOf(event))
+    editor.hover(picked)
+    this.showCursor(picked)
+    this.tellWhatIsAt(x, y, picked?.drawing ?? null)
   }
 
   readonly onDown = (event: PointerEvent): void => {
-    if (!isLeftClick(event)) return
+    if (!isLeftClick(event) || event.isPrimary === false) return
     const { host, editor } = this.parts
     this.hold(event.pointerId)
 
     const { x, y } = this.parts.place.onChart(event)
-    this.press = { x, y, moved: false }
+    this.press = { x, y, moved: false, isDrawing: false }
 
     this.drag = this.axisOrEdgeAt(x, y)
     if (this.drag) return
 
-    if (editor.isPlacingPoints) {
-      editor.placePoint(x, y)
+    if (editor.maker.hasTool) {
+      this.press.isDrawing = true
+      editor.maker.down(x, y, keysOf(event))
       return
     }
 
-    const { activeTool, viewport } = host.store.getStateRef()
-    if (activeTool && activeTool !== 'select') {
-      editor.start(activeTool, x, y)
+    const picked = editor.pick(x, y, reachOf(event))
+    if (picked) {
+      editor.grab(picked, x, y)
+      this.showCursor(picked)
       return
     }
 
-    const hit = editor.pick(x, y)
-    if (hit) {
-      editor.grab(hit, x, y)
-      return
-    }
-
-    host.store.setSelectedDrawingId(null)
+    editor.select(null)
+    const { viewport } = host.store.getStateRef()
     this.drag = { kind: 'chart', startX: x, viewport }
   }
 
   readonly onUp = (event: PointerEvent): void => {
+    if (event.isPrimary === false) return
     const { plot, editor, motion } = this.parts
     const now = performance.now()
     const { x, y } = this.parts.place.onChart(event)
+    const { press } = this
     // The right button has its own event, and a drag is no click.
-    const isClick =
-      isLeftClick(event) && plot.contains(x, y) && !this.press?.moved
+    const isClick = isLeftClick(event) && plot.contains(x, y) && !press?.moved
     this.press = null
-    const isDoubleClick = isClick && this.click(x, y, now)
+
+    if (press?.isDrawing) {
+      if (isClick) this.tellOfClick(x, y)
+      // The next click is the first of its own.
+      this.lastClick.time = 0
+      editor.maker.up(x, y, keysOf(event))
+      return
+    }
+    if (isClick) this.click(x, y, now)
 
     if (this.drag) {
       if (this.drag.kind === 'chart') motion.letGo(now)
       this.drag = null
     } else {
-      editor.release(isDoubleClick)
+      editor.letGo()
     }
   }
 
-  readonly onLeave = (): void => {
+  readonly onLeave = (event?: PointerEvent): void => {
+    if (event?.isPrimary === false) return
     this.crosshair.visible = false
     this.drag = null
-    // The next point of a drawing can wait until the pointer is back.
-    if (!this.parts.editor.isPlacingPoints) this.parts.editor.letGo()
-    this.parts.host.markDirty(DirtyFlags.UI)
+    this.press = null
+    const { editor, host } = this.parts
+    editor.maker.leave()
+    editor.letGo()
+    editor.hover(null)
+    host.markDirty(DirtyFlags.UI)
+  }
+
+  /** Shift or Alt went down or up. */
+  readonly onKeys = (event: KeyboardEvent): void => {
+    const aimed = this.parts.editor.maker.changeKeys(keysOf(event))
+    if (aimed) this.crosshair = { ...this.crosshair, ...aimed }
   }
 
   readonly onContextMenu = (event: MouseEvent): void => {
@@ -165,13 +241,30 @@ export class PointerInput {
   /** Two fingers take over from the one that dragged the chart. */
   yieldToPinch(): void {
     if (this.drag?.kind === 'chart') this.drag = null
+    this.press = null
+    this.parts.editor.maker.forgetPress()
     this.isPinching = true
   }
 
-  /** Escape: whatever was in hand is not any more. */
-  cancel(): void {
+  /** Escape: whatever was in hand is not any more. False if nothing was. */
+  cancel(): boolean {
     this.drag = null
-    this.parts.editor.cancel()
+    this.press = null
+    const wasUsed = this.parts.editor.cancel()
+    this.showCursor(null)
+    return wasUsed
+  }
+
+  private showCursor(picked: DrawingPick | null): void {
+    const { canvas, editor } = this.parts
+    const { hasTool } = editor.maker
+    canvas.style.cursor = cursorFor(picked, hasTool, editor.isHolding)
+  }
+
+  /** Not on an axis, nor on the panes below. */
+  private isOnPlot(x: number, y: number): boolean {
+    const { plot } = this.parts
+    return this.press?.isDrawing || (x < plot.width && y < plot.height)
   }
 
   /**
@@ -186,11 +279,9 @@ export class PointerInput {
     }
   }
 
-  /** The close of the bar at an x, unless somebody draws where they want. */
+  /** The close of the bar at an x. */
   private snapToClose(x: number, y: number): number {
-    const { host, plot } = this.parts
-    const { activeTool } = host.store.getStateRef()
-    if (activeTool && activeTool !== 'select') return y
+    const { plot } = this.parts
     // There is no close yet in the time to come.
     const close = plot.bars.at(plot.slotAt(x))?.close
     const closeY = close === undefined ? null : plot.priceToY(close)
@@ -262,11 +353,12 @@ export class PointerInput {
   }
 
   /** Tells what the pointer is on. */
-  private hover(x: number, y: number): void {
-    const { host, plot, editor } = this.parts
-    const hoveredDrawing = editor.pick(x, y)?.drawing ?? null
-    this.hoveredDrawingId = hoveredDrawing?.id ?? null
-
+  private tellWhatIsAt(
+    x: number,
+    y: number,
+    hoveredDrawing: DrawingObject | null,
+  ): void {
+    const { host, plot } = this.parts
     const hoveredBar = plot.barAt(x)
     host.store.setHoveredBar(hoveredBar?.ts ?? null)
 
@@ -310,42 +402,46 @@ export class PointerInput {
     return { hoveredCustomBar: null, hoveredCustomSeriesId: null }
   }
 
-  /** Tells the host about a click. True if it is the second of a double one. */
-  private click(x: number, y: number, now: number): boolean {
+  private tellOfClick(x: number, y: number): void {
+    const { host, plot } = this.parts
+    const params = plot.describe(x, y)
+    host.store.emitEvent({ type: 'click', payload: params })
+    host.options().onClick?.(params)
+  }
+
+  /** Tells the host about a click, or that it was the second of a double one. */
+  private click(x: number, y: number, now: number): void {
     const { host, plot } = this.parts
     const { lastClick } = this
-    const params = plot.describe(x, y)
     const isDoubleClick =
       now - lastClick.time < DOUBLE_CLICK_MS &&
       isSameSpot(x, y, lastClick.x, lastClick.y)
 
     if (isDoubleClick) {
+      const params = plot.describe(x, y)
       host.store.emitEvent({ type: 'dblclick', payload: params })
       host.options().onDblClick?.(params)
       this.doubleClick(x, y)
     } else {
-      host.store.emitEvent({ type: 'click', payload: params })
-      host.options().onClick?.(params)
+      this.tellOfClick(x, y)
     }
     this.lastClick = { x, y, time: now }
-    return isDoubleClick
   }
 
   private doubleClick(x: number, y: number): void {
     const { host, plot, motion, editor } = this.parts
-    // The second click of a double one ends a drawing of many points.
-    const { isPlacingPoints } = editor
-    const drawing = isPlacingPoints ? null : editor.pick(x, y)?.drawing
+    const drawing = editor.pick(x, y)?.drawing
     const resetsAxes =
       host.store.interaction.handleScale?.axisDoubleClickReset !== false
 
-    if (drawing?.type === 'text' || drawing?.type === 'callout') {
-      host.options().onRequestTextInput?.(drawing.id, drawing.content ?? '')
-    } else if (resetsAxes && plot.isOnPriceAxis(x)) {
+    if (resetsAxes && plot.isOnPriceAxis(x)) {
       plot.fitPrices()
     } else if (resetsAxes && plot.isOnTimeAxis(x, y)) {
       motion.reset()
-    } else if (!isPlacingPoints) {
+    } else if (drawing) {
+      // What somebody means is the drawing, also when it has no words.
+      editor.askForWords(drawing)
+    } else {
       host.store.scrollToLatest()
     }
   }

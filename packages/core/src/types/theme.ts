@@ -1,6 +1,11 @@
 import type { CustomSeriesBar } from './custom-series'
 import type { ChartBar } from './data'
-import type { DrawingObject } from './drawings'
+import type {
+  DrawingObject,
+  DrawingPlace,
+  DrawingPlacing,
+  DrawingWords,
+} from './drawings'
 import type { IndicatorInstance } from './indicators'
 import type { ChartViewport } from './viewport'
 
@@ -94,8 +99,17 @@ export type ChartTheme = {
   upCandle: string
   downCandle: string
   crosshair: string
+  /** @deprecated Not used since 3.1. Handles have the colour of their drawing. */
   selection: string
+  /** @deprecated Not used since 3.1. Handles have the colour of their drawing. */
   drawingHandle: string
+  /**
+   * The green of what a drawing says about money: a target, a move up. Default:
+   * `upCandle`. For candles that are not green and red.
+   */
+  drawingUp?: string
+  /** The red of the same: a stop, a move down. Default: `downCandle`. */
+  drawingDown?: string
   hudBg: string
   hudText: string
   fontFamilyMono: string
@@ -187,6 +201,8 @@ export type LocaleConfig = {
    * each tick sits on.
    */
   timeFormatter?: (time: number) => string
+  /** The words in drawings. English without them. */
+  drawingWords?: Partial<DrawingWords>
 }
 
 export type CrosshairMode = 'normal' | 'magnet' | 'hidden'
@@ -279,6 +295,22 @@ export type ChartEvent =
         drawingId: string | null
         drawing: DrawingObject | null
       }
+    }
+  /** A tool is in hand: where the pointer is with it. Null once it is not. */
+  | { type: 'drawingPlacing'; payload: DrawingPlacing | null }
+  /**
+   * Where the selected drawing is, or the one whose words are being written.
+   * After the frame in which that changed.
+   */
+  | { type: 'drawingPlaceChange'; payload: DrawingPlace | null }
+  /**
+   * Somebody wants to write: a text was placed, or a drawing that can have
+   * words or a name was double-clicked. A new one says what every text starts
+   * with, which nobody wants to keep.
+   */
+  | {
+      type: 'drawingWordsRequest'
+      payload: { drawingId: string; text: string; isNew: boolean }
     }
   | {
       type: 'drawingsChange'

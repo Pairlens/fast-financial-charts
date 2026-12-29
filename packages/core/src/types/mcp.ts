@@ -7,7 +7,13 @@ import type {
   TickUpdate,
   Timeframe,
 } from './data'
-import type { DrawingObject, DrawingToolType } from './drawings'
+import type {
+  DrawingLayers,
+  DrawingObject,
+  DrawingRoomRequest,
+  DrawingStep,
+  DrawingToolType,
+} from './drawings'
 import type {
   IndicatorComputation,
   IndicatorInstance,
@@ -68,6 +74,38 @@ export type ChartCommand =
       type: 'setDrawings'
       payload: { drawings: Array<DrawingObject>; resetHistory?: boolean }
     }
+  | { type: 'selectDrawing'; payload: { id: string | null } }
+  /** The same once more, a little beside it. The answer is the new one. */
+  | { type: 'duplicateDrawing'; payload: { id: string } }
+  /** The order they are drawn in, and which are behind the candles. */
+  | { type: 'arrangeDrawings'; payload: DrawingLayers }
+  | { type: 'stepDrawing'; payload: { id: string; to: DrawingStep } }
+  // For the host's own list, toolbar and fields. None of these changes a
+  // drawing, and null takes each of them back.
+  /** Shows an order nobody has decided on yet. */
+  | { type: 'previewArrangement'; payload: DrawingLayers | null }
+  /** Shows a drawing that is not there. */
+  | { type: 'previewDrawing'; payload: DrawingObject | null }
+  /** Shows a drawing as if the pointer was on it. */
+  | { type: 'highlightDrawing'; payload: { id: string | null } }
+  /**
+   * Shows a drawing or an indicator as if it was still being drawn. A share of
+   * 0 is nothing yet, 1 is all of it. The answer has the place of the pen.
+   */
+  | { type: 'showPartDrawn'; payload: { id: string; share: number } }
+  /** Leaves out the words of a drawing while a field stands in their place. */
+  | { type: 'writeInDrawing'; payload: { id: string | null } }
+  | { type: 'getDrawingPlace'; payload: { id: string } }
+  /** Where something small can stand beside a drawing and hide few candles. */
+  | { type: 'findDrawingRoom'; payload: DrawingRoomRequest }
+  // The tool in hand, for a host that has its own way to say where a point
+  // goes, like a crosshair under a thumb.
+  | { type: 'aimDrawing'; payload: { x: number; y: number } | null }
+  | { type: 'placeDrawingPoint'; payload: { x: number; y: number } }
+  | { type: 'takeBackDrawingPoint'; payload?: Record<string, never> }
+  | { type: 'finishDrawing'; payload?: Record<string, never> }
+  /** What is being made goes away, and the tool stays. */
+  | { type: 'dropDrawing'; payload?: Record<string, never> }
   | { type: 'setViewport'; payload: ChartViewport }
   | { type: 'scrollToLatest'; payload?: { bars?: number } }
   | { type: 'setCompareMode'; payload: { compareMode: CompareMode } }

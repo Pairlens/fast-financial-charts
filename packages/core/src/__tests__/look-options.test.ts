@@ -86,7 +86,6 @@ const drawCrosshair = (theme: ChartThemeInput = {}) => {
       plotHeight,
     ),
     crosshair: { x: 300, y: 200, visible: true },
-    hoveredDrawing: null,
     timeAxisHeight,
   })
   return { ...recorder, plotHeight, theme: resolved }

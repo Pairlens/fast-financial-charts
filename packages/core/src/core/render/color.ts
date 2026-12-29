@@ -38,15 +38,27 @@ const paintAndRead = (color: string): Rgba | null => {
 export const parseColor = (color: string): Rgba => {
   let rgba = parsed.get(color)
   if (!rgba) {
-    rgba = parseHex(color) ?? paintAndRead(color) ?? [0, 0, 0, 1]
+    rgba =
+      color === 'transparent'
+        ? [0, 0, 0, 0]
+        : (parseHex(color) ?? paintAndRead(color) ?? [0, 0, 0, 1])
     parsed.set(color, rgba)
   }
   return rgba
 }
 
+const faded = new Map<string, string>()
+
 /** The same colour, seen through, whichever way it is written. */
 export const fade = (color: string, opacity: number): string => {
-  const [r, g, b, a] = parseColor(color)
-  const channels = [r, g, b].map((channel) => Math.round(channel * 255))
-  return `rgba(${channels.join(', ')}, ${a * opacity})`
+  const key = `${color}|${opacity}`
+  let answer = faded.get(key)
+  if (answer === undefined) {
+    const [r, g, b, a] = parseColor(color)
+    const channels = [r, g, b].map((channel) => Math.round(channel * 255))
+    answer = `rgba(${channels.join(', ')}, ${a * opacity})`
+    if (faded.size > 500) faded.clear()
+    faded.set(key, answer)
+  }
+  return answer
 }

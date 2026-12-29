@@ -3,6 +3,8 @@ import type { ChartEngine } from './chart-engine'
 
 const done = (result: unknown): ChartCommandResult => ({ ok: true, result })
 
+const failed = (error: string): ChartCommandResult => ({ ok: false, error })
+
 /**
  * The commands that are a method of the engine under another name. Null for
  * the rest: those change the store, and the command bus knows them.
@@ -94,6 +96,61 @@ export const runEngineCommand = (
     }
     case 'getPaneLayout':
       return done(engine.getPaneLayout())
+
+    // ── Drawings ──
+    case 'selectDrawing':
+      engine.drawings.select(command.payload.id)
+      return done({ selected: engine.drawings.selected?.id ?? null })
+    case 'duplicateDrawing': {
+      const { id } = command.payload
+      const drawing = engine.drawings.duplicate(id)
+      return drawing ? done(drawing) : failed(`Drawing ${id} not found`)
+    }
+    case 'arrangeDrawings':
+      engine.drawings.arrange(command.payload)
+      return done(engine.drawings.layers)
+    case 'stepDrawing': {
+      const { id, to } = command.payload
+      engine.drawings.step(id, to)
+      return done(engine.drawings.layers)
+    }
+    case 'previewArrangement':
+      engine.drawings.showArranged(command.payload)
+      return done({ shown: command.payload !== null })
+    case 'previewDrawing':
+      engine.drawings.showGhost(command.payload)
+      return done({ shown: command.payload !== null })
+    case 'highlightDrawing':
+      engine.drawings.showHovered(command.payload.id)
+      return done({ highlighted: command.payload.id })
+    case 'showPartDrawn': {
+      const { id, share } = command.payload
+      return done({ pen: engine.showPartDrawn(id, share) })
+    }
+    case 'writeInDrawing':
+      engine.drawings.showWriting(command.payload.id)
+      return done({ writing: command.payload.id })
+    case 'getDrawingPlace':
+      return done(engine.drawings.placeOf(command.payload.id))
+    case 'findDrawingRoom':
+      return done(engine.drawings.roomBeside(command.payload))
+    case 'aimDrawing': {
+      const { maker } = engine.drawings
+      if (command.payload) maker.aim(command.payload.x, command.payload.y)
+      else maker.leave()
+      return done(maker.placing)
+    }
+    case 'placeDrawingPoint': {
+      const { maker } = engine.drawings
+      maker.placeAt(command.payload.x, command.payload.y)
+      return done(maker.placing)
+    }
+    case 'takeBackDrawingPoint':
+      return done({ tookBack: engine.drawings.maker.takeBack() })
+    case 'finishDrawing':
+      return done({ finished: engine.drawings.maker.finish() })
+    case 'dropDrawing':
+      return done({ dropped: engine.drawings.maker.drop() })
 
     // ── What the host draws itself ──
     case 'addPrimitive':

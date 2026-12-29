@@ -1,6 +1,5 @@
 import type { DrawingEditor } from '../drawing-editor'
 import type { DrawingHistory } from '../drawing-history'
-import type { ChartHost } from '../chart-host'
 import type { Plot } from '../plot'
 import type { PointerInput } from './pointer-input'
 
@@ -11,7 +10,6 @@ const isEditable = (target: EventTarget | null): boolean =>
     ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
 
 export type KeyInputParts = {
-  host: ChartHost
   plot: Plot
   editor: DrawingEditor
   history: DrawingHistory
@@ -20,7 +18,6 @@ export type KeyInputParts = {
 
 /** The shortcuts of the chart that has the keyboard. */
 export const createKeyInput = ({
-  host,
   plot,
   editor,
   history,
@@ -39,24 +36,47 @@ export const createKeyInput = ({
       return
     }
 
+    // With Cmd or Ctrl the letters belong to the browser: find, history,
+    // address. With Alt they belong to whoever is around the chart.
+    const isPlain = !isCommand && !event.altKey
+    const { maker, selected } = editor
+    let isUsed = false
     switch (key) {
-      // With Cmd or Ctrl these belong to the browser: find, history, address.
       case 'l':
-        if (!isCommand) editor.toggleLocked()
+        if (isPlain) editor.toggleLocked()
         return
       case 'h':
-        if (!isCommand) editor.toggleVisible()
+        if (isPlain) editor.toggleVisible()
         return
       case 'f':
-        if (!isCommand) plot.fitPrices()
+        if (isPlain) plot.fitPrices()
         return
       case 'delete':
-      case 'backspace':
         editor.removeSelected()
         return
+      case 'backspace':
+        isUsed = maker.takeBack() || editor.removeSelected()
+        break
+      case 'enter':
+        isUsed = maker.finish()
+        break
+      case ']':
+      case '[':
+        if (isCommand || !selected) return
+        editor.step(selected.id, key === ']' ? 'front' : 'back')
+        isUsed = true
+        break
+      case 'arrowup':
+      case 'arrowdown':
+        if (!event.altKey || isCommand || !selected) return
+        editor.step(selected.id, key === 'arrowup' ? 'forward' : 'backward')
+        isUsed = true
+        break
       case 'escape':
-        host.store.setSelectedDrawingId(null)
-        pointer.cancel()
+        // One thing after the other: a host that has its own Escape can see
+        // whether this one was taken.
+        isUsed = pointer.cancel()
     }
+    if (isUsed) event.preventDefault()
   }
 }

@@ -17,7 +17,7 @@ export class DrawingHistory {
   private isTravelling = false
 
   /** While somebody drags, the many small changes are one step. */
-  private isDragging = false
+  private drag: { hasChanged: boolean } | null = null
 
   constructor(private readonly store: ChartStore) {
     this.present = cloneDrawings(store.getStateRef().drawings)
@@ -33,21 +33,24 @@ export class DrawingHistory {
 
   /** Every change of the drawings goes through here. */
   record(drawings: Array<DrawingObject>): void {
-    if (this.isDragging) return
+    if (this.drag) {
+      if (!this.drag.hasChanged) this.remember()
+      this.drag.hasChanged = true
+      return
+    }
     // The store may tell of one change more than once.
     if (!this.isTravelling && this.past.at(-1) !== this.present) this.remember()
     this.present = cloneDrawings(drawings)
   }
 
-  /** Until the drag ends nothing is recorded: undo goes back to before it. */
+  /** Until the drag ends all of it is one step: undo goes back to before it. */
   beginDrag(): void {
-    this.isDragging = true
-    this.remember()
+    this.drag = { hasChanged: false }
   }
 
   endDrag(): void {
-    if (!this.isDragging) return
-    this.isDragging = false
+    if (!this.drag) return
+    this.drag = null
     this.present = cloneDrawings(this.store.getStateRef().drawings)
   }
 

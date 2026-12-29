@@ -1,6 +1,6 @@
 {
   "name": "@pairlens/fast-financial-charts-react",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "React components for Fast Financial Charts: WebGL2 candlestick charts with 91 indicators, 42 drawing tools and live tick streaming.",
   "license": "MIT",
   "repository": {
@@ -47,7 +47,7 @@
     "prepack": "node ../../scripts/prepack.mjs"
   },
   "peerDependencies": {
-    "@pairlens/fast-financial-charts": "^3.0.0",
+    "@pairlens/fast-financial-charts": "^3.1.0",
     "@types/react": "^19.0.0",
     "react": "^19.0.0"
   },

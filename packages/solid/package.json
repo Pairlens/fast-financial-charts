@@ -1,6 +1,6 @@
 {
   "name": "@pairlens/fast-financial-charts-solid",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Solid 2 components for Fast Financial Charts: WebGL2 candlestick charts with 91 indicators, 42 drawing tools and live tick streaming.",
   "license": "MIT",
   "repository": {
@@ -46,7 +46,7 @@
     "prepack": "node ../../scripts/prepack.mjs"
   },
   "peerDependencies": {
-    "@pairlens/fast-financial-charts": "^3.0.0",
+    "@pairlens/fast-financial-charts": "^3.1.0",
     "@solidjs/web": "^2.0.0",
     "solid-js": "^2.0.0"
   },

@@ -1,4 +1,5 @@
 import { firstSlotFrom, timeAtSlot } from '../../data/time-axis'
+import { textWidth } from '../text-width'
 import { labelFont } from './labels'
 import type { ChartBar, ChartTheme } from '../../../types'
 import type { ChartViewport, TimeTickType } from '../../../types/viewport'
@@ -147,9 +148,6 @@ const getMonthNames = (locale?: string): ReadonlyArray<string> => {
 
 // ── Text measurement (cached across frames) ──
 
-const textWidthCache = new Map<string, number>()
-const MAX_WIDTH_CACHE = 512
-
 /** Font used for time-axis labels. Shared so measurement matches rendering. */
 export const timeAxisFont = (theme: ChartTheme): string =>
   labelFont(theme)
@@ -163,17 +161,7 @@ export const createTextMeasurer = (
   ctx: CanvasRenderingContext2D,
   font: string,
 ): ((text: string) => number) => {
-  return (text: string): number => {
-    const key = `${font}\u0000${text}`
-    const cached = textWidthCache.get(key)
-    if (cached !== undefined) return cached
-
-    ctx.font = font
-    const width = ctx.measureText(text).width
-    if (textWidthCache.size >= MAX_WIDTH_CACHE) textWidthCache.clear()
-    textWidthCache.set(key, width)
-    return width
-  }
+  return (text) => textWidth(ctx, text, font)
 }
 
 // ── Labels ──

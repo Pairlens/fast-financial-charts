@@ -1,4 +1,5 @@
 import type { ChartBar, LineStyleType } from './data'
+import type { ChartTheme } from './theme'
 
 export type BuiltInDrawingToolType =
   | 'select'
@@ -63,6 +64,16 @@ export type DrawingBase = {
   lineStyle?: LineStyleType
   fillColor?: string
   fillOpacity?: number
+  /**
+   * A name of its own, for a list of drawings. Levels, moments and boxes have it
+   * written on them.
+   */
+  label?: string
+  /**
+   * Lines and shading go behind the candles. Words and prices stay in front of
+   * them, where they can be read.
+   */
+  behindSeries?: boolean
 }
 
 export type LineExtendMode = 'none' | 'left' | 'right' | 'both'
@@ -97,6 +108,14 @@ export type FibonacciDrawing = DrawingBase & {
   type: 'fibonacci'
   points: [DrawingPoint, DrawingPoint]
   levels?: Array<number>
+  /**
+   * Which of the two points is level 0. Traders look for it where the move
+   * ended, and new drawings have it there. Default 'start', the way drawings
+   * of 3.0 and older were counted.
+   */
+  zeroAt?: 'start' | 'end'
+  /** Whether the levels go on past the two points. Default 'none'. */
+  extend?: LineExtendMode
 }
 
 export type TextDrawing = DrawingBase & {
@@ -178,12 +197,18 @@ export type TrendAngleDrawing = DrawingBase & {
 
 export type LongPositionDrawing = DrawingBase & {
   type: 'long-position'
+  /** Where it is bought and when, and the target. */
   points: [DrawingPoint, DrawingPoint]
+  /** The price that ends it at a loss. */
+  stop?: number
 }
 
 export type ShortPositionDrawing = DrawingBase & {
   type: 'short-position'
+  /** Where it is sold and when, and the target. */
   points: [DrawingPoint, DrawingPoint]
+  /** The price that ends it at a loss. */
+  stop?: number
 }
 
 export type DateRangeDrawing = DrawingBase & {
@@ -200,6 +225,8 @@ export type CalloutDrawing = DrawingBase & {
 export type ChannelDrawing = DrawingBase & {
   type: 'channel'
   points: [DrawingPoint, DrawingPoint, DrawingPoint]
+  /** Whether both sides go on past the first two points. Default 'none'. */
+  extend?: LineExtendMode
 }
 
 export type PitchforkDrawing = DrawingBase & {
@@ -300,6 +327,12 @@ export type FibWedgeDrawing = DrawingBase & {
 export type ElliottWaveDrawing = DrawingBase & {
   type: 'elliott-wave'
   points: Array<DrawingPoint>
+  /**
+   * The first point is where wave 1 starts, so it has no number. New drawings
+   * have it. Without it the first point is number 1, the way drawings of 3.0
+   * and older were counted.
+   */
+  hasStart?: boolean
 }
 
 export type PriceDateRangeDrawing = DrawingBase & {
@@ -367,6 +400,8 @@ export type DrawingHandle = {
   id: string
   x: number
   y: number
+  /** A handle that only goes up and down, or only along the time axis. */
+  moves?: 'price' | 'time'
 }
 
 export type DrawingHit = {
@@ -400,6 +435,18 @@ export type DrawingRenderContext = {
   bars: Array<ChartBar>
   toX: (ts: number) => number
   toY: (price: number) => number
+  /**
+   * The colours and fonts of the chart it is on. The chart always gives them.
+   * Without them a drawing of ours has no ground behind its words.
+   */
+  theme?: ChartTheme
+}
+
+/** Where prices and moments are on the plot, and what is at a place. */
+export type DrawingPlot = {
+  toX: (ts: number) => number
+  toY: (price: number) => number
+  toPoint: (x: number, y: number) => DrawingPoint
 }
 
 export type DrawingShapeDefinition = {
@@ -425,8 +472,13 @@ export type DrawingShapeDefinition = {
     drawing: DrawingObject,
     handleId: string,
     point: DrawingPoint,
+    plot?: DrawingPlot,
   ) => DrawingObject
-  /** Number of points needed. Default 2. Set 0 for unlimited (polyline). */
+  /**
+   * Number of points needed: a click for each. 0 for as many as somebody wants
+   * (polyline). Without it a shape is made in one go, from where the pointer
+   * goes down to where it is let go.
+   */
   pointCount?: number
   /** Called after each click during multi-point creation. Returns updated drawing with the new point added. */
   onPointAdded?: (
@@ -468,6 +520,113 @@ export type DrawingStyleDefaults = Partial<
       color?: string
       lineWidth?: number
       lineStyle?: LineStyleType
+      fillOpacity?: number
     }
   >
 >
+
+/**
+ * A drawing that is being made: which point comes next, and where the pointer
+ * is. For a host that says so next to the pointer.
+ */
+export type DrawingPlacing = {
+  tool: DrawingToolType
+  /** Points that are there already. */
+  placed: number
+  /**
+   * How many it takes: 0 for as many as somebody wants, -1 for one that is
+   * drawn by hand.
+   */
+  needed: number
+  /** The pointer, in CSS pixels from the top left corner of the chart. */
+  x: number
+  y: number
+  price: number
+  ts: number
+  /** The price of the bar that the magnet holds on to. */
+  caught: 'open' | 'high' | 'low' | 'close' | null
+  /** Shift is held: it goes straight on from the point before. */
+  isStraight: boolean
+  /** The pointer is down. */
+  isPressed: boolean
+}
+
+/** Which drawings are behind the candles and which in front, back to front. */
+export type DrawingLayers = {
+  behind: Array<string>
+  inFront: Array<string>
+}
+
+/** Where a drawing goes among the others. The candles count as one of them. */
+export type DrawingStep = 'front' | 'back' | 'forward' | 'backward'
+
+/** A sign on a drawing that is not a part of it: the host tells it by price. */
+export type DrawingMark = 'bell'
+
+/**
+ * Where a drawing is on the chart, in CSS pixels from its top left corner. For
+ * a host that puts something beside it.
+ */
+export type DrawingPlace = {
+  drawingId: string
+  /** What can be seen of it. Null while all of it is off the plot. */
+  box: { x: number; y: number; width: number; height: number } | null
+  /**
+   * Its words: what is written in a text or a callout, or the name on a line.
+   * There is a place for them also when there are none yet.
+   */
+  words: {
+    x: number
+    y: number
+    width: number
+    height: number
+    text: string
+    fontSize: number
+    /** The colour of the words, and what is behind them. */
+    color: string
+    background: string
+    /** Which side stays where it is when there are more of them. */
+    align: 'left' | 'center' | 'right'
+  } | null
+  /** Somebody is moving it or pulling at it. */
+  isHeld: boolean
+}
+
+/** Room for something small beside a drawing, like a bar with its colours. */
+export type DrawingRoomRequest = {
+  id: string
+  /** How large it is, in CSS pixels. */
+  width: number
+  height: number
+  /** Parts of the plot that something else stands on. */
+  inset?: { top?: number; right?: number; bottom?: number; left?: number }
+}
+
+export type DrawingRoom = {
+  x: number
+  y: number
+  /** Below the drawing, and not above it. */
+  isBelow: boolean
+}
+
+/** What a drawing says, for a chart in another language. */
+export type DrawingWords = {
+  bars: (count: number) => string
+  /** The time something takes, in its largest two units. */
+  span: (span: {
+    days: number
+    hours: number
+    minutes: number
+    seconds: number
+  }) => string
+  target: string
+  stop: string
+  /** A target or a stop that was reached: after 3h 15m. */
+  after: (span: string) => string
+  /** The moment of a forecast. */
+  by: (time: string) => string
+  /** What can be won for one that can be lost: 2.5 to 1. */
+  ratio: (ratio: string) => string
+  vwapSince: (time: string) => string
+  neckline: string
+}

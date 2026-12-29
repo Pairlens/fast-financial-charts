@@ -8,6 +8,8 @@ export {
   removeDrawing,
   clearDrawings,
 } from './core/drawings/commands'
+export { createDrawing } from './core/drawings/create'
+export { arrangeDrawings, layersOf, stepDrawing } from './core/drawings/layers'
 export {
   resolvePathData,
   createScaledPath2D,
