@@ -542,10 +542,10 @@ chart.executeCommand({ type: 'previewDrawing', payload: level })
 
 When it is your page that draws, or an AI that lives in it, a line that is suddenly
 there tells nobody where it came from. `showPartDrawn` shows a drawing or an
-indicator as far as you say, from 0 for nothing to 1 for all of it: first its lines,
-then their shading, then what is written on it, letter by letter. The answer says
-where the pen is, in pixels from the top left of the chart, so something of yours can
-hold it:
+indicator as far as you say, from 0 for nothing to 1 for all of it: its name first,
+if it has one, then its lines and their shading, then the rest of the words, letter
+by letter. The answer says where the pen is, in pixels from the top left of the chart,
+so something of yours can hold it:
 
 ```ts
 const take = 900
