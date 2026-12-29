@@ -37,6 +37,8 @@ The 42 drawing tools are drawn anew, and all of them are used the same way.
 - **A name on a level or a box** (`label`), and a small bell on whatever you have in
   `drawingMarks`.
 
+- **`extend` on a channel**: both sides go on, the way a line does.
+
 - **`localization.drawingWords`** for the words in a drawing. Prices in drawings go
   through `localization.priceFormatter` now, like those on the axis.
 

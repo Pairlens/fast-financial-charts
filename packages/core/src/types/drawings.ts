@@ -224,6 +224,8 @@ export type CalloutDrawing = DrawingBase & {
 export type ChannelDrawing = DrawingBase & {
   type: 'channel'
   points: [DrawingPoint, DrawingPoint, DrawingPoint]
+  /** Whether both sides go on past the first two points. Default 'none'. */
+  extend?: LineExtendMode
 }
 
 export type PitchforkDrawing = DrawingBase & {

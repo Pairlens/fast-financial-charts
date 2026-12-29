@@ -145,7 +145,7 @@ export const BUILT_IN_TOOLS: { [Type in BuiltInTool]: Tool<Type> } = {
     points: 3,
     color: channel,
     draw: two((pen, a, b, drawing) =>
-      drawChannel(pen, a, b, spotsOf(pen, drawing)[2]),
+      drawChannel(pen, a, b, spotsOf(pen, drawing)[2], drawing.extend),
     ),
   },
   pitchfork: {

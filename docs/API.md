@@ -387,12 +387,12 @@ for the next one.
 
 ### Channels and curves
 
-| Tool        | Points | Description                                                 |
-| ----------- | ------ | ----------------------------------------------------------- |
-| `channel`   | 3      | Baseline plus a third point that offsets the parallel line  |
-| `pitchfork` | 3      | Andrews pitchfork                                           |
-| `polyline`  | any    | Connected segments. Enter ends it                           |
-| `arc`       | 3      | Quadratic curve with the middle point as the control handle |
+| Tool        | Points | Description                                                                    |
+| ----------- | ------ | ------------------------------------------------------------------------------ |
+| `channel`   | 3      | Baseline plus a third point that offsets the parallel line. Takes `extend` too |
+| `pitchfork` | 3      | Andrews pitchfork                                                              |
+| `polyline`  | any    | Connected segments. Enter ends it                                              |
+| `arc`       | 3      | Quadratic curve with the middle point as the control handle                    |
 
 ### Shapes
 

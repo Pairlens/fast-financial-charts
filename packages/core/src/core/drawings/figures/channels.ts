@@ -3,6 +3,7 @@ import { hasRoomFor, levelName, shadeBetween } from './levels'
 import { DEFAULT_FIB_CHANNEL_LEVELS } from '../levels'
 import type { Pen, Spot } from '../figure'
 import type { Place } from '../path'
+import type { LineExtendMode } from '../../../types'
 
 /** How far a point is above or below the line through two others. */
 const awayFrom = (a: Place, b: Place, point: Place): number => {
@@ -12,7 +13,16 @@ const awayFrom = (a: Place, b: Place, point: Place): number => {
 
 const lower = ({ x, y }: Place, by: number): Place => ({ x, y: y + by })
 
-export const drawChannel = (pen: Pen, a: Spot, b: Spot, c?: Spot): void => {
+/** Both sides go on alike, a little paler than what was drawn. */
+const PAST = { opacity: 0.6, isLifted: true } as const
+
+export const drawChannel = (
+  pen: Pen,
+  a: Spot,
+  b: Spot,
+  c?: Spot,
+  extend: LineExtendMode = 'none',
+): void => {
   if (!c) {
     pen.segment(a, b)
     pen.points([a, b])
@@ -26,6 +36,14 @@ export const drawChannel = (pen: Pen, a: Spot, b: Spot, c?: Spot): void => {
   pen.helper(lineThrough(middle(a, a2), middle(b, b2)))
   pen.segment(a, b)
   pen.segment(a2, b2)
+  if (extend === 'right' || extend === 'both') {
+    pen.onward(a, b, PAST)
+    pen.onward(a2, b2, PAST)
+  }
+  if (extend === 'left' || extend === 'both') {
+    pen.onward(b, a, PAST)
+    pen.onward(b2, a2, PAST)
+  }
   pen.points([a, b])
   pen.handle('p2', middle(a2, b2), 'price')
   pen.reach(a, b, c)

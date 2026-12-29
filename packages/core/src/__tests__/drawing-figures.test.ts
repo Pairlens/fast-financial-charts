@@ -135,6 +135,17 @@ describe('every tool', () => {
 })
 
 describe('what a line looks like', () => {
+  test('both sides of a channel go on, when it is told to', () => {
+    const farthest = (extend?: 'right') => {
+      const { lines } = figureOf(sampleOf('channel', { extend }))
+      return lines
+        .map(({ path }) => flattenPath(path).flat().map(({ x }) => x))
+        .filter((xs) => Math.max(...xs) > 1200).length
+    }
+    expect(farthest()).toBe(0)
+    expect(farthest('right')).toBe(2)
+  })
+
   test('solid is solid, for a level too', () => {
     const [solid] = figureOf(sampleOf('hline', { lineStyle: 'solid' })).lines
     const [dashed] = figureOf(sampleOf('hline', { lineStyle: 'dashed' })).lines
