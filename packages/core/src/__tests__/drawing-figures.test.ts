@@ -207,6 +207,19 @@ describe('the levels', () => {
     expect(levels['1']).toBe('150.00')
   })
 
+  test('and its lines still reach the candles of today', () => {
+    const farthest = (more: Record<string, unknown>): number =>
+      Math.max(
+        ...figureOf(sampleOf('fibonacci', more)).lines.flatMap(({ path }) =>
+          flattenPath(path).flatMap((points) => points.map(({ x }) => x)),
+        ),
+      )
+    expect(farthest({ extend: undefined })).toBe(farthest({ extend: 'right' }))
+    expect(farthest({ extend: 'none' })).toBeLessThan(
+      farthest({ extend: 'right' }),
+    )
+  })
+
   test('waves of a drawing from before 3.1 keep theirs too', () => {
     const now = textsOf(figureOf(sampleOf('elliott-wave')))
     expect(now).toEqual(['1', '2', '3', '4', '5'])

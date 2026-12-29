@@ -449,7 +449,8 @@ for the next one.
 
 `fibonacci` has `zeroAt: 'end'` when it is new. Without it level 0 is at the first
 point, which is how drawings of 3.0 and older were counted, so those keep their
-numbers. `elliott-wave` has `hasStart` for the same reason.
+numbers. `elliott-wave` has `hasStart` for the same reason. Its lines go on to the
+edge of the plot, `extend: 'none'` ends them at the second point.
 
 Prices in a drawing go through `localization.priceFormatter`. Its words, such as
 bars and "3h 15m", are English until `localization.drawingWords` has your own:

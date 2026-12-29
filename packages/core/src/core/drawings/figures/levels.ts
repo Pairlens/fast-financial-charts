@@ -50,7 +50,9 @@ export const drawFibonacci = (
   {
     levels: given = DEFAULT_FIB_LEVELS,
     zeroAt = 'start',
-    extend = 'none',
+    // The lines have always reached the candles of today, also before a
+    // drawing could say how far they go.
+    extend = 'right',
   }: {
     levels?: Array<number>
     zeroAt?: 'start' | 'end'
