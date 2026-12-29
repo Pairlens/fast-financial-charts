@@ -225,14 +225,17 @@ export class DrawingMaker {
     this.redraw()
   }
 
-  /** Shift or Alt went down or up, and the pointer did not move. */
-  changeKeys(keys: HeldKeys): void {
+  /**
+   * Shift or Alt went down or up, and the pointer did not move. Answers with
+   * where a point would go now, if that changes anything.
+   */
+  changeKeys(keys: HeldKeys): Place | null {
     const { aimed, pointer } = this
-    if (!aimed || !pointer) return
+    if (!aimed || !pointer) return null
     if (pointer.keys.shift === keys.shift && pointer.keys.alt === keys.alt) {
-      return
+      return null
     }
-    this.aim(pointer.x, pointer.y, keys)
+    return this.aim(pointer.x, pointer.y, keys)
   }
 
   // ── By name ──

@@ -84,7 +84,10 @@ export class DrawingPlaces {
         box.y + box.height,
       ]
       for (const isBelow of [false, true]) {
-        const y = isBelow ? to + DISTANCE : from - DISTANCE - height
+        // What something else stands on is passed on the way out.
+        const y = isBelow
+          ? Math.max(top, to + DISTANCE)
+          : Math.min(bottom, from - DISTANCE - height)
         const isOff = y < top || y > bottom
         const cost =
           Math.abs(shift) * 5 +

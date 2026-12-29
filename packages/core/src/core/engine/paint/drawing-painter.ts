@@ -6,6 +6,7 @@ import {
   paintMark,
   paintTags,
 } from '../../drawings/paint'
+import { placeTag } from '../../drawings/tag-layout'
 import { inkOn, legible } from '../../render/legible'
 import { followsPrice } from '../drawing-scene'
 import type { DrawingObject, DrawingPoint } from '../../../types'
@@ -46,6 +47,9 @@ type Item = {
 /** A lock or a bell is this far above the first point. */
 const MARK_ABOVE = 14.5
 
+/** From its middle to its edge, and a little more. */
+const MARK_SIZE = 11.5
+
 /**
  * Draws the drawings, in two parts. Shading and what is behind the candles go
  * on the ground below them; lines, words and handles on the layer above.
@@ -79,6 +83,7 @@ export class DrawingPainter {
       const isWriting = drawing.id === hand.writingId
       const isOpen = isSelected && !drawing.locked && !isWriting
       return this.itemOf(drawing, isOpen, isWriting, {
+        isBehind: drawing.behindSeries,
         isSelected: isSelected && !drawing.locked,
         isHovered:
           drawing.id === hand.hoveredId ? !isOpen : isSelected && !isOpen,
@@ -300,7 +305,20 @@ export class DrawingPainter {
     const mark = drawing.locked ? 'lock' : marks?.[drawing.id]
     if (!mark || isWriting || state.isGhost) return
     const at = this.markPlace(figure)
-    if (at) paintMark(ctx, mark, at.x, at.y - MARK_ABOVE, paint)
+    if (!at) return
+    let y = at.y - MARK_ABOVE
+    if (words && !isWriting) {
+      // A name that begins there too has its place first.
+      const { box } = placeTag(words, paint.fonts, (text, font) => {
+        ctx.font = font
+        return ctx.measureText(text).width
+      })
+      const isBeside =
+        at.x + MARK_SIZE < box.x || at.x - MARK_SIZE > box.x + box.width
+      const isApart = y + MARK_SIZE < box.y || y > box.y + box.height
+      if (!isBeside && !isApart) y = box.y - MARK_SIZE
+    }
+    paintMark(ctx, mark, at.x, y, paint)
   }
 
   /** Above where the drawing begins, and not off the plot with it. */

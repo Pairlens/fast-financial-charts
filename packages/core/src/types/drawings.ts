@@ -63,7 +63,10 @@ export type DrawingBase = {
   lineStyle?: LineStyleType
   fillColor?: string
   fillOpacity?: number
-  /** A name of its own: written on lines and boxes, and there for a list. */
+  /**
+   * A name of its own, for a list of drawings. Levels, moments and boxes have it
+   * written on them.
+   */
   label?: string
   /**
    * Lines and shading go behind the candles. Words and prices stay in front of

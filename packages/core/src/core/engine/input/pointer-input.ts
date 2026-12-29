@@ -99,6 +99,11 @@ export class PointerInput {
 
   constructor(private readonly parts: PointerInputParts) {}
 
+  /** It makes a drawing now, or has hold of one. */
+  get isDrawing(): boolean {
+    return this.press?.isDrawing === true || this.parts.editor.held !== null
+  }
+
   readonly onMove = (event: PointerEvent): void => {
     const { host, plot, editor, place } = this.parts
     // The other finger of a pinch.
@@ -213,7 +218,8 @@ export class PointerInput {
 
   /** Shift or Alt went down or up. */
   readonly onKeys = (event: KeyboardEvent): void => {
-    this.parts.editor.maker.changeKeys(keysOf(event))
+    const aimed = this.parts.editor.maker.changeKeys(keysOf(event))
+    if (aimed) this.crosshair = { ...this.crosshair, ...aimed }
   }
 
   readonly onContextMenu = (event: MouseEvent): void => {

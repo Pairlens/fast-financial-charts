@@ -99,7 +99,9 @@ export type ChartTheme = {
   upCandle: string
   downCandle: string
   crosshair: string
+  /** @deprecated Not used since 3.1. Handles have the colour of their drawing. */
   selection: string
+  /** @deprecated Not used since 3.1. Handles have the colour of their drawing. */
   drawingHandle: string
   hudBg: string
   hudText: string

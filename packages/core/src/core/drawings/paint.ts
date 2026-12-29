@@ -40,6 +40,8 @@ export type FigurePaint = {
 }
 
 export type FigureState = {
+  /** Behind the candles a line has nothing to stand out from. */
+  isBehind?: boolean
   isSelected?: boolean
   isHovered?: boolean
   /** One that is only shown, and not there yet. */
@@ -157,7 +159,7 @@ export const paintLines = (
   ctx: CanvasRenderingContext2D,
   { lines, dots }: DrawingFigure,
   paint: FigurePaint,
-  { isHovered = false }: FigureState = {},
+  { isBehind = false, isHovered = false }: FigureState = {},
   /** The plot, for lines that go on beyond it. */
   plot: Box | null = null,
 ): void => {
@@ -167,7 +169,7 @@ export const paintLines = (
 
   // All the edges first: where two lines meet, neither cuts the other.
   ctx.setLineDash([])
-  for (const { isLifted, opacity, path, width } of lines) {
+  for (const { isLifted, opacity, path, width } of isBehind ? [] : lines) {
     if (!isLifted) continue
     ctx.strokeStyle = fade(paint.ground, 0.92 * Math.min(1, opacity + 0.15))
     ctx.lineWidth = width + more + EDGE

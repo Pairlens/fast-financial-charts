@@ -1,20 +1,17 @@
 import { BUILT_IN_TOOLS } from './built-in'
+import { createAt } from './create'
 import { Pen } from './figure'
 import { distanceToFigure } from './hit-test'
-import { DEFAULT_DRAWING_LINE_WIDTH } from './models'
 import { paintPlainFigure } from './paint'
-import { resizeDrawing, shiftDrawing, throughPoints } from './shape'
+import { resizeDrawing, shiftDrawing } from './shape'
 import { createDrawingWriter } from './writer'
 import type { BuiltInTool } from './built-in'
 import type { DrawingFigure, FigureView } from './figure'
 import type {
   ChartBar,
-  DrawingCreateContext,
   DrawingObject,
-  DrawingPoint,
   DrawingShapeDefinition,
   DrawingToolType,
-  PathShapePreset,
 } from '../../types'
 
 /** This close to a line takes hold of it, in pixels. */
@@ -27,9 +24,6 @@ export type FigureDefinition = DrawingShapeDefinition & {
 
 type AnyTool = {
   points: number
-  color: string
-  lineWidth?: number
-  extras?: Partial<DrawingObject>
   draw: (pen: Pen, drawing: DrawingObject) => void
 }
 
@@ -52,33 +46,6 @@ const viewOf = (
   isSelected: true,
 })
 
-/** As many points as the drawing needs, all of them at the first. */
-const firstPoints = (
-  count: number,
-  point: DrawingPoint,
-): Array<DrawingPoint> => {
-  if (count === -1 || count === 1) return [point]
-  return count === 3 ? [point, point, point] : [point, point]
-}
-
-const createWith =
-  (type: BuiltInTool, tool: AnyTool) =>
-  ({ id, point, seriesId, meta }: DrawingCreateContext): DrawingObject => {
-    const drawing = {
-      ...tool.extras,
-      id,
-      type,
-      color: tool.color,
-      lineWidth: tool.lineWidth ?? DEFAULT_DRAWING_LINE_WIDTH,
-      visible: true,
-      seriesId,
-      ...(type === 'path' && {
-        preset: (meta?.preset as PathShapePreset | undefined) ?? 'triangle',
-      }),
-    } as unknown as DrawingObject
-    return throughPoints(drawing, firstPoints(tool.points, point))
-  }
-
 const define = (type: BuiltInTool, tool: AnyTool): FigureDefinition => {
   const figure = (drawing: DrawingObject, view: FigureView): DrawingFigure => {
     const pen = new Pen(view, drawing)
@@ -89,7 +56,7 @@ const define = (type: BuiltInTool, tool: AnyTool): FigureDefinition => {
     type,
     pointCount: tool.points,
     figure,
-    createDefault: createWith(type, tool),
+    createDefault: (context) => createAt(type, context),
     hitTest: ({ drawing, x, y, bars, toX, toY }) => {
       const distance = distanceToFigure(
         figure(drawing, viewOf(toX, toY, bars)),

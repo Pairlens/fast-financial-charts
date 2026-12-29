@@ -43,6 +43,8 @@ export class TouchInput {
 
   readonly onMove = (event: TouchEvent): void => {
     this.follow(event)
+    // Or the browser would scroll the page, and take the finger away.
+    if (this.pointer.isDrawing && event.cancelable) event.preventDefault()
     const { pinch } = this
     if (this.touches.size !== 2 || !pinch) return
     event.preventDefault()
