@@ -34,6 +34,8 @@ import type { ChartHost } from '../chart-host'
 import type { ChartLayers } from '../chart-layers'
 import type { DirtyFlag } from '../dirty-flags'
 import type { DrawingEditor } from '../drawing-editor'
+import type { Place } from '../../drawings/path'
+import type { DrawnParts } from '../drawn-parts'
 import type { PaneManager } from '../pane-manager'
 import type { Plot } from '../plot'
 
@@ -42,6 +44,7 @@ export type ChartPainterParts = {
   plot: Plot
   layers: ChartLayers
   panes: PaneManager
+  parts: DrawnParts
   drawings: DrawingEditor
   primitives: PrimitiveRegistry
   customSeries: CustomSeriesStore
@@ -101,6 +104,7 @@ export class ChartPainter {
       plot,
       layers,
       panes,
+      parts.parts,
       this.drawApart,
     )
     this.guests = new GuestPainter(
@@ -116,6 +120,7 @@ export class ChartPainter {
       host,
       plot,
       parts.drawings.scene,
+      parts.parts,
       this.drawApart,
       layers.overlay,
     )
@@ -126,6 +131,11 @@ export class ChartPainter {
     for (const program of Object.values(this.programs)) {
       program.recreate(this.parts.layers.webgl.gl)
     }
+  }
+
+  /** Where the pen is that draws a drawing or an indicator bit by bit. */
+  penOf(id: string): Place | null {
+    return this.drawings.penOf(id) ?? this.indicators.penOf(id)
   }
 
   dispose(): void {

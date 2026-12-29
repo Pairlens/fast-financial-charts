@@ -21,6 +21,7 @@ import { CommandBus } from './command-bus'
 import { DirtyFlags } from './dirty-flags'
 import { DrawingEditor } from './drawing-editor'
 import { DrawingHistory } from './drawing-history'
+import { DrawnParts } from './drawn-parts'
 import { runEngineCommand } from './engine-commands'
 import { HudSource } from './hud-source'
 import { ChartInput } from './input/chart-input'
@@ -63,6 +64,7 @@ import type {
   CustomSeriesBar,
   CustomSeriesInput,
 } from '../../types/custom-series'
+import type { Place } from '../drawings/path'
 import type { ContextLossHandler } from '../render/webgl/context'
 import type { ChartHost } from './chart-host'
 import type { ChartEngineElements } from './chart-layers'
@@ -156,6 +158,8 @@ export class ChartEngine {
 
   private readonly paneManager = new PaneManager()
 
+  private readonly drawnParts = new DrawnParts()
+
   private readonly drawingRegistry = createDefaultDrawingRegistry()
 
   private readonly primitiveRegistry = new PrimitiveRegistry()
@@ -223,6 +227,7 @@ export class ChartEngine {
       plot: this.plot,
       layers: this.layers,
       panes: this.paneManager,
+      parts: this.drawnParts,
       drawings: this.drawings,
       primitives: this.primitiveRegistry,
       customSeries: this.customSeriesStore,
@@ -860,8 +865,22 @@ export class ChartEngine {
    * Take a screenshot with configurable options.
    */
   takeScreenshot(options?: ScreenshotOptions): { dataUrl: string } {
-    this.redraw()
-    return { dataUrl: this.layers.picture(this.plot.layout, options) }
+    const picture = this.drawnParts.whole(() => {
+      this.redraw()
+      return { dataUrl: this.layers.picture(this.plot.layout, options) }
+    })
+    // What is still being drawn goes on from where it was.
+    if (this.drawnParts.isBusy) {
+      this.markDirty(DirtyFlags.OVERLAY | DirtyFlags.INDICATORS)
+    }
+    return picture
+  }
+
+  /** Shows only the first part of something, and says where the pen is. */
+  showPartDrawn(id: string, share: number): Place | null {
+    this.drawnParts.set(id, share)
+    this.markDirty(DirtyFlags.OVERLAY | DirtyFlags.INDICATORS)
+    return this.painter.penOf(id)
   }
 
   // ── Commands, events, snapshots ──

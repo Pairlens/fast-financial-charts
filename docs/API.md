@@ -524,6 +524,7 @@ only your app knows, such as an alert on that line.
 | `takeBackDrawingPoint`, `finishDrawing`, `dropDrawing` | Backspace, Enter and Escape |
 | `selectDrawing {id}`, `duplicateDrawing {id}` | Selects one, or a copy of it |
 | `previewDrawing` | Shows a drawing that is not there, or none with `null` |
+| `showPartDrawn {id, share}` | Shows a drawing or an indicator as if it was still being drawn |
 
 `createDrawing(tool, points, changes)` from `/drawings` makes the drawing somebody
 would have made with a click on each point:
@@ -536,6 +537,42 @@ const level = createDrawing('hline', [{ ts: Date.now(), price: 65_000 }], {
 })
 chart.executeCommand({ type: 'previewDrawing', payload: level })
 ```
+
+### Drawing something while somebody looks
+
+When it is your page that draws, or an AI that lives in it, a line that is suddenly
+there tells nobody where it came from. `showPartDrawn` shows a drawing or an
+indicator as far as you say, from 0 for nothing to 1 for all of it: first its lines,
+then their shading, then what is written on it, letter by letter. The answer says
+where the pen is, in pixels from the top left of the chart, so something of yours can
+hold it:
+
+```ts
+const take = 900
+const start = performance.now()
+chart.executeCommand({
+  type: 'showPartDrawn',
+  payload: { id: level.id, share: 0 },
+})
+chart.executeCommand({ type: 'addDrawing', payload: level })
+
+const next = (now: number) => {
+  const share = Math.min(1, (now - start) / take)
+  const { result } = chart.executeCommand({
+    type: 'showPartDrawn',
+    payload: { id: level.id, share },
+  })
+  const { pen } = result as { pen: { x: number; y: number } | null }
+  if (pen) hand.style.translate = `${pen.x}px ${pen.y}px`
+  if (share < 1) requestAnimationFrame(next)
+}
+requestAnimationFrame(next)
+```
+
+The share can be set before the thing itself is there, so nobody sees it whole
+first. An indicator has values a moment after it is added: wait for
+`indicatorComputeComplete`. Only the picture knows of it. The drawing is one of your
+`drawings` from the start, and a screenshot shows all of it. Always end with 1.
 
 ## Interaction Model
 

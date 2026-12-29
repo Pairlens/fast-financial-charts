@@ -1,4 +1,5 @@
 import { isOnPlot } from '../../data/price-projection'
+import { findDrawingById } from '../../drawings/commands'
 import {
   paintFills,
   paintHandles,
@@ -6,6 +7,7 @@ import {
   paintMark,
   paintTags,
 } from '../../drawings/paint'
+import { partOfFigure } from '../../drawings/part-drawn'
 import { placeTag } from '../../drawings/tag-layout'
 import { inkOn, legible } from '../../render/legible'
 import { textWidth } from '../../render/text-width'
@@ -13,10 +15,13 @@ import { followsPrice } from '../drawing-scene'
 import type { DrawingObject, DrawingPoint } from '../../../types'
 import type { DrawingFigure, FigureColor } from '../../drawings/figure'
 import type { FigurePaint, FigureState } from '../../drawings/paint'
+import type { PartDrawn } from '../../drawings/part-drawn'
+import type { Place } from '../../drawings/path'
 import type { AxisMarks, AxisTag } from '../../render/canvas2d/axis-marks'
 import type { DrawApart } from '../../render/canvas2d/draw-apart'
 import type { ChartHost } from '../chart-host'
 import type { DrawingScene } from '../drawing-scene'
+import type { DrawnParts } from '../drawn-parts'
 import type { Plot } from '../plot'
 
 /** What is going on with the drawings, and is not in the store. */
@@ -43,6 +48,8 @@ type Item = {
   /** Handles, and the reach on the axes. */
   isOpen: boolean
   isWriting: boolean
+  /** Below 1 a pen is still busy with it. */
+  share: number
 }
 
 /** A lock or a bell is this far above the first point. */
@@ -66,6 +73,7 @@ export class DrawingPainter {
     private readonly host: ChartHost,
     private readonly plot: Plot,
     private readonly scene: DrawingScene,
+    private readonly parts: DrawnParts,
     private readonly drawApart: DrawApart,
     /** Only to measure with, before anything is drawn. */
     private readonly ctx: CanvasRenderingContext2D,
@@ -120,9 +128,10 @@ export class DrawingPainter {
             basePrice,
             height,
             this.host.store.theme,
-            ...onGround.flatMap(({ drawing, state }) => [
+            ...onGround.flatMap(({ drawing, state, share }) => [
               drawing,
               state.isHovered,
+              share,
             ]),
           ]
     const isStale =
@@ -175,6 +184,29 @@ export class DrawingPainter {
         paintHandles(ctx, handles, paint, hand.handleId)
       }
     })
+  }
+
+  /** Where the pen is in a drawing that is drawn bit by bit. */
+  penOf(id: string): Place | null {
+    const drawing = findDrawingById(this.host.store.getStateRef().drawings, id)
+    let pen: Place | null = null
+    if (!drawing) return pen
+    this.drawApart(this.ctx, `Drawing ${drawing.type}`, () => {
+      const figure = this.scene.figureOf(drawing)
+      if (figure) pen = this.partOf(drawing, figure).pen
+    })
+    return pen
+  }
+
+  private partOf(drawing: DrawingObject, figure: DrawingFigure): PartDrawn {
+    const { width, height } = this.plot
+    return partOfFigure(
+      figure,
+      this.parts.of(drawing.id),
+      { x: 0, y: 0, width, height },
+      this.scene.paintOf(drawing).fonts,
+      (text, font) => textWidth(this.ctx, text, font),
+    )
   }
 
   /** What the drawings have on the axes. */
@@ -263,12 +295,14 @@ export class DrawingPainter {
     state: FigureState,
   ): Item {
     let figure: DrawingFigure | null = null
+    const share = this.parts.of(drawing.id)
     // A drawing without the points it needs does not take the others along.
     this.drawApart(this.ctx, `Drawing ${drawing.type}`, () => {
       figure = this.scene.figureOf(drawing, isOpen)
+      if (figure && share < 1) figure = this.partOf(drawing, figure).figure
     })
     const paint = this.scene.paintOf(drawing)
-    return { drawing, figure, paint, state, isOpen, isWriting }
+    return { drawing, figure, paint, state, isOpen, isWriting, share }
   }
 
   /** Its lines, or all of a shape that draws itself. */
@@ -295,7 +329,7 @@ export class DrawingPainter {
 
   private paintWords(
     ctx: CanvasRenderingContext2D,
-    { drawing, figure, paint, state, isWriting }: Item,
+    { drawing, figure, paint, state, isWriting, share }: Item,
   ): void {
     if (!figure) return
     const { tags, words } = figure
@@ -304,7 +338,7 @@ export class DrawingPainter {
 
     const marks = this.host.options().drawingMarks
     const mark = drawing.locked ? 'lock' : marks?.[drawing.id]
-    if (!mark || isWriting || state.isGhost) return
+    if (!mark || isWriting || state.isGhost || share < 1) return
     const at = this.markPlace(figure)
     if (!at) return
     let y = at.y - MARK_ABOVE
@@ -345,11 +379,13 @@ export class DrawingPainter {
 
   private apart(
     ctx: CanvasRenderingContext2D,
-    { drawing, state }: Item,
+    { drawing, figure, share, state }: Item,
     draw: () => void,
   ): void {
     this.drawApart(ctx, `Drawing ${drawing.type}`, () => {
       if (state.isGhost) ctx.globalAlpha = 0.6
+      // Nobody knows the lines of a shape that draws itself.
+      if (!figure) ctx.globalAlpha *= share
       draw()
     })
   }

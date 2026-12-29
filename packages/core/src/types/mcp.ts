@@ -88,6 +88,11 @@ export type ChartCommand =
   | { type: 'previewDrawing'; payload: DrawingObject | null }
   /** Shows a drawing as if the pointer was on it. */
   | { type: 'highlightDrawing'; payload: { id: string | null } }
+  /**
+   * Shows a drawing or an indicator as if it was still being drawn. A share of
+   * 0 is nothing yet, 1 is all of it. The answer has the place of the pen.
+   */
+  | { type: 'showPartDrawn'; payload: { id: string; share: number } }
   /** Leaves out the words of a drawing while a field stands in their place. */
   | { type: 'writeInDrawing'; payload: { id: string | null } }
   | { type: 'getDrawingPlace'; payload: { id: string } }

@@ -123,6 +123,10 @@ export const runEngineCommand = (
     case 'highlightDrawing':
       engine.drawings.showHovered(command.payload.id)
       return done({ highlighted: command.payload.id })
+    case 'showPartDrawn': {
+      const { id, share } = command.payload
+      return done({ pen: engine.showPartDrawn(id, share) })
+    }
     case 'writeInDrawing':
       engine.drawings.showWriting(command.payload.id)
       return done({ writing: command.payload.id })

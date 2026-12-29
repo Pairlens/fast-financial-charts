@@ -31,6 +31,11 @@ The 42 drawing tools are drawn anew, and all of them are used the same way.
   `takeBackDrawingPoint`, `finishDrawing` and `dropDrawing`. And `createDrawing`
   from `/drawings`, which makes a drawing from a tool and its points.
 
+- **`showPartDrawn`** shows a drawing or an indicator as if it was still being
+  drawn, and says where the pen is. For an AI or a lesson that draws while somebody
+  looks. [The API guide](docs/API.md#drawing-something-while-somebody-looks) has the
+  whole of it.
+
 - **A stop in long and short positions**, with what can be won for what can be
   lost, and which of the two came first.
 
