@@ -38,7 +38,10 @@ const paintAndRead = (color: string): Rgba | null => {
 export const parseColor = (color: string): Rgba => {
   let rgba = parsed.get(color)
   if (!rgba) {
-    rgba = parseHex(color) ?? paintAndRead(color) ?? [0, 0, 0, 1]
+    rgba =
+      color === 'transparent'
+        ? [0, 0, 0, 0]
+        : (parseHex(color) ?? paintAndRead(color) ?? [0, 0, 0, 1])
     parsed.set(color, rgba)
   }
   return rgba

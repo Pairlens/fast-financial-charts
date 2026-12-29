@@ -1,4 +1,5 @@
 import type { ChartBar, LineStyleType } from './data'
+import type { ChartTheme } from './theme'
 
 export type BuiltInDrawingToolType =
   | 'select'
@@ -434,6 +435,11 @@ export type DrawingRenderContext = {
   bars: Array<ChartBar>
   toX: (ts: number) => number
   toY: (price: number) => number
+  /**
+   * The colours and fonts of the chart it is on. The chart always gives them.
+   * Without them a drawing of ours has no ground behind its words.
+   */
+  theme?: ChartTheme
 }
 
 /** Where prices and moments are on the plot, and what is at a place. */

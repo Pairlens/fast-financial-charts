@@ -2,7 +2,7 @@ import { BUILT_IN_TOOLS } from './built-in'
 import { createAt } from './create'
 import { Pen } from './figure'
 import { distanceToFigure } from './hit-test'
-import { paintPlainFigure } from './paint'
+import { paintFigure, paintOf, plainPaintOf } from './paint'
 import { resizeDrawing, shiftDrawing } from './shape'
 import { createDrawingWriter } from './writer'
 import type { BuiltInTool } from './built-in'
@@ -64,11 +64,11 @@ const define = (type: BuiltInTool, tool: AnyTool): FigureDefinition => {
       )
       return distance <= LINE_REACH ? { drawingId: drawing.id, distance } : null
     },
-    render: ({ ctx, drawing, bars, toX, toY, width, height }) =>
-      paintPlainFigure(
+    render: ({ ctx, drawing, bars, toX, toY, width, height, theme }) =>
+      paintFigure(
         ctx,
         figure(drawing, viewOf(toX, toY, bars, width, height)),
-        drawing,
+        theme ? paintOf(drawing, theme) : plainPaintOf(drawing),
       ),
     getHandles: (drawing, toX, toY) =>
       figure(drawing, viewOf(toX, toY)).handles,

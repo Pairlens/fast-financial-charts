@@ -103,6 +103,13 @@ export type ChartTheme = {
   selection: string
   /** @deprecated Not used since 3.1. Handles have the colour of their drawing. */
   drawingHandle: string
+  /**
+   * The green of what a drawing says about money: a target, a move up. Default:
+   * `upCandle`. For candles that are not green and red.
+   */
+  drawingUp?: string
+  /** The red of the same: a stop, a move down. Default: `downCandle`. */
+  drawingDown?: string
   hudBg: string
   hudText: string
   fontFamilyMono: string

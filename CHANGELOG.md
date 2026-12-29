@@ -44,6 +44,13 @@ The 42 drawing tools are drawn anew, and all of them are used the same way.
 
 - **`extend` on a channel**: both sides go on, the way a line does.
 
+- **`theme` for a shape that draws itself.** `render` is told the colours and
+  fonts of the chart. Give them to a drawing of ours and it stands on their ground
+  in a picture of your own, too.
+
+- **`drawingUp` and `drawingDown`** in the theme: the green and red of a target, a
+  stop and a measured move, for a chart whose candles have other colours.
+
 - **`localization.drawingWords`** for the words in a drawing. Prices in drawings go
   through `localization.priceFormatter` now, like those on the axis.
 

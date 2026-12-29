@@ -338,6 +338,7 @@ export class DrawingPainter {
       bars: this.plot.bars,
       toX: this.scene.toX,
       toY: this.scene.toY,
+      theme: this.scene.theme,
     })
   }
 

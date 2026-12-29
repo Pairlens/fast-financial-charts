@@ -688,6 +688,7 @@ All of these are optional. Without them the chart looks the way it did before th
 | --- | --- | --- |
 | `fontFamilyLabel` | Face of words and dates: the time axis, titles of price lines, marker texts | `fontFamilyMono` |
 | `fontSizeLabel` | Their size in CSS pixels | one less than `fontSizeAxis` |
+| `drawingUp`, `drawingDown` | The green and red of what a drawing says about money: a target, a stop, a measured move | `upCandle`, `downCandle` |
 | `axisLabelText` | Text on the filled tags of the price axis | white on the last price, `axisBackground` on the others |
 | `layout.labelHeight` | Height of those tags | `16` |
 | `layout.labelRadius` | Corners of the tags on both axes and of the crosshair's | `0` |
@@ -848,7 +849,8 @@ const rayShape: DrawingShapeDefinition = {
     points: [point, point],
   }),
   hitTest: () => null,
-  render: () => {},
+  // Also: width, height, bars, and the theme, for a line in its colours.
+  render: ({ ctx, drawing, toX, toY, theme }) => {},
   getHandles: () => [],
   // Optional drag behavior hooks. Implement to control move/resize semantics:
   // onDrag(drawing, point) => DrawingObject

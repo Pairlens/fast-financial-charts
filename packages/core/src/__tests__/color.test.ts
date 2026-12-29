@@ -25,5 +25,7 @@ describe('fade', () => {
     expect(fade('#ff8000', 0.4)).toBe('rgba(255, 128, 0, 0.4)')
     expect(fade('#f80', 0.4)).toBe('rgba(255, 136, 0, 0.4)')
     expect(fade('#ff800000', 0.4)).toBe('rgba(255, 128, 0, 0)')
+    // There may be no browser around to ask what this looks like.
+    expect(fade('transparent', 0.9)).toBe('rgba(0, 0, 0, 0)')
   })
 })

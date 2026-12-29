@@ -8,7 +8,12 @@ import {
   toYFromPrice,
 } from '../drawings/transforms'
 import { createDrawingWriter } from '../drawings/writer'
-import type { DrawingObject, DrawingPlot, DrawingPoint } from '../../types'
+import type {
+  ChartTheme,
+  DrawingObject,
+  DrawingPlot,
+  DrawingPoint,
+} from '../../types'
 import type { DrawingFigure, FigureView } from '../drawings/figure'
 import type { FigurePaint } from '../drawings/paint'
 import type { DrawingRegistry } from '../drawings/registry'
@@ -162,8 +167,12 @@ export class DrawingScene {
     return figure
   }
 
+  get theme(): ChartTheme {
+    return this.host.store.theme
+  }
+
   paintOf(drawing: DrawingObject): FigurePaint {
-    return paintOf(drawing, this.host.store.theme)
+    return paintOf(drawing, this.theme)
   }
 
   /**

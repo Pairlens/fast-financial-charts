@@ -72,8 +72,8 @@ export const paintOf = (
     onHue: inkOn(color),
     fill: drawing.fillColor ?? color,
     ground,
-    up: theme.upCandle,
-    down: theme.downCandle,
+    up: theme.drawingUp ?? theme.upCandle,
+    down: theme.drawingDown ?? theme.downCandle,
     ink: theme.hudText,
     card: theme.hudBg,
     quiet: theme.axisText,
@@ -394,26 +394,30 @@ export const paintMark = (
 }
 
 /** For whoever calls `render` by hand and has no theme. */
-export const paintPlainFigure = (
+export const plainPaintOf = ({
+  color,
+  fillColor = color,
+}: DrawingObject): FigurePaint => ({
+  hue: color,
+  line: color,
+  text: color,
+  onHue: inkOn(color),
+  fill: fillColor,
+  ground: 'transparent',
+  up: '#40c786',
+  down: '#e94f55',
+  ink: '#8b8b8b',
+  card: 'rgba(20, 18, 15, 0.92)',
+  quiet: '#a29c94',
+  fonts: { numbers: 'monospace', words: 'sans-serif' },
+})
+
+/** All of it in one go, without a chart around it. */
+export const paintFigure = (
   ctx: CanvasRenderingContext2D,
   figure: DrawingFigure,
-  drawing: DrawingObject,
+  paint: FigurePaint,
 ): void => {
-  const { color } = drawing
-  const paint: FigurePaint = {
-    hue: color,
-    line: color,
-    text: color,
-    onHue: inkOn(color),
-    fill: drawing.fillColor ?? color,
-    ground: 'transparent',
-    up: '#40c786',
-    down: '#e94f55',
-    ink: '#8b8b8b',
-    card: 'rgba(20, 18, 15, 0.92)',
-    quiet: '#a29c94',
-    fonts: { numbers: 'monospace', words: 'sans-serif' },
-  }
   ctx.save()
   paintFills(ctx, figure, paint)
   paintLines(ctx, figure, paint)
