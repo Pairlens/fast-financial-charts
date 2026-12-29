@@ -58,6 +58,12 @@ const MARK_ABOVE = 14.5
 /** From its middle to its edge, and a little more. */
 const MARK_SIZE = 11.5
 
+/** Handles on a phone or a tablet, next to the ones for a mouse. */
+const FOR_A_FINGER = 1.6
+
+const isForFingers = (): boolean =>
+  typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+
 /**
  * Draws the drawings, in two parts. Shading and what is behind the candles go
  * on the ground below them; lines, words and handles on the layer above.
@@ -68,6 +74,8 @@ export class DrawingPainter {
 
   /** What the ground was painted from the last time. */
   private painted: Array<unknown> = []
+
+  private readonly handleSize = isForFingers() ? FOR_A_FINGER : 1
 
   constructor(
     private readonly host: ChartHost,
@@ -171,7 +179,13 @@ export class DrawingPainter {
           x: this.scene.toX(point.ts),
           y: this.scene.toY(point.price),
         }))
-        paintHandles(ctx, handles, this.scene.paintOf(drawing))
+        paintHandles(
+          ctx,
+          handles,
+          this.scene.paintOf(drawing),
+          null,
+          this.handleSize,
+        )
       }
       for (const { drawing, figure, isOpen, paint } of this.items) {
         if (!isOpen) continue
@@ -181,7 +195,7 @@ export class DrawingPainter {
             .get(drawing.type)
             ?.getHandles(drawing, this.scene.toX, this.scene.toY) ??
           []
-        paintHandles(ctx, handles, paint, hand.handleId)
+        paintHandles(ctx, handles, paint, hand.handleId, this.handleSize)
       }
     })
   }

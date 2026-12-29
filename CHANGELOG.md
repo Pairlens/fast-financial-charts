@@ -53,7 +53,8 @@ The 42 drawing tools are drawn anew, and all of them are used the same way.
   is behind them, prices stand on the axis and texts on a ground of their own. A new
   drawing has a colour by its kind: lines, channels, levels, patterns, notes. Handles
   have the colour of their drawing, so the theme's `selection` and
-  `drawingHandle` are not used any more.
+  `drawingHandle` are not used any more. On a phone or a tablet they are larger.
+  The name of a level stays in the plot when its line ends at the edge.
 
 - **A drawing that is being made is not one of your `drawings` yet.**
   `onDrawingsChange` used to tell of it with the first press and again for every

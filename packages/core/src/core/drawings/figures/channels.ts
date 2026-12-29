@@ -81,7 +81,7 @@ export const drawFibChannel = (
       isEdge ? {} : { width: 1.25, opacity: 0.8, isLifted: false },
     )
     if (isTight && ![0, 0.382, 0.618, 1].includes(level)) continue
-    pen.tag({ x: to.x + 6, y: to.y }, levelName(level), { look: 'level' })
+    pen.levelTag(from.x, to, levelName(level))
   }
   pen.points([a, b])
   pen.handle('p2', middle(lower(a, offset), lower(b, offset)), 'price')

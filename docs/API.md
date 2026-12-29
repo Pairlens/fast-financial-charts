@@ -605,6 +605,7 @@ Wheel zoom glides: each event moves a target and a `requestAnimationFrame` loop 
 - **One-finger drag**: pan with inertia.
 - **Two-finger pinch**: zoom the time axis about the midpoint between the fingers; moving both fingers pans.
 - **With a tool in hand**: a tap for each point, or pull with one finger. Two fingers still zoom and place nothing.
+- **Handles** of a drawing are larger where the pointer is a finger.
 
 ### Inertial scrolling
 

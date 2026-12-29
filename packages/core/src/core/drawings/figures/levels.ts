@@ -112,11 +112,12 @@ export const drawFibonacci = (
       pen.segment({ x: right, y }, { x: width, y }, past)
     }
     if (isTight && !MAIN_LEVELS.includes(level)) return
-    pen.tag(
-      goesRight ? { x: width - 6, y } : { x: right + 6, y },
-      [priceLevel(pen, level, priceAt(level))],
-      { look: 'level', align: goesRight ? 'right' : 'left' },
-    )
+    const says = [priceLevel(pen, level, priceAt(level))]
+    if (goesRight) {
+      pen.tag({ x: width - 6, y }, says, { look: 'level', align: 'right' })
+    } else {
+      pen.levelTag(left, { x: right, y }, says)
+    }
   })
 
   pen.helper(lineThrough(a, b), { opacity: 0.9, isLifted: true, isGrip: true })
@@ -362,9 +363,11 @@ export const drawGannBox = (
   for (const level of levels) {
     if (isTight && ![0.25, 0.5, 0.75].includes(level)) continue
     if (height < 60 && level !== 0.5) continue
-    pen.tag({ x: x + width + 6, y: y + height * level }, levelName(level), {
-      look: 'level',
-    })
+    pen.levelTag(
+      x,
+      { x: x + width, y: y + height * level },
+      levelName(level),
+    )
   }
   pen.corners(a, b)
   pen.reach(a, b)

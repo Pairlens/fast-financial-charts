@@ -319,20 +319,22 @@ export const paintHandles = (
   paint: Pick<FigurePaint, 'ground' | 'hue' | 'line'>,
   /** The one the pointer is on. */
   heldId: string | null = null,
+  /** Larger where a finger has to find them. */
+  size = 1,
 ): void => {
   ctx.setLineDash([])
-  ctx.lineWidth = 2.25
+  ctx.lineWidth = 2.25 * Math.min(size, 1.3)
   for (const { id, x, y, moves } of handles) {
     const isHeld = id === heldId
     ctx.fillStyle = isHeld ? paint.hue : paint.ground
     ctx.strokeStyle = paint.line
     ctx.beginPath()
     if (moves) {
-      const width = moves === 'price' ? 22 : 10
-      const height = moves === 'price' ? 10 : 22
-      ctx.roundRect(x - width / 2, y - height / 2, width, height, 5)
+      const width = (moves === 'price' ? 22 : 10) * size
+      const height = (moves === 'price' ? 10 : 22) * size
+      ctx.roundRect(x - width / 2, y - height / 2, width, height, 5 * size)
     } else {
-      ctx.arc(x, y, isHeld ? 7.5 : 6, 0, Math.PI * 2)
+      ctx.arc(x, y, (isHeld ? 7.5 : 6) * size, 0, Math.PI * 2)
     }
     ctx.fill()
     ctx.stroke()

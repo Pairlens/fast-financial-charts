@@ -58,6 +58,8 @@ export type FigureTag = Place & {
   lines: Array<Array<FigureText>>
   /** Which side of the tag stands at x. */
   align: 'left' | 'center' | 'right'
+  /** It goes no further to the right than this: it moves in instead. */
+  edge?: number
   /** Whether the tag is above y, around it or below it. */
   rise: 'above' | 'middle' | 'below'
   color?: FigureColor
@@ -222,6 +224,22 @@ export class Pen {
 
   tag(at: Place, lines: string | Array<Array<FigureText>>, look?: TagLook): void {
     this.figure.tags.push(tagAt(at, lines, look))
+  }
+
+  /**
+   * The name of a level, behind its right end. Where the plot ends before the
+   * name does, it stands on the level, for as long as any of that is in view.
+   */
+  levelTag(
+    start: number,
+    end: Place,
+    lines: string | Array<Array<FigureText>>,
+  ): void {
+    const { width } = this.view
+    this.tag({ x: end.x + 6, y: end.y }, lines, {
+      look: 'level',
+      ...(start < width && { edge: width - 2 }),
+    })
   }
 
   /** What somebody wrote, a row for every line of it. */

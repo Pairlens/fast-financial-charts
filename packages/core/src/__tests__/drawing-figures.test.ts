@@ -2,8 +2,10 @@ import { describe, expect, test } from 'bun:test'
 
 import { BUILT_IN_TOOLS } from '../core/drawings/built-in'
 import { createDrawing } from '../core/drawings/create'
+import { paintHandles } from '../core/drawings/paint'
 import { flattenPath } from '../core/drawings/path'
 import { createDefaultDrawingRegistry } from '../core/drawings/registry'
+import { measureAnywhere, placeTag } from '../core/drawings/tag-layout'
 import { createDrawingWriter } from '../core/drawings/writer'
 import { makeBars } from './fixtures'
 import type { BuiltInTool } from '../core/drawings/built-in'
@@ -274,4 +276,62 @@ describe('createDrawing', () => {
     expect(star.id).toMatch(/^draw_/)
     expect(() => createDrawing('line', [])).toThrow('needs a point')
   })
+})
+
+describe('the names of levels', () => {
+  const fonts = { numbers: 'mono', words: 'sans' }
+  const placedOf = (figure: DrawingFigure) =>
+    figure.tags.map((tag) => placeTag(tag, fonts, measureAnywhere).box)
+  const at = (from: number, to: number, type: BuiltInTool = 'fibonacci') =>
+    placedOf(
+      figureOf(
+        createDrawing(type, [toPoint(from, 300), toPoint(to, 100)], {
+          extend: 'none',
+        }),
+      ),
+    )
+
+  test('stand behind the right end while there is room', () => {
+    for (const { x } of at(300, 700)) expect(x).toBe(706)
+  })
+
+  test.each([1180, 1400])('stay in the plot with that end at %d', (end) => {
+    const boxes = at(300, end)
+    expect(boxes.length).toBe(7)
+    for (const { x, width } of boxes) expect(x + width).toBe(1198)
+  })
+
+  test('go when nothing of the level is in view', () => {
+    for (const { x } of at(1210, 1500)) expect(x).toBe(1506)
+  })
+
+  test('a Gann box keeps its own in the plot as well', () => {
+    for (const { x, width } of at(300, 1190, 'gann-box')) {
+      expect(x + width).toBe(1198)
+    }
+  })
+})
+
+test('a handle is larger for a finger', () => {
+  const radiusAt = (size?: number): number => {
+    let radius = 0
+    const ctx = {
+      setLineDash: () => {},
+      beginPath: () => {},
+      fill: () => {},
+      stroke: () => {},
+      arc: (_x: number, _y: number, to: number) => {
+        radius = to
+      },
+    } as unknown as CanvasRenderingContext2D
+    paintHandles(
+      ctx,
+      [{ id: 'p0', x: 0, y: 0 }],
+      { ground: '#000', hue: '#fff', line: '#fff' },
+      null,
+      size,
+    )
+    return radius
+  }
+  expect(radiusAt(1.6)).toBeCloseTo(radiusAt() * 1.6)
 })

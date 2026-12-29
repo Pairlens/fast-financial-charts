@@ -105,10 +105,12 @@ export const placeTag = (
 
   // Words start at their point, with the box a little around them.
   const nudge = tag.look === 'words' ? padding : 0
-  const left =
+  const wanted =
     tag.align === 'left'
       ? tag.x - nudge
       : tag.x - (tag.align === 'right' ? width : width / 2)
+  const left =
+    tag.edge === undefined ? wanted : Math.min(wanted, tag.edge - width)
   const top =
     tag.rise === 'below'
       ? tag.y
