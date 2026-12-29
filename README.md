@@ -307,7 +307,7 @@ Everything below is an option of the chart, or something you can ask it. The [AP
 | [Extensibility](docs/API.md#extensibility-indicators-and-drawings)       | Custom indicators, drawing shapes, series primitives, and custom series types                                         |
 | [Depth chart](docs/API.md#entry-points)                                  | The depth of an order book, in 10 kB of its own                                                                       |
 
-A page with a chart loads about 62 kB (brotli) of JavaScript, all 91 indicators and 42 drawing tools included. The formulas of the indicators come with the worker that computes them. [What is in which entry point](docs/API.md#entry-points).
+A page with a chart loads about 65 kB (brotli) of JavaScript, all 91 indicators and 42 drawing tools included. The formulas of the indicators come with the worker that computes them. [What is in which entry point](docs/API.md#entry-points).
 
 ## Documentation
 

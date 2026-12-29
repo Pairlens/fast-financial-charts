@@ -4,7 +4,7 @@ All notable changes to `@pairlens/fast-financial-charts` and its packages for
 React, Svelte, Solid, Vue and Angular are documented here. They have the same version.
 This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## 3.1.0
 
 The 42 drawing tools are drawn anew, and all of them are used the same way.
 
@@ -78,7 +78,7 @@ The 42 drawing tools are drawn anew, and all of them are used the same way.
 
 - **A measurement goes away** when nobody has it selected any more.
 
-- A page with a chart takes about 62 kB with brotli. It was 51 kB.
+- A page with a chart takes about 65 kB with brotli. It was 52 kB.
 
 ### Fixed
 

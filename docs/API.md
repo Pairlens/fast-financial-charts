@@ -118,7 +118,7 @@ Every release is packed, installed into apps outside this repository, and used t
 | `/mcp` | The 53 tools for an AI agent |
 | `/worker` | What a [worker file of your own](#packages) imports |
 
-A page with a chart loads about 62 kB (brotli), all indicators and drawing tools included. The formulas are not in there: they come with the worker. The others are only loaded when you import them.
+A page with a chart loads about 65 kB (brotli), all indicators and drawing tools included. The formulas are not in there: they come with the worker. The others are only loaded when you import them.
 
 ## Chart Types
 

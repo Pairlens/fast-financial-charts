@@ -8,8 +8,8 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@pairlens/fast-financial-charts": "^3.0.0",
-    "@pairlens/fast-financial-charts-solid": "^3.0.0",
+    "@pairlens/fast-financial-charts": "^3.1.0",
+    "@pairlens/fast-financial-charts-solid": "^3.1.0",
     "@solidjs/web": "^2.0.6",
     "solid-js": "^2.0.6"
   },

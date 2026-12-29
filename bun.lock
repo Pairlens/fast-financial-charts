@@ -17,8 +17,8 @@
         "@angular/compiler": "^22.3.4",
         "@angular/core": "^22.3.4",
         "@angular/platform-browser": "^22.3.4",
-        "@pairlens/fast-financial-charts": "^3.0.0",
-        "@pairlens/fast-financial-charts-angular": "^3.0.0",
+        "@pairlens/fast-financial-charts": "^3.1.0",
+        "@pairlens/fast-financial-charts-angular": "^3.1.0",
         "rxjs": "^7.8.2",
         "tslib": "^2.9.1",
       },
@@ -32,8 +32,8 @@
     "examples/react": {
       "name": "example-react",
       "dependencies": {
-        "@pairlens/fast-financial-charts": "^3.0.0",
-        "@pairlens/fast-financial-charts-react": "^3.0.0",
+        "@pairlens/fast-financial-charts": "^3.1.0",
+        "@pairlens/fast-financial-charts-react": "^3.1.0",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
       },
@@ -48,14 +48,14 @@
     "examples/shared": {
       "name": "example-shared",
       "dependencies": {
-        "@pairlens/fast-financial-charts": "^3.0.0",
+        "@pairlens/fast-financial-charts": "^3.1.0",
       },
     },
     "examples/solid": {
       "name": "example-solid",
       "dependencies": {
-        "@pairlens/fast-financial-charts": "^3.0.0",
-        "@pairlens/fast-financial-charts-solid": "^3.0.0",
+        "@pairlens/fast-financial-charts": "^3.1.0",
+        "@pairlens/fast-financial-charts-solid": "^3.1.0",
         "@solidjs/web": "^2.0.6",
         "solid-js": "^2.0.6",
       },
@@ -68,8 +68,8 @@
     "examples/svelte": {
       "name": "example-svelte",
       "dependencies": {
-        "@pairlens/fast-financial-charts": "^3.0.0",
-        "@pairlens/fast-financial-charts-svelte": "^3.0.0",
+        "@pairlens/fast-financial-charts": "^3.1.0",
+        "@pairlens/fast-financial-charts-svelte": "^3.1.0",
         "svelte": "^5.63.0",
       },
       "devDependencies": {
@@ -83,7 +83,7 @@
     "examples/vanilla": {
       "name": "example-vanilla",
       "dependencies": {
-        "@pairlens/fast-financial-charts": "^3.0.0",
+        "@pairlens/fast-financial-charts": "^3.1.0",
       },
       "devDependencies": {
         "typescript": "^7.1.2",
@@ -93,8 +93,8 @@
     "examples/vue": {
       "name": "example-vue",
       "dependencies": {
-        "@pairlens/fast-financial-charts": "^3.0.0",
-        "@pairlens/fast-financial-charts-vue": "^3.0.0",
+        "@pairlens/fast-financial-charts": "^3.1.0",
+        "@pairlens/fast-financial-charts-vue": "^3.1.0",
         "vue": "^3.5.48",
       },
       "devDependencies": {
@@ -106,7 +106,7 @@
     },
     "packages/angular": {
       "name": "@pairlens/fast-financial-charts-angular",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "devDependencies": {
         "@angular/common": "^21.2.28",
         "@angular/compiler": "^21.2.28",
@@ -121,26 +121,26 @@
       "peerDependencies": {
         "@angular/common": ">=21.0.0",
         "@angular/core": ">=21.0.0",
-        "@pairlens/fast-financial-charts": "^3.0.0",
+        "@pairlens/fast-financial-charts": "^3.1.0",
       },
     },
     "packages/core": {
       "name": "@pairlens/fast-financial-charts",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "devDependencies": {
         "@types/bun": "^1.5.0",
       },
     },
     "packages/react": {
       "name": "@pairlens/fast-financial-charts-react",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "devDependencies": {
         "@pairlens/fast-financial-charts": "workspace:*",
         "@types/react": "^19.3.4",
         "react": "^19.3.1",
       },
       "peerDependencies": {
-        "@pairlens/fast-financial-charts": "^3.0.0",
+        "@pairlens/fast-financial-charts": "^3.1.0",
         "@types/react": "^19.0.0",
         "react": "^19.0.0",
       },
@@ -150,7 +150,7 @@
     },
     "packages/solid": {
       "name": "@pairlens/fast-financial-charts-solid",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "devDependencies": {
         "@pairlens/fast-financial-charts": "workspace:*",
         "@solidjs/compiler": "^2.0.5",
@@ -158,14 +158,14 @@
         "solid-js": "^2.0.6",
       },
       "peerDependencies": {
-        "@pairlens/fast-financial-charts": "^3.0.0",
+        "@pairlens/fast-financial-charts": "^3.1.0",
         "@solidjs/web": "^2.0.0",
         "solid-js": "^2.0.0",
       },
     },
     "packages/svelte": {
       "name": "@pairlens/fast-financial-charts-svelte",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "devDependencies": {
         "@pairlens/fast-financial-charts": "workspace:*",
         "@sveltejs/package": "^4.0.1",
@@ -175,20 +175,20 @@
         "typescript": "^7.1.2",
       },
       "peerDependencies": {
-        "@pairlens/fast-financial-charts": "^3.0.0",
+        "@pairlens/fast-financial-charts": "^3.1.0",
         "svelte": "^5.40.0",
       },
     },
     "packages/vue": {
       "name": "@pairlens/fast-financial-charts-vue",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "devDependencies": {
         "@pairlens/fast-financial-charts": "workspace:*",
         "typescript": "^7.1.2",
         "vue": "^3.5.48",
       },
       "peerDependencies": {
-        "@pairlens/fast-financial-charts": "^3.0.0",
+        "@pairlens/fast-financial-charts": "^3.1.0",
         "vue": "^3.5.0",
       },
     },

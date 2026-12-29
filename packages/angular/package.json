@@ -1,6 +1,6 @@
 {
   "name": "@pairlens/fast-financial-charts-angular",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Angular components for Fast Financial Charts: WebGL2 candlestick charts with 91 indicators, 42 drawing tools and live tick streaming.",
   "license": "MIT",
   "repository": {
@@ -49,7 +49,7 @@
   "peerDependencies": {
     "@angular/common": ">=21.0.0",
     "@angular/core": ">=21.0.0",
-    "@pairlens/fast-financial-charts": "^3.0.0"
+    "@pairlens/fast-financial-charts": "^3.1.0"
   },
   "devDependencies": {
     "@angular/common": "^21.2.28",

@@ -8,8 +8,8 @@
     "typecheck": "vue-tsc"
   },
   "dependencies": {
-    "@pairlens/fast-financial-charts": "^3.0.0",
-    "@pairlens/fast-financial-charts-vue": "^3.0.0",
+    "@pairlens/fast-financial-charts": "^3.1.0",
+    "@pairlens/fast-financial-charts-vue": "^3.1.0",
     "vue": "^3.5.48"
   },
   "devDependencies": {
