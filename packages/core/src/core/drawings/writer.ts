@@ -68,6 +68,21 @@ const remembered = <Format extends Intl.DateTimeFormat | Intl.NumberFormat>(
   return format
 }
 
+const DIGITS = /([.,])(\d+)(\D*)$/
+
+/**
+ * A distance with no more digits than the prices it lies between. A host that
+ * gives small numbers more of them writes 882.0000 between 48,412.00 and
+ * 49,294.00.
+ */
+const asExactAs = (price: string, distance: string): string => {
+  const digits = DIGITS.exec(price)?.[2].length
+  if (digits === undefined) return distance
+  return distance.replace(DIGITS, (all, point: string, own: string, end) =>
+    own.length > digits ? `${point}${own.slice(0, digits)}${end}` : all,
+  )
+}
+
 export type DrawingWriterInput = {
   localization?: LocaleConfig
   pricePrecision?: number
@@ -129,9 +144,12 @@ export const createDrawingWriter = ({
         return `${value >= 0 ? '+' : ''}${number(value, 2)}%`
       }),
     distance: (from, to) =>
-      remember(`${from}|${to}`, () =>
-        write(Math.abs(toScale(to) - toScale(from)), Math.max(from, to)),
-      ),
+      remember(`${from}|${to}`, () => {
+        const larger = Math.max(from, to)
+        const text = write(Math.abs(toScale(to) - toScale(from)), larger)
+        if (!priceFormatter) return text
+        return asExactAs(write(toScale(larger), larger), text)
+      }),
     percent: (from, to, signed = true) => {
       const change = from === 0 ? 0 : ((to - from) / Math.abs(from)) * 100
       const size = Math.abs(change)

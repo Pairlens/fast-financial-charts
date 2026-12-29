@@ -246,6 +246,16 @@ describe('what is written', () => {
     expect(texts).not.toMatch(/ 0\.00( |$)/)
   })
 
+  test('a distance is as exact as the prices it lies between', () => {
+    // As a host may do it: small numbers get more digits than large ones.
+    const priceFormatter = (value: number): string =>
+      value >= 1000 ? value.toFixed(2) : `${value.toFixed(4)} USD`
+    const { distance } = createDrawingWriter({ localization: { priceFormatter } })
+    expect(distance(48_412, 49_294)).toBe('882.00 USD')
+    expect(distance(48_412, 50_412)).toBe('2000.00')
+    expect(distance(1.5, 1.75)).toBe('0.2500 USD')
+  })
+
   test('the words come in the language of the host', () => {
     const texts = textsOf(
       figureOf(sampleOf('measure'), {
