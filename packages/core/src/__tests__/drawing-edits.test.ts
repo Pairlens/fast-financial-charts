@@ -301,6 +301,7 @@ describe('beside a drawing', () => {
     expect(chart.heard('drawingWordsRequest')).toEqual({
       drawingId: chart.drawings()[0].id,
       text: '',
+      isNew: false,
     })
     expect(chart.view().startIndex).toBe(startIndex)
   })

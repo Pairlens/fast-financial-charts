@@ -506,7 +506,7 @@ chart.setOptions({
 | --- | --- |
 | `drawingPlacing` | A tool is in hand and the pointer moves: which point comes next (`placed` of `needed`), where, and which price the magnet holds on to. `null` when it is put away |
 | `drawingPlaceChange` | The selected drawing is somewhere else: its `box`, where its `words` are, and whether somebody has hold of it |
-| `drawingWordsRequest` | A text was placed, or something with words was double-clicked |
+| `drawingWordsRequest` | A text was placed (`isNew`), or something with words was double-clicked |
 
 To let people write on the chart itself, put a field at `words` and send
 `writeInDrawing {id}`: the chart leaves the words out until you send

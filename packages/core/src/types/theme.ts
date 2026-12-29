@@ -298,11 +298,12 @@ export type ChartEvent =
   | { type: 'drawingPlaceChange'; payload: DrawingPlace | null }
   /**
    * Somebody wants to write: a text was placed, or a drawing that can have
-   * words or a name was double-clicked.
+   * words or a name was double-clicked. A new one says what every text starts
+   * with, which nobody wants to keep.
    */
   | {
       type: 'drawingWordsRequest'
-      payload: { drawingId: string; text: string }
+      payload: { drawingId: string; text: string; isNew: boolean }
     }
   | {
       type: 'drawingsChange'

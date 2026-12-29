@@ -349,14 +349,14 @@ export class DrawingEditor {
   }
 
   /** Asks the host for the words of a drawing. False if it has none. */
-  askForWords(drawing: DrawingObject): boolean {
+  askForWords(drawing: DrawingObject, isNew = false): boolean {
     const hasContent = drawing.type === 'text' || drawing.type === 'callout'
     if (drawing.locked) return false
     if (!hasContent && !this.scene.figureOf(drawing)?.words) return false
     const text = (hasContent ? drawing.content : drawing.label) ?? ''
     this.host.store.emitEvent({
       type: 'drawingWordsRequest',
-      payload: { drawingId: drawing.id, text },
+      payload: { drawingId: drawing.id, text, isNew },
     })
     if (hasContent) this.host.options().onRequestTextInput?.(drawing.id, text)
     return true
@@ -402,7 +402,7 @@ export class DrawingEditor {
       const isForWriting = drawing.type === 'text' || drawing.type === 'callout'
       if (isOnce || isForWriting) store.setSelectedDrawingId(drawing.id)
       // Once the drawing is where it belongs.
-      if (isForWriting) queueMicrotask(() => this.askForWords(drawing))
+      if (isForWriting) queueMicrotask(() => this.askForWords(drawing, true))
     } finally {
       this.isPuttingDown = false
     }

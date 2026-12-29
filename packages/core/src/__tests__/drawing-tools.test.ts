@@ -264,7 +264,11 @@ describe('the pin', () => {
     await Promise.resolve()
     const [drawing] = chart.drawings()
     expect(chart.selectedId()).toBe(drawing.id)
-    expect(chart.heard('drawingWordsRequest')?.drawingId).toBe(drawing.id)
+    expect(chart.heard('drawingWordsRequest')).toEqual({
+      drawingId: drawing.id,
+      text: 'Text',
+      isNew: true,
+    })
     expect(chart.tool()).toBe('text')
   })
 })
