@@ -19,7 +19,7 @@ The [live demo](https://pairlens.finance/charts#play) is this package streaming 
 
 Reasons you might pick it over the alternatives:
 
-- **You get a lot of chart.** [91 technical indicators](./INDICATORS.md) out of the box, sixteen chart types, 42 trader drawing tools with magnet snapping, price lines and buy/sell markers, multi-pane layouts with resizable separators, log/percent/indexed price scales, localization, and touch support. Most libraries make you build or buy half of this.
+- **You get a lot of chart.** [91 technical indicators](./INDICATORS.md) out of the box, sixteen chart types, 42 trader drawing tools with a magnet, layers and one way to use them all, price lines and buy/sell markers, multi-pane layouts with resizable separators, log/percent/indexed price scales, localization, and touch support. Most libraries make you build or buy half of this.
 - **It is fast where it matters.** The main series renders as WebGL2 geometry, live ticks go straight to the chart without a render of your framework, and indicators compute in a Web Worker off the main thread. Pan and zoom are single uniform updates on the GPU. It stays smooth with large histories and high-frequency feeds.
 - **It fits what you build with.** The core is plain TypeScript with no dependencies. React, Svelte, Solid, Vue and Angular each have a package of their own that works the way that framework does: hooks, `bind:` and snippets, stores, `v-model` and slots, signals.
 - **It is headless.** The engine owns the canvases and the hot path; your app owns every pixel of UI chrome (toolbars, HUDs, context menus, modals) through events and components of your own. No CSS framework dependency, no styles to fight. It drops into ShadCN, Tailwind, or whatever your design system is.
@@ -298,7 +298,7 @@ Everything below is an option of the chart, or something you can ask it. The [AP
 | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
 | [Chart types](docs/API.md#chart-types)                                   | 16 GPU-accelerated types: candles, Heikin-Ashi, hollow, bars, line, area, baseline, Renko, Kagi, point & figure, more |
 | [Indicators](INDICATORS.md)                                              | 91 built-ins across moving averages, oscillators, bands, trend, volume, volatility; computed in a Web Worker          |
-| [Drawing tools](docs/API.md#built-in-drawing-tools)                      | 42 tools: trend lines, channels, Fibonacci, Gann, harmonic patterns, positions, measurement; all undoable             |
+| [Drawing tools](docs/API.md#built-in-drawing-tools)                      | 42 tools: trend lines, channels, Fibonacci, Gann, harmonic patterns, positions, measurement; in layers, all undoable  |
 | [Multi-pane layouts](docs/API.md#multi-pane-management)                  | N panes with resizable separators and independent price scales                                                        |
 | [Price & time scales](docs/API.md#price-scale-modes)                     | Normal, log, percentage, indexed-to-100; full time-scale and crosshair control                                        |
 | [Multi-series compare](docs/API.md#multi-series-and-compare-modes)       | Indexed, price, and dual-axis comparison of multiple instruments                                                      |
@@ -307,7 +307,7 @@ Everything below is an option of the chart, or something you can ask it. The [AP
 | [Extensibility](docs/API.md#extensibility-indicators-and-drawings)       | Custom indicators, drawing shapes, series primitives, and custom series types                                         |
 | [Depth chart](docs/API.md#entry-points)                                  | The depth of an order book, in 10 kB of its own                                                                       |
 
-A page with a chart loads about 51 kB (brotli) of JavaScript, all 91 indicators and 42 drawing tools included. The formulas of the indicators come with the worker that computes them. [What is in which entry point](docs/API.md#entry-points).
+A page with a chart loads about 62 kB (brotli) of JavaScript, all 91 indicators and 42 drawing tools included. The formulas of the indicators come with the worker that computes them. [What is in which entry point](docs/API.md#entry-points).
 
 ## Documentation
 

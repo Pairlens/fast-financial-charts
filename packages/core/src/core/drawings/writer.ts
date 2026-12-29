@@ -31,6 +31,8 @@ const ENGLISH: DrawingWords = {
 export type DrawingWriter = {
   words: DrawingWords
   price: (price: number) => string
+  /** The same on the axis, with the decimals of the prices around it. */
+  onAxis: (price: number) => string
   /** How far one price is from another, without a sign. */
   distance: (from: number, to: number) => string
   percent: (from: number, to: number, signed?: boolean) => string
@@ -102,15 +104,34 @@ export const createDrawingWriter = ({
     return number(value, pricePrecision ?? digitsFor(size))
   }
 
+  // A host may take its time to write a price, and it is the same ones again.
+  const written = new Map<string, string>()
+  const remember = (key: string, make: () => string): string => {
+    const text = written.get(key) ?? make()
+    if (written.size > 500) written.clear()
+    written.set(key, text)
+    return text
+  }
+
   const isDaily =
     bars.length > 1 && bars[bars.length - 1].ts - bars[bars.length - 2].ts >= DAY
 
   return {
     words,
     number,
-    price: (price) => write(toScale(price), price),
+    price: (price) =>
+      remember(`${price}`, () => write(toScale(price), price)),
+    onAxis: (price) =>
+      remember(`axis|${price}`, () => {
+        const value = toScale(price)
+        if (priceFormatter) return priceFormatter(value)
+        if (!isPercentScale) return number(value, pricePrecision ?? 2)
+        return `${value >= 0 ? '+' : ''}${number(value, 2)}%`
+      }),
     distance: (from, to) =>
-      write(Math.abs(toScale(to) - toScale(from)), Math.max(from, to)),
+      remember(`${from}|${to}`, () =>
+        write(Math.abs(toScale(to) - toScale(from)), Math.max(from, to)),
+      ),
     percent: (from, to, signed = true) => {
       const change = from === 0 ? 0 : ((to - from) / Math.abs(from)) * 100
       const size = Math.abs(change)

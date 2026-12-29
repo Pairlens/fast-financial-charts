@@ -23,6 +23,9 @@ type Known = {
   bar: number
 }
 
+const isOther = (now: Array<unknown>, before: Array<unknown>): boolean =>
+  now.some((value, index) => value !== before[index])
+
 /** Whether a drawing reads the bars, whose last one changes with every tick. */
 export const followsPrice = ({ type }: DrawingObject): boolean =>
   type === 'long-position' ||
@@ -39,6 +42,8 @@ export class DrawingScene {
   private known = new WeakMap<DrawingObject, Known>()
 
   private writerOfNow: DrawingWriter | null = null
+
+  private writtenFrom: Array<unknown> = []
 
   /** Where the chart was when the figures were worked out. */
   private place: Array<unknown> = []
@@ -71,29 +76,41 @@ export class DrawingScene {
       bars[0]?.ts,
       this.host.options().localization,
     ]
-    if (place.some((value, index) => value !== this.place[index])) {
+    if (isOther(place, this.place)) {
       this.place = place
       this.known = new WeakMap()
-      this.writerOfNow = null
     }
     const last = bars.at(-1)
     const lastBar = [last?.close, last?.high, last?.low, last?.volume]
-    if (lastBar.some((value, index) => value !== this.lastBar[index])) {
+    if (isOther(lastBar, this.lastBar)) {
       this.lastBar = lastBar
       this.bar += 1
     }
   }
 
+  /** It remembers what it wrote, so it is the same one while the chart moves. */
   get writer(): DrawingWriter {
-    if (!this.writerOfNow) {
-      const { projection, bars } = this.plot
-      const primary = this.host.store.seriesStore.getPrimarySeriesRef()
+    const { projection, bars } = this.plot
+    const { mode, basePrice, toScale } = projection
+    const { localization } = this.host.options()
+    const { pricePrecision } =
+      this.host.store.seriesStore.getPrimarySeriesRef() ?? {}
+    const from = [
+      localization,
+      pricePrecision,
+      mode,
+      basePrice,
+      bars.length,
+      bars[0]?.ts,
+    ]
+    if (!this.writerOfNow || isOther(from, this.writtenFrom)) {
+      this.writtenFrom = from
       this.writerOfNow = createDrawingWriter({
-        localization: this.host.options().localization,
-        pricePrecision: primary?.pricePrecision,
+        localization,
+        pricePrecision: mode === 'indexedTo100' ? 2 : pricePrecision,
         bars,
-        toScale: projection.toScale,
-        isPercentScale: projection.mode === 'percentage',
+        toScale,
+        isPercentScale: mode === 'percentage',
       })
     }
     return this.writerOfNow

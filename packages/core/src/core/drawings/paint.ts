@@ -1,5 +1,6 @@
 import { fade } from '../render/color'
 import { inkOn, legible } from '../render/legible'
+import { textWidth } from '../render/text-width'
 import { apart, clipLine, tracePath } from './path'
 import { createScaledPath2D } from './path-shapes'
 import { placeTag } from './tag-layout'
@@ -266,10 +267,8 @@ export const paintTags = (
   paint: FigurePaint,
   state: FigureState = {},
 ): void => {
-  const measure = (text: string, font: string): number => {
-    ctx.font = font
-    return ctx.measureText(text).width
-  }
+  const measure = (text: string, font: string): number =>
+    textWidth(ctx, text, font)
   ctx.textAlign = 'left'
   ctx.textBaseline = 'alphabetic'
 

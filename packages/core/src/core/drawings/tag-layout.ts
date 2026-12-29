@@ -1,3 +1,4 @@
+import { textWidth } from '../render/text-width'
 import type { FigureTag, FigureTagLook, FigureText } from './figure'
 import type { Box } from './path'
 
@@ -146,6 +147,5 @@ export const measureAnywhere: MeasureText = (text, font) => {
     const size = Number(/([\d.]+)px/.exec(font)?.[1] ?? 12)
     return text.length * size * 0.6
   }
-  scratch.font = font
-  return scratch.measureText(text).width
+  return textWidth(scratch, text, font)
 }

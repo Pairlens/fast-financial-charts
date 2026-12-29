@@ -8,6 +8,7 @@ import {
 } from '../../drawings/paint'
 import { placeTag } from '../../drawings/tag-layout'
 import { inkOn, legible } from '../../render/legible'
+import { textWidth } from '../../render/text-width'
 import { followsPrice } from '../drawing-scene'
 import type { DrawingObject, DrawingPoint } from '../../../types'
 import type { DrawingFigure, FigureColor } from '../../drawings/figure'
@@ -177,7 +178,7 @@ export class DrawingPainter {
   }
 
   /** What the drawings have on the axes. */
-  marks(writePrice: (price: number) => string): AxisMarks {
+  marks(): AxisMarks {
     const { projection } = this.plot
     const { writer, toX, toY } = this.scene
     const { theme } = this.host.store
@@ -209,7 +210,7 @@ export class DrawingPainter {
     ): void => {
       const y = toY(price)
       if (!isOnPlot(y, projection)) return
-      marks.prices.push(tag(item, y, writePrice(price), color, isSoft))
+      marks.prices.push(tag(item, y, writer.onAxis(price), color, isSoft))
     }
     const addTime = (item: Item, ts: number, isSoft?: boolean): void => {
       const x = toX(ts)
@@ -309,10 +310,9 @@ export class DrawingPainter {
     let y = at.y - MARK_ABOVE
     if (words && !isWriting) {
       // A name that begins there too has its place first.
-      const { box } = placeTag(words, paint.fonts, (text, font) => {
-        ctx.font = font
-        return ctx.measureText(text).width
-      })
+      const { box } = placeTag(words, paint.fonts, (text, font) =>
+        textWidth(ctx, text, font),
+      )
       const isBeside =
         at.x + MARK_SIZE < box.x || at.x - MARK_SIZE > box.x + box.width
       const isApart = y + MARK_SIZE < box.y || y > box.y + box.height

@@ -62,7 +62,7 @@ type TextOverlayPassInput = {
 }
 
 /** The number of a price axis, written the way the host wants it. */
-export const formatPrice = (
+const formatPrice = (
   price: number,
   precision: number,
   mode?: PriceScaleMode,

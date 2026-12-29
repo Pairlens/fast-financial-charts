@@ -3,10 +3,7 @@ import { renderBaselinePass } from '../../render/canvas2d/baseline-pass'
 import { createDrawApart } from '../../render/canvas2d/draw-apart'
 import { renderGridPass } from '../../render/canvas2d/grid-pass'
 import { renderMarkersPass } from '../../render/canvas2d/markers-pass'
-import {
-  formatPrice,
-  renderTextOverlayPass,
-} from '../../render/canvas2d/text-overlay-pass'
+import { renderTextOverlayPass } from '../../render/canvas2d/text-overlay-pass'
 import {
   computeTimeAxisTicks,
   createTextMeasurer,
@@ -317,14 +314,7 @@ export class ChartPainter {
       priceFormatter: localization?.priceFormatter,
       locale: localization?.locale,
       timeTicks: this.timeTicks,
-      marks: this.drawings.marks((price) =>
-        formatPrice(
-          plot.projection.toScale(price),
-          primary.pricePrecision ?? 2,
-          plot.projection.mode,
-          localization?.priceFormatter,
-        ),
-      ),
+      marks: this.drawings.marks(),
     })
 
     // The axes are on this layer, for the primitives behind the candles too.

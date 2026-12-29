@@ -4,6 +4,78 @@ All notable changes to `@pairlens/fast-financial-charts` and its packages for
 React, Svelte, Solid, Vue and Angular are documented here. They have the same version.
 This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+The 42 drawing tools are drawn anew, and all of them are used the same way.
+
+### Added
+
+- **A click for each point, for every tool.** The drawing is there on the way to
+  the next point. Pulling still does two in one go. Shift goes straight on, Alt lets
+  go of the magnet, Enter ends a polyline, Backspace takes a point back. It works
+  with a finger too.
+
+- **Layers.** `behindSeries` puts the lines of a drawing behind the candles, with
+  its words and prices in front. `arrangeDrawings` and `stepDrawing` change the
+  order, `]`, `[` and Alt with the arrows do it from the keyboard, and
+  `previewArrangement` shows an order while somebody drags a row of your list.
+
+- **What a toolbar of your own needs.** The events `drawingPlacing`,
+  `drawingPlaceChange` and `drawingWordsRequest`, and the commands
+  `findDrawingRoom`, `getDrawingPlace`, `writeInDrawing`, `highlightDrawing`,
+  `previewDrawing`, `selectDrawing` and `duplicateDrawing`.
+  [The API guide](docs/API.md#your-own-bar-beside-a-drawing) has a bar beside a
+  drawing in ten lines.
+
+- **Placing points without a pointer**: `aimDrawing`, `placeDrawingPoint`,
+  `takeBackDrawingPoint`, `finishDrawing` and `dropDrawing`. And `createDrawing`
+  from `/drawings`, which makes a drawing from a tool and its points.
+
+- **A stop in long and short positions**, with what can be won for what can be
+  lost, and which of the two came first.
+
+- **A name on a level or a box** (`label`), and a small bell on whatever you have in
+  `drawingMarks`.
+
+- **`localization.drawingWords`** for the words in a drawing. Prices in drawings go
+  through `localization.priceFormatter` now, like those on the axis.
+
+### Changed
+
+- **The look.** Lines have an edge that keeps them apart from the candles, shading
+  is behind them, prices stand on the axis and texts on a ground of their own. A new
+  drawing has a colour by its kind: lines, channels, levels, patterns, notes. Handles
+  have the colour of their drawing, so the theme's `selection` and
+  `drawingHandle` are not used any more.
+
+- **A drawing that is being made is not one of your `drawings` yet.**
+  `onDrawingsChange` used to tell of it with the first press and again for every
+  move. It tells once now, when it is finished.
+
+- **The magnet reaches 16 pixels.** It took every point to a price of its bar
+  before, however far away the pointer was.
+
+- **Escape** puts the tool away after it has dropped the points, and calls
+  `preventDefault` only when it did something.
+
+- **Level 0 of a new Fibonacci retracement is where the move ended**, and the first
+  point of new Elliott waves has no number. Drawings you have keep theirs.
+
+- **A measurement goes away** when nobody has it selected any more.
+
+- A page with a chart takes about 62 kB with brotli. It was 51 kB.
+
+### Fixed
+
+- A click with a tool of two points left a drawing without a size.
+- A solid horizontal line was drawn dashed.
+- An angle to the left was measured the long way round.
+- Prices below a cent were written as 0.00.
+- The brush followed the magnet from price to price.
+- A drawing kept its height in money while it was moved, and not its shape, on a
+  logarithmic axis.
+- A finger that pulled a drawing open scrolled the page.
+
 ## 3.0.0
 
 The chart and React are two packages now, and Svelte, Solid, Vue and Angular have
