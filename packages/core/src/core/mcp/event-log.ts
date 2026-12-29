@@ -16,6 +16,9 @@ const EVERY_EVENT: Record<ChartEvent['type'], true> = {
   sizeChange: true,
   selectionChange: true,
   drawingsChange: true,
+  drawingPlacing: true,
+  drawingPlaceChange: true,
+  drawingWordsRequest: true,
   indicatorsChange: true,
   stateChange: true,
   indicatorComputeComplete: true,
@@ -35,6 +38,7 @@ const PRESSES: ReadonlySet<ChartEvent['type']> = new Set([
 const PRESSES_KEPT = 100
 
 const kindOf = ({ type, payload }: ChartEvent): string => {
+  if (!payload) return type
   if ('reason' in payload) return `${type}:${payload.reason}`
   if ('indicatorId' in payload) return `${type}:${payload.indicatorId}`
   return type

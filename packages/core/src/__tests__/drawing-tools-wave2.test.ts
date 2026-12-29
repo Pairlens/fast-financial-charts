@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 
 import { createDefaultDrawingRegistry } from '../core/drawings/registry'
-import { GANN_FAN_LINES } from '../core/drawings/tools/gann-fan-tool'
-import { DEFAULT_FIB_TIME_ZONE_LEVELS } from '../core/drawings/tools/fib-time-zone-tool'
+import {
+  DEFAULT_FIB_TIME_ZONE_LEVELS,
+  GANN_FAN_LINES,
+} from '../core/drawings/levels'
 import type {
   DrawingHitTestContext,
   FibTimeZoneDrawing,

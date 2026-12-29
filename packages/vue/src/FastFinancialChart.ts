@@ -88,6 +88,7 @@ const PROPS = {
   localization: true,
   indicators: true,
   drawings: true,
+  drawingMarks: true,
   drawingStyleDefaults: true,
   activeTool: true,
   viewport: true,

@@ -29,6 +29,45 @@ export const toXFromTs = (
     viewportSpan(viewport)) *
   width
 
+/**
+ * Where a moment is inside its bar, from the middle of that one to the middle
+ * of the next. A line drawn by hand would go up and down in steps without it.
+ */
+export const toXInsideBar = (
+  ts: number,
+  {
+    bars,
+    viewport,
+    width,
+  }: Pick<DrawingTransformContext, 'bars' | 'viewport' | 'width'>,
+): number => {
+  const slot = Math.floor(slotAtTime(bars, ts))
+  const opens = timeAtSlot(bars, slot)
+  const next = timeAtSlot(bars, slot + 1)
+  const share = next > opens ? Math.min(1, (ts - opens) / (next - opens)) : 0
+  return (
+    ((slot + share - viewport.startIndex + 0.5) / viewportSpan(viewport)) *
+    width
+  )
+}
+
+/** The way back from {@link toXInsideBar}. */
+export const timeInsideBar = (
+  x: number,
+  {
+    bars,
+    viewport,
+    width,
+  }: Pick<DrawingTransformContext, 'bars' | 'viewport' | 'width'>,
+): number => {
+  const at =
+    viewport.startIndex + (x / Math.max(1, width)) * viewportSpan(viewport) - 0.5
+  const slot = Math.max(0, Math.floor(at))
+  const opens = timeAtSlot(bars, slot)
+  const share = Math.max(0, at - slot)
+  return Math.round(opens + share * (timeAtSlot(bars, slot + 1) - opens))
+}
+
 export const toYFromPrice = (
   price: number,
   context: DrawingTransformContext,
@@ -74,7 +113,8 @@ export const barsBetween = (
   to: number,
 ): number => Math.abs(Math.round(slotAtTime(bars, to) - slotAtTime(bars, from)))
 
-const moveTime = (bars: Array<ChartBar>, ts: number, slots: number): number => {
+/** A moment some bars later, or earlier. */
+export const moveTime = (bars: Array<ChartBar>, ts: number, slots: number): number => {
   const from = slotAtTime(bars, ts)
   const opens = timeAtSlot(bars, from + slots)
   // An anchor from a finer timeframe keeps its place inside the bar.

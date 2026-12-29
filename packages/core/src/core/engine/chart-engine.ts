@@ -42,6 +42,7 @@ import type {
   ChartStateChangeReason,
   ChartViewport,
   DrawingObject,
+  DrawingPlace,
   DrawingToolType,
   ChartOptions,
   IndicatorDefinition,
@@ -75,6 +76,7 @@ export type ChartEngineInput = {
 const LOOKED_AT: ReadonlyArray<keyof ChartOptions> = [
   'baselineConfig',
   'crosshairConfig',
+  'drawingMarks',
   'histogramConfig',
   'localization',
   'priceScale',
@@ -110,6 +112,9 @@ export class ChartEngine {
   private knownViewport: ChartViewport
   private knownTimeRange: VisibleTimeRangeChangePayload | null = null
 
+  /** Where the drawing somebody works on was in the last frame. */
+  private knownPlace: DrawingPlace | null = null
+
   /** What the host wants to see of a chart that has no bars yet. */
   private awaitedViewport: ChartViewport | null = null
 
@@ -125,7 +130,7 @@ export class ChartEngine {
 
   private readonly drawingHistory: DrawingHistory
 
-  private readonly drawingEditor: DrawingEditor
+  readonly drawings: DrawingEditor
 
   private readonly input: ChartInput
 
@@ -207,7 +212,7 @@ export class ChartEngine {
     this.plot = new Plot(host)
     this.motion = new ViewportMotion(host, this.plot)
     this.drawingHistory = new DrawingHistory(this.store)
-    this.drawingEditor = new DrawingEditor(
+    this.drawings = new DrawingEditor(
       host,
       this.plot,
       this.drawingRegistry,
@@ -218,7 +223,7 @@ export class ChartEngine {
       plot: this.plot,
       layers: this.layers,
       panes: this.paneManager,
-      drawingTypes: this.drawingRegistry,
+      drawings: this.drawings,
       primitives: this.primitiveRegistry,
       customSeries: this.customSeriesStore,
       customSeriesTypes: this.customSeriesRegistry,
@@ -276,7 +281,7 @@ export class ChartEngine {
       host,
       plot: this.plot,
       motion: this.motion,
-      editor: this.drawingEditor,
+      editor: this.drawings,
       history: this.drawingHistory,
       panes: this.paneManager,
       customSeries: this.customSeriesStore,
@@ -339,11 +344,15 @@ export class ChartEngine {
         this.markDirty(DirtyFlags.VIEWPORT | DirtyFlags.OVERLAY | DirtyFlags.UI)
         return
       case 'tool':
+        this.drawings.followTool()
         this.tellOfTool()
         this.markDirty(DirtyFlags.OVERLAY | DirtyFlags.UI)
         return
-      case 'drawings':
       case 'selection':
+        this.drawings.followSelection()
+        this.markDirty(DirtyFlags.OVERLAY | DirtyFlags.UI)
+        return
+      case 'drawings':
         this.markDirty(DirtyFlags.OVERLAY | DirtyFlags.UI)
         return
       case 'theme':
@@ -397,15 +406,22 @@ export class ChartEngine {
       return
     }
 
-    const { crosshair, hoveredDrawingId } = this.input.pointer
     this.painter.paint(this.dirtyFlags, {
-      crosshair,
-      hoveredDrawing: this.drawingEditor.find(hoveredDrawingId),
+      crosshair: this.input.pointer.crosshair,
       quoteLines: this.quoteLines,
     })
     // Before the host hears of it: what it changes then is for the next frame.
     this.dirtyFlags = DirtyFlags.NONE
+    this.tellOfDrawingPlace()
     this.state.notify()
+  }
+
+  /** For what a host puts beside the selected drawing: it goes along. */
+  private tellOfDrawingPlace(): void {
+    const place = this.drawings.placeInHand
+    if (sameContent(place, this.knownPlace)) return
+    this.knownPlace = place
+    this.store.emitEvent({ type: 'drawingPlaceChange', payload: place })
   }
 
   /** Sizes the layers to the container and shares the height with the panes. */
@@ -775,10 +791,6 @@ export class ChartEngine {
   }
 
   setActiveTool(tool: DrawingToolType | null): void {
-    const { activeTool } = this.store.getStateRef()
-    if (activeTool === 'measure' && tool !== 'measure') {
-      this.drawingEditor.removeMeasurement()
-    }
     this.store.setActiveTool(tool)
   }
 

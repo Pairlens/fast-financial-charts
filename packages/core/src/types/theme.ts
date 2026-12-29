@@ -1,6 +1,11 @@
 import type { CustomSeriesBar } from './custom-series'
 import type { ChartBar } from './data'
-import type { DrawingObject } from './drawings'
+import type {
+  DrawingObject,
+  DrawingPlace,
+  DrawingPlacing,
+  DrawingWords,
+} from './drawings'
 import type { IndicatorInstance } from './indicators'
 import type { ChartViewport } from './viewport'
 
@@ -187,6 +192,8 @@ export type LocaleConfig = {
    * each tick sits on.
    */
   timeFormatter?: (time: number) => string
+  /** The words in drawings. English without them. */
+  drawingWords?: Partial<DrawingWords>
 }
 
 export type CrosshairMode = 'normal' | 'magnet' | 'hidden'
@@ -279,6 +286,21 @@ export type ChartEvent =
         drawingId: string | null
         drawing: DrawingObject | null
       }
+    }
+  /** A tool is in hand: where the pointer is with it. Null once it is not. */
+  | { type: 'drawingPlacing'; payload: DrawingPlacing | null }
+  /**
+   * Where the selected drawing is, or the one whose words are being written.
+   * After the frame in which that changed.
+   */
+  | { type: 'drawingPlaceChange'; payload: DrawingPlace | null }
+  /**
+   * Somebody wants to write: a text was placed, or a drawing that can have
+   * words or a name was double-clicked.
+   */
+  | {
+      type: 'drawingWordsRequest'
+      payload: { drawingId: string; text: string }
     }
   | {
       type: 'drawingsChange'

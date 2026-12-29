@@ -136,6 +136,7 @@ export class FastFinancialChart {
   readonly crosshairConfig = input<CrosshairConfig>()
   readonly localization = input<LocaleConfig>()
   /** Last-used style per tool, applied to newly created drawings. */
+  readonly drawingMarks = input<ChartOptions['drawingMarks']>()
   readonly drawingStyleDefaults = input<DrawingStyleDefaults>()
   /** What a chart opens with that was not given a `viewport`. */
   readonly defaultViewport = input<ChartViewportPreset>()
@@ -196,6 +197,7 @@ export class FastFinancialChart {
         watermark: this.watermark(),
         crosshairConfig: this.crosshairConfig(),
         localization: this.localization(),
+        drawingMarks: this.drawingMarks(),
         drawingStyleDefaults: this.drawingStyleDefaults(),
         defaultViewport: this.defaultViewport(),
         theme: this.theme(),

@@ -1,7 +1,7 @@
 import { isOnPlot } from '../../data/price-projection'
 import { timeAtSlot } from '../../data/time-axis'
-import { toXFromTs } from '../../drawings/transforms'
 import { fade } from '../color'
+import { legible } from '../legible'
 import { drawPriceTag, fillLabelBox, labelFont } from './labels'
 import type { PriceProjection } from '../../data/price-projection'
 import type {
@@ -9,7 +9,6 @@ import type {
   ChartTheme,
   ChartViewport,
   CrosshairConfig,
-  DrawingObject,
 } from '../../../types'
 import type { PriceScaleMode, TimeTickType } from '../../../types/viewport'
 import { slotAtRatio, visibleBarRange } from '../../data/viewport-slicer'
@@ -24,7 +23,8 @@ type UiOverlayPassInput = {
   projection: PriceProjection
   theme: ChartTheme
   crosshair: { x: number; y: number; visible: boolean }
-  hoveredDrawing: DrawingObject | null
+  /** The price a magnet holds on to, while somebody draws. */
+  caught?: { x: number; y: number; color: string } | null
   /** Decimal places of a price, as on the axis. */
   pricePrecision?: number
   crosshairConfig?: CrosshairConfig
@@ -216,44 +216,13 @@ export const renderUiOverlayPass = (input: UiOverlayPassInput): void => {
     input.ctx.textBaseline = 'alphabetic'
   }
 
-  if (input.hoveredDrawing) {
-    const pointAnchor =
-      input.hoveredDrawing.type === 'line' ||
-      input.hoveredDrawing.type === 'rectangle' ||
-      input.hoveredDrawing.type === 'circle'
-        ? input.hoveredDrawing.points[0]
-        : null
-
-    const anchorTs =
-      input.hoveredDrawing.type === 'hline'
-        ? input.bars[visible.end]?.ts
-        : input.hoveredDrawing.type === 'vline'
-          ? input.hoveredDrawing.ts
-          : pointAnchor?.ts
-
-    const anchorPrice =
-      input.hoveredDrawing.type === 'hline'
-        ? input.hoveredDrawing.price
-        : input.hoveredDrawing.type === 'vline'
-          ? input.bars[visible.end]?.close
-          : pointAnchor?.price
-
-    const safeTs = anchorTs ?? 0
-    const safePrice = anchorPrice ?? 0
-    const x = toXFromTs(safeTs, {
-      bars: input.bars,
-      viewport: input.viewport,
-      width: chartWidth,
-    })
-    // The tag stays on the plot when the drawing's anchor is above or below it.
-    const y = Math.max(16, Math.min(chartHeight, projection.toY(safePrice)))
-
-    input.ctx.fillStyle = input.theme.hudBg
-    input.ctx.fillRect(x + 6, y - 16, 72, 14)
-    input.ctx.fillStyle = input.theme.hudText
-    input.ctx.font = `${input.theme.fontSizeHud}px ${input.theme.fontFamilyLabel ?? input.theme.fontFamilyMono}`
-    input.ctx.textAlign = 'left'
-    input.ctx.fillText(input.hoveredDrawing.type.toUpperCase(), x + 9, y - 6)
+  if (input.caught) {
+    const { x, y, color } = input.caught
+    input.ctx.beginPath()
+    input.ctx.arc(x, y, 9, 0, Math.PI * 2)
+    input.ctx.strokeStyle = legible(color, input.theme.background, 'line')
+    input.ctx.lineWidth = 2
+    input.ctx.stroke()
   }
 
   input.ctx.restore()

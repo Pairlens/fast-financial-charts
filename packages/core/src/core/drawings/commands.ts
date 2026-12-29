@@ -1,5 +1,23 @@
 import type { DrawingObject } from '../../types'
 
+export const findDrawingById = (
+  drawings: Array<DrawingObject>,
+  id: string | null,
+): DrawingObject | null =>
+  id === null ? null : (drawings.find((drawing) => drawing.id === id) ?? null)
+
+/** A drawing right in front of another one, or in front of all. */
+export const insertDrawing = (
+  drawings: Array<DrawingObject>,
+  drawing: DrawingObject,
+  afterId?: string,
+): Array<DrawingObject> => {
+  const index = drawings.findIndex(({ id }) => id === afterId)
+  return index === -1
+    ? [...drawings, drawing]
+    : [...drawings.slice(0, index + 1), drawing, ...drawings.slice(index + 1)]
+}
+
 export const upsertDrawing = (
   drawings: Array<DrawingObject>,
   drawing: DrawingObject,

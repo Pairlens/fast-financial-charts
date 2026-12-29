@@ -66,9 +66,12 @@ export class ChartInput {
         window,
         'keydown',
         (event: KeyboardEvent) => {
-          if (this.hasShortcuts && hasKeyboard(this)) onKey(event)
+          if (!hasKeyboard(this)) return
+          pointer.onKeys(event)
+          if (this.hasShortcuts) onKey(event)
         },
       ],
+      [window, 'keyup', pointer.onKeys],
       [window, 'scroll', place.forget, { capture: true, passive: true }],
     ]
     for (const [target, type, listener, options] of this.listeners) {

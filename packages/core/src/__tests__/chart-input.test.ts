@@ -38,6 +38,7 @@ const define = (name: string, value: unknown): void => {
 }
 
 class FakeElement extends EventTarget {
+  style = { cursor: '' }
   getBoundingClientRect = () => ({ left: 0, top: 0 })
   setPointerCapture = () => undefined
 }
@@ -222,6 +223,7 @@ describe('drawings of many points', () => {
     chart.drag([WIDTH - 10, 200], [WIDTH - 10, 260])
     chart.click(400, 200)
     chart.click(500, 260)
+    chart.press('Enter')
     expect(chart.drawings().length).toBe(1)
   })
 

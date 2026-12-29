@@ -28,25 +28,36 @@ export const fillLabelBox = (
 export const priceTagHeight = (theme: ChartTheme): number =>
   theme.layout.labelHeight ?? 16
 
-type PriceTag = {
+type PriceText = {
   text: string
-  /** The middle of the tag. */
+  /** The middle of the text. */
   y: number
   /** Where the price axis starts, and how wide it is. */
   axisX: number
   axisWidth: number
-  color: string
   ink: string
 }
 
-/** A filled tag on the price axis. */
+/** A price on the axis. */
+export const drawPriceText = (
+  ctx: CanvasRenderingContext2D,
+  theme: ChartTheme,
+  { text, y, axisX, axisWidth, ink }: PriceText,
+): void => {
+  ctx.fillStyle = ink
+  ctx.font = `${theme.fontSizeAxis}px ${theme.fontFamilyMono}`
+  ctx.textAlign = 'right'
+  ctx.fillText(text, axisX + axisWidth - 6, y + 4)
+}
+
+/** A price on the axis, on a filled tag. */
 export const drawPriceTag = (
   ctx: CanvasRenderingContext2D,
   theme: ChartTheme,
-  tag: PriceTag,
+  { color, ...tag }: PriceText & { color: string },
 ): void => {
   const height = priceTagHeight(theme)
-  ctx.fillStyle = tag.color
+  ctx.fillStyle = color
   fillLabelBox(
     ctx,
     theme,
@@ -55,10 +66,7 @@ export const drawPriceTag = (
     tag.axisWidth - 2,
     height,
   )
-  ctx.fillStyle = tag.ink
-  ctx.font = `${theme.fontSizeAxis}px ${theme.fontFamilyMono}`
-  ctx.textAlign = 'right'
-  ctx.fillText(tag.text, tag.axisX + tag.axisWidth - 6, tag.y + 4)
+  drawPriceText(ctx, theme, tag)
 }
 
 /** The name of a price line as a solid tag on the line, against the axis. */

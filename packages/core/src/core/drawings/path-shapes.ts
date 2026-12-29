@@ -1,8 +1,8 @@
 import type { PathShapePreset } from '../../types'
 
 /**
- * Built-in shape catalog — SVG path data normalized to a 0-100 viewBox.
- * The renderer scales each path into the drawing's bounding box.
+ * The shapes that come with the chart, each in a box of 100 by 100. They touch
+ * all four sides of it: the handles of a drawing are on its corners.
  */
 export type PathShapeDef = {
   /** SVG path `d` attribute, normalized to a 0–100 coordinate space. */
@@ -13,43 +13,43 @@ export type PathShapeDef = {
 
 const SHAPE_CATALOG: Record<PathShapePreset, PathShapeDef> = {
   triangle: {
-    d: 'M50 5 L95 95 L5 95 Z',
+    d: 'M50 0 L100 100 L0 100 Z',
     defaultFill: false,
   },
   diamond: {
-    d: 'M50 2 L98 50 L50 98 L2 50 Z',
+    d: 'M50 0 L100 50 L50 100 L0 50 Z',
     defaultFill: false,
   },
   star: {
-    d: 'M50 2 L63 38 L98 38 L70 60 L80 97 L50 75 L20 97 L30 60 L2 38 L37 38 Z',
+    d: 'M50 0 L63 36.5 L100 38.2 L71 62.5 L80.9 100 L50 78.5 L19.1 100 L29 62.5 L0 38.2 L37 36.5 Z',
     defaultFill: false,
   },
   hexagon: {
-    d: 'M50 2 L93 27 L93 73 L50 98 L7 73 L7 27 Z',
+    d: 'M25 0 L75 0 L100 50 L75 100 L25 100 L0 50 Z',
     defaultFill: false,
   },
   pentagon: {
-    d: 'M50 2 L97 38 L79 97 L21 97 L3 38 Z',
+    d: 'M50 0 L100 38.2 L80.9 100 L19.1 100 L0 38.2 Z',
     defaultFill: false,
   },
   cross: {
-    d: 'M35 5 L65 5 L65 35 L95 35 L95 65 L65 65 L65 95 L35 95 L35 65 L5 65 L5 35 L35 35 Z',
+    d: 'M33 0 L67 0 L67 33 L100 33 L100 67 L67 67 L67 100 L33 100 L33 67 L0 67 L0 33 L33 33 Z',
     defaultFill: false,
   },
   heart: {
-    d: 'M50 88 C20 65 2 45 2 28 C2 14 14 2 28 2 C38 2 46 8 50 18 C54 8 62 2 72 2 C86 2 98 14 98 28 C98 45 80 65 50 88 Z',
+    d: 'M50 100 C19 73 0 50 0 30 C0 14 12 0 27 0 C38 0 46 7 50 18 C54 7 62 0 73 0 C88 0 100 14 100 30 C100 50 81 73 50 100 Z',
     defaultFill: true,
   },
   flag: {
-    d: 'M10 5 L10 95 M10 5 L90 25 L10 50',
+    d: 'M0 100 L0 0 L100 25 L0 50',
     defaultFill: false,
   },
   checkmark: {
-    d: 'M10 55 L38 82 L90 18',
+    d: 'M0 56 L35 100 L100 0',
     defaultFill: false,
   },
   xmark: {
-    d: 'M15 15 L85 85 M85 15 L15 85',
+    d: 'M0 0 L100 100 M100 0 L0 100',
     defaultFill: false,
   },
 }
